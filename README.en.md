@@ -1,8 +1,8 @@
 <div align="center">
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/dsh-mcp-panel-hero-en-dark.webp">
-  <img src="docs/assets/dsh-mcp-panel-hero-en-light.webp" width="100%" alt="dsh-mcp-panel: the plugin name and its two value lines on the left; on the right the Settings → Plugins → MCP server list — github connected, filesystem unknown, fetch waiting, with transport, tool count and reconnect count — and below it the append-only cordis.patch.yml fragment with the approval, backup and loader re-verification stamps">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/PerryLink/dsh-mcp-panel/main/docs/assets/dsh-mcp-panel-hero-en-dark.webp">
+  <img src="https://raw.githubusercontent.com/PerryLink/dsh-mcp-panel/main/docs/assets/dsh-mcp-panel-hero-en-light.webp" width="100%" alt="dsh-mcp-panel: the plugin name and its two value lines on the left; on the right the Settings → Plugins → MCP server list — github connected, filesystem unknown, fetch waiting, with transport, tool count and reconnect count — and below it the append-only cordis.patch.yml fragment with the approval, backup and loader re-verification stamps">
 </picture>
 
 # dsh-mcp-panel
@@ -45,8 +45,8 @@ The official MCP client is the bridge: one `@deepseek-ai/dsh-mcp-client` row per
 The panel is a read-only runtime view: per-server transport, target, tool count, connection status, last error, and reconnect count, plus health diagnostics, a Resources browser, and a tool trial console. The only difference from a hand-written `cordis.yml` is that error-prone YAML editing becomes forms, previews, and safe application.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/dsh-mcp-panel-flow-v5-dark.svg">
-  <img src="docs/assets/dsh-mcp-panel-flow-v5-light.svg" width="100%" alt="dsh-mcp-panel structure: the read channel on the left collects facts from the loader, the tool registry and the mcp/status seam, aggregates and redacts them into the snapshot served to /mcp and the settings tab; the write channel on the right renders form operations into an append-only fragment behind approval, backup, append and loader re-verification; the top band returns the applied patch through the loader into the mcp-client rows">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/PerryLink/dsh-mcp-panel/main/docs/assets/dsh-mcp-panel-flow-v5-dark.svg">
+  <img src="https://raw.githubusercontent.com/PerryLink/dsh-mcp-panel/main/docs/assets/dsh-mcp-panel-flow-v5-light.svg" width="100%" alt="dsh-mcp-panel structure: the read channel on the left collects facts from the loader, the tool registry and the mcp/status seam, aggregates and redacts them into the snapshot served to /mcp and the settings tab; the write channel on the right renders form operations into an append-only fragment behind approval, backup, append and loader re-verification; the top band returns the applied patch through the loader into the mcp-client rows">
 </picture>
 
 ## Three-step setup
@@ -125,7 +125,7 @@ Every PerryLink plugin is listed in the built-in DSH Desktop market: **Market �
 
 ### Examples
 
-![dsh-mcp-panel: real terminal run](docs/assets/dsh-mcp-panel-demo.gif)
+![dsh-mcp-panel: real terminal run](https://raw.githubusercontent.com/PerryLink/dsh-mcp-panel/main/docs/assets/dsh-mcp-panel-demo.gif)
 
 *Animated replay of a real run recorded in this repository.*
 

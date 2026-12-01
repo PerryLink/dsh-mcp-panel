@@ -1,8 +1,8 @@
 <div align="center">
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/dsh-mcp-panel-hero-en-dark.webp">
-  <img src="docs/assets/dsh-mcp-panel-hero-en-light.webp" width="100%" alt="dsh-mcp-panel: el nombre del plugin y sus dos líneas de valor a la izquierda; a la derecha la lista de servidores de Ajustes → Plugins → MCP — github connected, filesystem unknown, fetch waiting, con transporte, número de herramientas y reconexiones — y debajo el fragmento de cordis.patch.yml de solo-anexar con los sellos de aprobación, copia de seguridad y re-verificación del loader">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/PerryLink/dsh-mcp-panel/main/docs/assets/dsh-mcp-panel-hero-en-dark.webp">
+  <img src="https://raw.githubusercontent.com/PerryLink/dsh-mcp-panel/main/docs/assets/dsh-mcp-panel-hero-en-light.webp" width="100%" alt="dsh-mcp-panel: el nombre del plugin y sus dos líneas de valor a la izquierda; a la derecha la lista de servidores de Ajustes → Plugins → MCP — github connected, filesystem unknown, fetch waiting, con transporte, número de herramientas y reconexiones — y debajo el fragmento de cordis.patch.yml de solo-anexar con los sellos de aprobación, copia de seguridad y re-verificación del loader">
 </picture>
 
 # dsh-mcp-panel
@@ -43,11 +43,11 @@ El cliente MCP oficial es el puente: una fila de `@deepseek-ai/dsh-mcp-client` p
 El panel es una vista de runtime de solo lectura: por servidor, transporte, destino, número de herramientas, estado de conexión, último error y reconexiones, más diagnósticos de salud, navegador de Resources y banco de pruebas de herramientas. La única diferencia con un `cordis.yml` escrito a mano es que la edición de YAML propensa a errores se convierte en formularios, vistas previas y aplicación segura.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/dsh-mcp-panel-flow-v5-dark.svg">
-  <img src="docs/assets/dsh-mcp-panel-flow-v5-light.svg" width="100%" alt="Estructura de dsh-mcp-panel: el canal de lectura de la izquierda recoge hechos del loader, del registro de herramientas y del seam mcp/status, los agrega y los anonimiza en la instantánea que sirve a /mcp y a la pestaña de ajustes; el canal de escritura de la derecha convierte las operaciones del formulario en un fragmento de solo-anexar tras aprobación, copia de seguridad, anexado y re-verificación del loader; la banda superior devuelve el parche aplicado por el loader a las filas de mcp-client">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/PerryLink/dsh-mcp-panel/main/docs/assets/dsh-mcp-panel-flow-v5-dark.svg">
+  <img src="https://raw.githubusercontent.com/PerryLink/dsh-mcp-panel/main/docs/assets/dsh-mcp-panel-flow-v5-light.svg" width="100%" alt="Estructura de dsh-mcp-panel: el canal de lectura de la izquierda recoge hechos del loader, del registro de herramientas y del seam mcp/status, los agrega y los anonimiza en la instantánea que sirve a /mcp y a la pestaña de ajustes; el canal de escritura de la derecha convierte las operaciones del formulario en un fragmento de solo-anexar tras aprobación, copia de seguridad, anexado y re-verificación del loader; la banda superior devuelve el parche aplicado por el loader a las filas de mcp-client">
 </picture>
 
-![dsh-mcp-panel: ejecución real de terminal](docs/assets/dsh-mcp-panel-demo.gif)
+![dsh-mcp-panel: ejecución real de terminal](https://raw.githubusercontent.com/PerryLink/dsh-mcp-panel/main/docs/assets/dsh-mcp-panel-demo.gif)
 
 *Repetición animada de una ejecución real registrada en este repositorio.*
 

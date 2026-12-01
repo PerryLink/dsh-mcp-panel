@@ -1,8 +1,8 @@
 <div align="center">
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/dsh-mcp-panel-hero-en-dark.webp">
-  <img src="docs/assets/dsh-mcp-panel-hero-en-light.webp" width="100%" alt="dsh-mcp-panel: बाईं ओर प्लगइन का नाम और दो मूल्य-पंक्तियाँ; दाईं ओर Settings → Plugins → MCP की सर्वर सूची — github connected, filesystem unknown, fetch waiting, ट्रांसपोर्ट, टूल संख्या और पुनःकनेक्शन के साथ — और नीचे केवल-जोड़ने वाला cordis.patch.yml फ़्रैगमेंट, अनुमोदन, बैकअप और loader पुनः-सत्यापन की मुहरों सहित">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/PerryLink/dsh-mcp-panel/main/docs/assets/dsh-mcp-panel-hero-en-dark.webp">
+  <img src="https://raw.githubusercontent.com/PerryLink/dsh-mcp-panel/main/docs/assets/dsh-mcp-panel-hero-en-light.webp" width="100%" alt="dsh-mcp-panel: बाईं ओर प्लगइन का नाम और दो मूल्य-पंक्तियाँ; दाईं ओर Settings → Plugins → MCP की सर्वर सूची — github connected, filesystem unknown, fetch waiting, ट्रांसपोर्ट, टूल संख्या और पुनःकनेक्शन के साथ — और नीचे केवल-जोड़ने वाला cordis.patch.yml फ़्रैगमेंट, अनुमोदन, बैकअप और loader पुनः-सत्यापन की मुहरों सहित">
 </picture>
 
 # dsh-mcp-panel
@@ -43,11 +43,11 @@ dsh plugin --profile <name> add dsh-mcp-panel
 पैनल केवल-पढ़ने वाला रनटाइम दृश्य है: प्रति सर्वर ट्रांसपोर्ट, लक्ष्य, टूल संख्या, कनेक्शन स्थिति, अंतिम त्रुटि और पुनःकनेक्शन, साथ में स्वास्थ्य निदान, Resources ब्राउज़र और टूल परीक्षण कंसोल। हाथ से लिखे `cordis.yml` से एकमात्र अंतर यह है कि त्रुटि-प्रवण YAML संपादन फ़ॉर्म, पूर्वावलोकन और सुरक्षित अनुप्रयोग बन जाता है।
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/dsh-mcp-panel-flow-v5-dark.svg">
-  <img src="docs/assets/dsh-mcp-panel-flow-v5-light.svg" width="100%" alt="dsh-mcp-panel संरचना: बाईं ओर पढ़ने का चैनल loader, टूल रजिस्ट्री और mcp/status seam से तथ्य इकट्ठा करता है, उन्हें समेकित और मास्क करके /mcp तथा सेटिंग्स टैब को स्नैपशॉट देता है; दाईं ओर लिखने का चैनल फ़ॉर्म क्रियाओं को अनुमोदन, बैकअप, जोड़ने और loader पुनः-सत्यापन के बाद केवल-जोड़ने वाले फ़्रैगमेंट में बदलता है; ऊपरी पट्टी लागू किया गया patch loader से होकर mcp-client पंक्तियों तक लौटाती है">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/PerryLink/dsh-mcp-panel/main/docs/assets/dsh-mcp-panel-flow-v5-dark.svg">
+  <img src="https://raw.githubusercontent.com/PerryLink/dsh-mcp-panel/main/docs/assets/dsh-mcp-panel-flow-v5-light.svg" width="100%" alt="dsh-mcp-panel संरचना: बाईं ओर पढ़ने का चैनल loader, टूल रजिस्ट्री और mcp/status seam से तथ्य इकट्ठा करता है, उन्हें समेकित और मास्क करके /mcp तथा सेटिंग्स टैब को स्नैपशॉट देता है; दाईं ओर लिखने का चैनल फ़ॉर्म क्रियाओं को अनुमोदन, बैकअप, जोड़ने और loader पुनः-सत्यापन के बाद केवल-जोड़ने वाले फ़्रैगमेंट में बदलता है; ऊपरी पट्टी लागू किया गया patch loader से होकर mcp-client पंक्तियों तक लौटाती है">
 </picture>
 
-![dsh-mcp-panel का असली टर्मिनल रन](docs/assets/dsh-mcp-panel-demo.gif)
+![dsh-mcp-panel का असली टर्मिनल रन](https://raw.githubusercontent.com/PerryLink/dsh-mcp-panel/main/docs/assets/dsh-mcp-panel-demo.gif)
 
 *इस रिपॉज़िटरी में दर्ज असली रन का एनिमेटेड रीप्ले।*
 
