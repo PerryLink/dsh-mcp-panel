@@ -3,3 +3,4 @@ lib/
 *.tgz
 .rc6-check/
 coverage/
+.tmp/
