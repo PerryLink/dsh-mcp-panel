@@ -29,11 +29,11 @@ Standalone DeepSeek Harness plugin repository (`dsh-mcp-panel`). Development fol
 
 Schema in `src/config.ts` (Schemastery, fail-loud bounds, explicit `resolveConfig`): `probeEnabled` (default true), `probeTimeoutMs` (10000), `maxProbes` (10), `refreshIntervalMs` (0 = on demand), `outputLanguage` (`'en' | 'zh' | 'es' | 'pt' | 'hi'`), `passiveProbeEnabled` (false), `passiveProbeIntervalMs` (60000), `writeEnabled` (true), `writeVerifyEnabled` (true), `writeVerifyTimeoutMs` (3000), `backupCount` (5). `cordis.patch.yml` comments document the same keys; the five-language READMEs carry the user-facing table. `package.json#dshWorkshop` is the omdsh-workshop-package/v1 intake manifest for the DSH Hub Workshop registry (declarations only — evidence paths stay null until their adapter runs).
 
-## Build
+## Commands
 
 `typescript` + `tsdown` are regular `dependencies` on purpose: pnpm does not install devDependencies of git-hosted packages, and the git channel's `prepare` must build with production dependencies alone. `scripts/prepare.mjs` is the single build entry (tsc declarations → `lib/types`, tsdown bundles → `lib/index.js` + `lib/typert.host.js` + `lib/client.js`).
 
-## Checks
+## Gate
 
 `pnpm run typecheck && pnpm run typecheck:ci && pnpm test && pnpm run build && pnpm run verify:self-contained && pnpm run verify:artifacts && pnpm pack`. The plain `typecheck` resolves the local harness checkout's fresh type faces through tsconfig `paths`; `typecheck:ci` resolves the npm-published `0.1.7-rc.2` faces (no paths) and is what CI runs — keep both green.
 
@@ -50,4 +50,4 @@ Schema in `src/config.ts` (Schemastery, fail-loud bounds, explicit `resolveConfi
 
 ## Peer versions
 
-Peer deps range `>=0.1.2-rc.1 <0.2.0 || >=0.1.5-alpha.1 <0.2.0 || >=0.1.6-0 <0.2.0 || >=0.1.7-0 <0.2.0`; the package runs against harness installations ≥ 0.1.2-rc.1 (the profile's hoisted module fallback resolves peers to the installation's own copies). `@types/node` deliberately tracks the `engines` floor (Node 22 line, `^22.19.0`): major bumps such as dependabot's 26.2.0 proposal describe APIs the supported runtime does not have and are declined (dependabot.yml ignores semver-major for it; rationale also on PR #3). Client type faces come from the four `@deepseek-ai/dsh-client-*` devDependencies (`connection`/`locale`/`ui-settings`/`ui-slots`, `0.1.7-rc.2`) — imports in `src/client` resolve against them, so a clean checkout typechecks with `typecheck:ci` alone.
+Peer deps range `>=0.1.2-rc.1 <0.2.0 || >=0.1.5-alpha.1 <0.2.0 || >=0.1.6-0 <0.2.0 || >=0.1.7-0 <0.2.0`; the package runs against harness installations ≥ 0.1.2-rc.1 (the profile's hoisted module fallback resolves peers to the installation's own copies). `@types/node` deliberately tracks the `engines` floor (Node 22 series, `^22.19.0`): major bumps such as dependabot's 26.2.0 proposal describe APIs the supported runtime does not have and are declined (dependabot.yml ignores semver-major for it; rationale also on PR #3). Client type faces come from the four `@deepseek-ai/dsh-client-*` devDependencies (`connection`/`locale`/`ui-settings`/`ui-slots`, `0.1.7-rc.2`) — imports in `src/client` resolve against them, so a clean checkout typechecks with `typecheck:ci` alone.
