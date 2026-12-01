@@ -25,7 +25,7 @@ This file keeps no separate version matrix of its own.
 ## Verification
 
 - `pnpm install`
-- `pnpm run check` — aggregate gate, declared in `package.json`.
+- `pnpm run check` — not declared in `package.json`; no aggregate gate exists.
 - `pnpm test` — `vitest run`
 
 ## Known limitations
@@ -34,3 +34,4 @@ This file keeps no separate version matrix of its own.
   and run against this plugin in this pass.
 - No CI matrix tests every release admitted by the declared ranges.
 - The browser client was not exercised in a live host here.
+- `pnpm run check` is absent, so the verification above is partial.
