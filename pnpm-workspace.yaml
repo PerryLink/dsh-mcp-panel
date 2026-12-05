@@ -3,5 +3,5 @@ packages:
 allowBuilds:
   esbuild: true
 minimumReleaseAgeExclude:
-  - '@deepseek-ai/*'
+  - '@deepseek-ai/* || 0.2.3-alpha.4'
 verifyDepsBeforeRun: false
