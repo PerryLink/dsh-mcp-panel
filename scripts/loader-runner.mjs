@@ -18,7 +18,8 @@
 import { Context } from '@deepseek-ai/cordis'
 import Include from '@deepseek-ai/cordis-plugin-include'
 import Loader from '@deepseek-ai/cordis-plugin-loader'
-import { SessionId } from '@deepseek-ai/dsh-session'
+import { buildSessionHeader, checkSessionLog, SessionId } from '@deepseek-ai/dsh-session'
+import { ArraySessionData } from '@deepseek-ai/dsh-session-data'
 import { createRequire } from 'node:module'
 import { dirname, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -76,7 +77,15 @@ try {
   if (service === undefined) {
     throw new Error('Loader composition: mcpPanel service is missing from the context')
   }
-  const session = ctx.sessions.create(SessionId('dsh-mcp-panel-loader-runner'))
+  // R6: array-backed data handed straight to the store keeps the removed
+  // synchronous `ctx.sessions.create` contract without a session-data provider.
+  const sessionId = SessionId('dsh-mcp-panel-loader-runner')
+  const sessionData = new ArraySessionData(checkSessionLog(sessionId, buildSessionHeader(sessionId), undefined, undefined, 'snapshot'))
+  const session = ctx.sessions.prepare(sessionData, { mode: 'create' })
+  ctx.effect(function* () {
+    yield ctx.sessions.enter(session)
+    ctx.sessions.announce(session)
+  }, 'loader-runner: createLiveSession')
   const agent = /** @type {any} */ ({
     id: session.id,
     options: { provider: 'deepseek', model: 'demo-model' },
@@ -109,7 +118,7 @@ try {
     service: 'mcpPanel',
     command: 'mcp',
     commands: ctx.commands.list(agent).map(entry => entry.name),
-    tools: ctx.tools.schemas().map(schema => schema.name),
+    tools: ctx.tools.getAll().map(tool => tool.name),
   }
   process.stdout.write(`DSH_LOADER_RESULT ${JSON.stringify(summary)}\n`)
 } catch (error) {

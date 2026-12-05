@@ -10,7 +10,7 @@ This file keeps no separate version matrix of its own.
 - `peerDependencies` for DSH packages (grouped by identical range):
   - `>=0.1.2-rc.1 <0.2.0 || >=0.1.5-alpha.1 <0.2.0 || >=0.1.6-0 <0.2.0 || >=0.1.7-0 <0.2.0 || >=0.2.0-0 <0.3.0 || >=0.2.1-0 <0.3.0 || >=0.2.2-0 <0.3.0 || >=0.2.3-0 <0.3.0-0` — `@deepseek-ai/dsh-api-remotes`, `@deepseek-ai/dsh-client-connection`, `@deepseek-ai/dsh-client-locale`, `@deepseek-ai/dsh-client-ui-settings`, `@deepseek-ai/dsh-commands`, `@deepseek-ai/dsh-jobs`, `@deepseek-ai/dsh-tools`, `@deepseek-ai/dsh-typert-protocol`
   - `>=0.2.1-0 <0.3.0 || >=0.2.2-0 <0.3.0 || >=0.2.3-0 <0.3.0-0` — `@deepseek-ai/dsh-subprocess`
-- Other peers (not DSH releases): `@deepseek-ai/cordis` `^4.0.5-alpha.1`, `@deepseek-ai/cordis-plugin-loader` `^1.0.3`, `@deepseek-ai/schemastery` `^3.18.5-alpha.1`
+- Other peers (not DSH releases): `@deepseek-ai/cordis` `^4.0.5-alpha.1 || ^4.2.0-alpha.3`, `@deepseek-ai/cordis-plugin-loader` `^1.0.3`, `@deepseek-ai/schemastery` `^3.18.5-alpha.1 || ^3.20.0-alpha.3`
 
 ## Client / host shape
 

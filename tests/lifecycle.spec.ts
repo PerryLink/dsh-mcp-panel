@@ -13,11 +13,12 @@ import { describe, expect, it } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import Loader from '@deepseek-ai/cordis-plugin-loader'
 import CommandRuntime from '@deepseek-ai/dsh-commands'
-import SessionStore, { SessionId } from '@deepseek-ai/dsh-session'
+import { SessionId } from '@deepseek-ai/dsh-session'
+import SessionStore from '@deepseek-ai/dsh-session-store'
+import * as NativeToolRegistry from '@deepseek-ai/dsh-tool-registry-native'
 import ToolRuntime from '@deepseek-ai/dsh-tools'
-import * as NativeToolExecutor from '@deepseek-ai/dsh-tool-executor-native'
 import { resolveConfig } from '../src/config.ts'
-import { makeAgent, mcpRow } from './harness.ts'
+import { createLiveSession, makeAgent, mcpRow } from './harness.ts'
 
 const WEB_CONFIG = {
   serverName: 'web',
@@ -42,11 +43,11 @@ function fakeJobs() {
 async function mount(config: Record<string, unknown> = {}, jobs?: unknown, entries: unknown[] = []) {
   const ctx = new Context()
   await ctx.plugin(SessionStore)
-  const session = ctx.sessions.create(SessionId('dsh-mcp-panel-lifecycle'))
+  const session = createLiveSession(ctx, SessionId('dsh-mcp-panel-lifecycle'))
   ctx.provide('systemPrompt', { tools: () => () => undefined, section: () => () => undefined } as never)
   await ctx.plugin(ToolRuntime)
-  // 0.2.2: raw batch execution lives behind a pluggable executor.
-  await ctx.plugin(NativeToolExecutor)
+  // 0.2.3: tools dispatch through a selected native root registry.
+  await ctx.plugin(NativeToolRegistry as unknown as import('@deepseek-ai/cordis').Plugin)
   await ctx.plugin(CommandRuntime)
   if (jobs !== undefined) ctx.provide('jobs', jobs as never)
   ctx.provide('loader', {
@@ -109,7 +110,7 @@ describe('mcp_probe three interfaces', () => {
     const jobs = fakeJobs()
     const harness = await mount({ probeEnabled: true }, jobs, [mcpRow('mcp-web', WEB_CONFIG)])
     try {
-      const schemas = harness.ctx.tools.schemas()
+      const schemas = harness.ctx.tools.getAll()
       const schema = schemas.find(entry => entry.name === 'mcp_probe')
       expect(schema).toBeDefined()
       // The registry's normalized model projection: `required: true` collapses

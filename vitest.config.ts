@@ -5,5 +5,8 @@ export default defineConfig({
     include: ['tests/**/*.spec.ts'],
     environment: 'node',
     pool: 'forks',
+    // The real Loader composition spawns a plain-Node process; on this
+    // filesystem the alpha.4 session seam pushes a run past vitest's 5s default.
+    testTimeout: 30_000,
   },
 })

@@ -8,7 +8,7 @@
  *
  * Data sources, all read-only:
  * - `ctx.loader` — mcp-client rows (raw config, effective disabled, fiber phase).
- * - `ctx.tools.schemas()` / `ctx.tools.execute()` — registered `mcp__*` tools
+ * - `ctx.tools.getAll()` / `ctx.tools.execute()` — registered `mcp__*` tools
  *   and the official execution pipeline (permission + approval + guards).
  * - the shipped upstream `mcp/status` seam — observed via {@link observe}.
  * - `ctx.jobs` — unowned `mcp-probe` background jobs (panel-only results).
@@ -297,7 +297,7 @@ private readonly trialCaller = createTrialCaller()
         config: entry.options.config,
       })
     }
-    const schemas = this.ctx.tools.schemas()
+    const schemas = this.ctx.tools.getAll()
     const configuredNames = rows.map(row => serverNameOf(row.config, `entry:${row.entryId}`))
     const groups = groupMcpTools(schemas, configuredNames)
     // Resources are bridged by the SHIPPED `@deepseek-ai/dsh-mcp-resources`

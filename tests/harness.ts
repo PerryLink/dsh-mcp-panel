@@ -10,9 +10,11 @@
 import { Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import CommandRuntime from '@deepseek-ai/dsh-commands'
-import SessionStore, { SessionId, type Session } from '@deepseek-ai/dsh-session'
+import { buildSessionHeader, checkSessionLog, SessionId, type Session } from '@deepseek-ai/dsh-session'
+import { ArraySessionData } from '@deepseek-ai/dsh-session-data'
+import SessionStore from '@deepseek-ai/dsh-session-store'
+import * as NativeToolRegistry from '@deepseek-ai/dsh-tool-registry-native'
 import ToolRuntime from '@deepseek-ai/dsh-tools'
-import * as NativeToolExecutor from '@deepseek-ai/dsh-tool-executor-native'
 import type { McpLoaderRow } from '../src/aggregate.ts'
 import type { McpPanelService } from '../src/service.ts'
 
@@ -76,6 +78,35 @@ export function makeAgent(session: Session): Agent {
   return fake as unknown as Agent
 }
 
+/**
+ * R6: construct an array-backed session directly and publish it through the
+ * store. Keeps the old `ctx.sessions.create` synchronous contract and the
+ * `session/created` announcement without requiring a session-data provider.
+ *
+ * @param ctx - context owning the mounted `SessionStore`.
+ * @param id - explicit session id (the new API has no auto-id).
+ * @returns the entered and announced session.
+ */
+export function createLiveSession(ctx: Context, id: SessionId): Session {
+  const header = buildSessionHeader(id)
+  const data = new ArraySessionData(checkSessionLog(id, header, undefined, undefined, 'snapshot'))
+  const session = ctx.sessions.prepare(data, { mode: 'create' })
+  ctx.effect(function* () {
+    const detach = ctx.sessions.enter(session)
+    try {
+      ctx.sessions.announce(session)
+    } catch (error) {
+      detach()
+      throw error
+    }
+    yield async () => {
+      await data.close()
+      detach()
+    }
+  }, 'test: createLiveSession')
+  return session
+}
+
 /** Everything a mounted harness hands back to a test. */
 export interface Harness {
   readonly ctx: Context
@@ -100,11 +131,11 @@ export interface Harness {
 export async function mountHarness(entries: FakeEntry[] = [], config: Record<string, unknown> = {}, jobs?: unknown): Promise<Harness> {
   const ctx = new Context()
   await ctx.plugin(SessionStore)
-  const session = ctx.sessions.create(SessionId('harness-session'))
+  const session = createLiveSession(ctx, SessionId('harness-session'))
   ctx.provide('systemPrompt', { tools: () => () => undefined, section: () => () => undefined } as never)
   await ctx.plugin(ToolRuntime)
-  // 0.2.2: raw batch execution lives behind a pluggable executor.
-  await ctx.plugin(NativeToolExecutor)
+  // 0.2.3: tools dispatch through a selected native root registry.
+  await ctx.plugin(NativeToolRegistry as unknown as import('@deepseek-ai/cordis').Plugin)
   await ctx.plugin(CommandRuntime)
   if (jobs !== undefined) ctx.provide('jobs', jobs as never)
   ctx.provide('loader', {

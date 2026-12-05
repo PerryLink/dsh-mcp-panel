@@ -16,7 +16,8 @@
 import { loadProfile, loadOptionalPatches, composeEntries, boot, healProfilesModuleFallback } from '@deepseek-ai/dsh-app-boot'
 import { provideCmdline } from '@deepseek-ai/dsh-cmdline'
 import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
-import { SessionId } from '@deepseek-ai/dsh-session'
+import { buildSessionHeader, checkSessionLog, SessionId } from '@deepseek-ai/dsh-session'
+import { ArraySessionData } from '@deepseek-ai/dsh-session-data'
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { isAbsolute, join, relative, resolve, sep } from 'node:path'
@@ -112,7 +113,15 @@ try {
   console.log(`[service] mcpPanel.status(): ${snapshot.servers.length} server(s), observed=${snapshot.observed}, patchFile=${snapshot.patchFile}`)
 
   // A fake agent over a real session, exercised through the REAL commands service.
-  const session = ctx.sessions.create(SessionId('verify-headless'))
+  // R6: the alpha.4 store has no `sessions.create`; array-backed data preserves
+  // the synchronous create + enter/announce contract in this probe script.
+  const sessionId = SessionId('verify-headless')
+  const sessionData = new ArraySessionData(checkSessionLog(sessionId, buildSessionHeader(sessionId), undefined, undefined, 'snapshot'))
+  const session = ctx.sessions.prepare(sessionData, { mode: 'create' })
+  ctx.effect(function* () {
+    yield ctx.sessions.enter(session)
+    ctx.sessions.announce(session)
+  }, 'verify-headless: createLiveSession')
   const agent = {
     id: session.id, options: {}, session, inbox: {}, status: 'idle',
     ctx, cancel: () => undefined, whenIdle: async () => undefined,

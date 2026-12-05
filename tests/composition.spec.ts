@@ -22,13 +22,23 @@ const runner = join(repositoryRoot, 'scripts', 'loader-runner.mjs')
 const builtEntry = join(repositoryRoot, 'lib', 'index.js')
 const builtUrl = pathToFileURL(builtEntry).href
 
+/** The alpha.4 session seam: store + data provider + projection registry. */
+const sessionRows = [
+  '- id: session',
+  "  name: '@deepseek-ai/dsh-session-store'",
+  '- id: session-data-persisted',
+  "  name: '@deepseek-ai/dsh-session-data-persisted'",
+  '- id: session-projection',
+  "  name: '@deepseek-ai/dsh-session-projection'",
+]
+
 /** One cordis.yml: real service rows, then the plugin row with optional config. */
 function configFor(pluginRow: string, configLines: string[] = []): string {
   return [
-    "- name: '@deepseek-ai/dsh-session'",
+    ...sessionRows,
     "- name: '@deepseek-ai/dsh-system-prompt'",
     "- name: '@deepseek-ai/dsh-tools'",
-    "- name: '@deepseek-ai/dsh-tool-executor-native'",
+    "- name: '@deepseek-ai/dsh-tool-registry-native'",
     "- name: '@deepseek-ai/dsh-commands'",
     `- name: ${JSON.stringify(pluginRow)}`,
     ...(configLines.length > 0 ? ['  config:', ...configLines.map(line => `    ${line}`)] : []),
