@@ -254,7 +254,10 @@ function MapEditor({ label, rows, setRows, t }: {
             placeholder={t('keyColumn')}
             value={row.key}
             onChange={(event) => {
-              setRows(current => current.map(entry => entry.id === row.id ? { ...entry, key: event.currentTarget.value } : entry))
+              // Read the value before dispatch: React clears currentTarget once the handler
+              // returns, and the functional updater below runs during the next render.
+              const next = event.currentTarget.value
+              setRows(current => current.map(entry => entry.id === row.id ? { ...entry, key: next } : entry))
             }}
           />
           <input
@@ -264,7 +267,9 @@ function MapEditor({ label, rows, setRows, t }: {
             placeholder={t('unchanged')}
             value={row.value}
             onChange={(event) => {
-              setRows(current => current.map(entry => entry.id === row.id ? { ...entry, value: event.currentTarget.value } : entry))
+              // Same deferred-updater hazard as the key column above.
+              const next = event.currentTarget.value
+              setRows(current => current.map(entry => entry.id === row.id ? { ...entry, value: next } : entry))
             }}
           />
           <button

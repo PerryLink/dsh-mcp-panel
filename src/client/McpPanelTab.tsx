@@ -374,7 +374,9 @@ export function McpPanelTab({ status, probe, previewPatch, writePatch, callTool,
                                 placeholder={t('filterTools')}
                                 aria-label={t('filterTools')}
                                 onChange={(event) => {
-                                  setToolQueries(current => ({ ...current, [row.view.serverName]: event.currentTarget.value }))
+                                  // Capture the value now: the updater runs after React cleared currentTarget.
+                                  const next = event.currentTarget.value
+                                  setToolQueries(current => ({ ...current, [row.view.serverName]: next }))
                                 }}
                               />
                               <ul className="dmcp-tools">
@@ -408,7 +410,9 @@ export function McpPanelTab({ status, probe, previewPatch, writePatch, callTool,
                                   placeholder={t('resourceUri')}
                                   aria-label={t('resourceUri')}
                                   onChange={(event) => {
-                                    setResourceUri(current => ({ ...current, [row.view.serverName]: event.currentTarget.value }))
+                                    // Same deferred-updater hazard as the tool filter above.
+                                    const next = event.currentTarget.value
+                                    setResourceUri(current => ({ ...current, [row.view.serverName]: next }))
                                   }}
                                 />
                                 <button
