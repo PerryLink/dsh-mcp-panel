@@ -17,10 +17,46 @@ import { join } from 'node:path'
 /** Backup filename suffix: `<file>.bak-<epoch-ms>`. */
 const BACKUP_SUFFIX = '.bak-'
 
+/** Last backup stamp allocated by this process (no same-millisecond collisions). */
+let lastBackupStamp = 0
+
 /** Fresh-file header when the patch layer does not exist yet. */
 const FRESH_FILE_HEADER = `# dsh-mcp-panel managed patch layer (created by the MCP console).
 # Operations are APPEND-ONLY: the console never rewrites existing content.
 `
+
+/** Outcome of undoing one append after a failed verification. */
+export interface PatchRestoreResult {
+  /** Whether the pre-write state was restored. */
+  readonly restored: boolean
+  /** Human-readable description (paths only — never file contents). */
+  readonly detail: string
+}
+
+/** Hooks around the single append step. */
+export interface PatchAppendHooks {
+  /**
+   * Called after the pre-write backup exists and immediately BEFORE the
+   * fragment is appended. A throw here aborts the append, leaving the backup
+   * (and a fresh file's header) in place but no generated operation.
+   */
+  readonly beforeAppend?: (facts: { readonly backupPath: string }) => void | Promise<void>
+}
+
+/** Result of one append, including a handle that restores the pre-write state. */
+export interface PatchAppendResult {
+  /** Absolute timestamped backup of the pre-append file. */
+  readonly backupPath: string
+  /** Bytes appended. */
+  readonly bytes: number
+  /** Whether this call created the patch file (its pre-write state was "absent"). */
+  readonly createdFile: boolean
+  /**
+   * Undo this append: copy the backup back over the file, or remove a file
+   * this call created. Never throws; the result says whether it worked.
+   */
+  restore: () => Promise<PatchRestoreResult>
+}
 
 /**
  * Copy the current patch file to a timestamped backup, append one fragment,
@@ -30,7 +66,8 @@ const FRESH_FILE_HEADER = `# dsh-mcp-panel managed patch layer (created by the M
  * @param filePath - absolute path of the profile patch layer.
  * @param fragment - the generated YAML block (no trailing newline needed).
  * @param backupCount - backups retained (>= 1).
- * @returns the absolute backup path and the number of bytes appended.
+ * @param hooks - pre-append audit hook (runs after the backup exists).
+ * @returns the backup path, bytes appended, and the rollback handle.
  * @throws when any file operation fails; nothing is partially applied after
  *   the backup step (backup → append, in that order).
  */
@@ -38,7 +75,8 @@ export async function appendPatchFragment(
   filePath: string,
   fragment: string,
   backupCount: number,
-): Promise<{ readonly backupPath: string; readonly bytes: number }> {
+  hooks?: PatchAppendHooks,
+): Promise<PatchAppendResult> {
   let existing = true
   try {
     await readFile(filePath, 'utf8')
@@ -48,18 +86,76 @@ export async function appendPatchFragment(
   }
 
   if (existing) {
-    const backupPath = `${filePath}${BACKUP_SUFFIX}${Date.now()}`
+    const backupPath = nextBackupPath(filePath)
     await copyFile(filePath, backupPath)
+    await hooks?.beforeAppend?.({ backupPath })
     const bytes = await appendFragment(filePath, fragment)
     await pruneBackups(filePath, backupCount)
-    return { backupPath, bytes }
+    return {
+      backupPath,
+      bytes,
+      createdFile: false,
+      restore: () => restoreFromBackup(filePath, backupPath),
+    }
   }
 
   await writeFile(filePath, FRESH_FILE_HEADER, 'utf8')
-  const backupPath = `${filePath}${BACKUP_SUFFIX}${Date.now()}`
+  const backupPath = nextBackupPath(filePath)
+  // Keep a real backup of the pre-append scaffold: a restore handle must never
+  // point at a file that does not exist.
+  await copyFile(filePath, backupPath)
+  await hooks?.beforeAppend?.({ backupPath })
   const bytes = await appendFragment(filePath, fragment)
   await pruneBackups(filePath, backupCount)
-  return { backupPath, bytes }
+  return {
+    backupPath,
+    bytes,
+    createdFile: true,
+    restore: () => removeCreatedFile(filePath, backupPath),
+  }
+}
+
+/** Allocate a strictly increasing timestamped backup path for one patch layer. */
+function nextBackupPath(filePath: string): string {
+  lastBackupStamp = Math.max(Date.now(), lastBackupStamp + 1)
+  return `${filePath}${BACKUP_SUFFIX}${lastBackupStamp}`
+}
+
+/** Restore an existing patch layer from the backup this write created. */
+async function restoreFromBackup(filePath: string, backupPath: string): Promise<PatchRestoreResult> {
+  try {
+    await copyFile(backupPath, filePath)
+    return { restored: true, detail: `restored ${filePath} from ${backupPath}` }
+  } catch (error) {
+    return {
+      restored: false,
+      detail: `could not restore ${filePath} from ${backupPath}: ${errorText(error)}`,
+    }
+  }
+}
+
+/** Undo a write that created the patch layer: its pre-write state was absent. */
+async function removeCreatedFile(filePath: string, backupPath: string): Promise<PatchRestoreResult> {
+  try {
+    await unlink(filePath)
+    return {
+      restored: true,
+      detail: `removed ${filePath} (created by this write; pre-write state was absent; scaffold backup: ${backupPath})`,
+    }
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException | null)?.code === 'ENOENT') {
+      return { restored: true, detail: `${filePath} is already absent` }
+    }
+    return {
+      restored: false,
+      detail: `could not remove ${filePath}: ${errorText(error)}`,
+    }
+  }
+}
+
+/** One-line message for an unknown thrown value. */
+function errorText(error: unknown): string {
+  return error instanceof Error ? error.message : String(error)
 }
 
 /**

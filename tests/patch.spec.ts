@@ -12,10 +12,12 @@ import {
   defaultEntryId,
   mergeServerConfig,
   nextEntryId,
+  redactPatchOp,
   renderPatchFragment,
   resolvePatchOp,
   validateServerConfig,
   yamlScalar,
+  REDACTED_SECRET,
 } from '../src/patch.ts'
 import type { McpServerConfigView } from '../src/wire.ts'
 
@@ -118,7 +120,12 @@ describe('renderPatchFragment', () => {
   })
 
   it('renders edit, disable, and enable as id-targeted overrides (the loader dialect)', () => {
-    const edit = renderPatchFragment({ kind: 'edit', entryId: 'mcp-github', rowConfig: { serverName: 'github', transport: 'stdio', command: 'x' } }, date)
+    const edit = renderPatchFragment({
+      kind: 'edit',
+      entryId: 'mcp-github',
+      rowConfig: { serverName: 'github', transport: 'stdio', command: 'x' },
+      preserved: { envKeys: [], headerKeys: [], url: false },
+    }, date)
     expect(edit).not.toContain('- set:')
     expect(edit).toContain('- id: mcp-github')
     expect(edit).toContain("name: '@deepseek-ai/dsh-mcp-client'")
@@ -188,6 +195,54 @@ describe('mergeServerConfig', () => {
       stdioView,
     )
     expect(merged['env']).toEqual({ KEEP: 'edited' })
+  })
+})
+
+describe('redactPatchOp', () => {
+  it('masks only values preserved from the existing row, keeping typed values', () => {
+    const op = {
+      kind: 'edit' as const,
+      entryId: 'mcp-web',
+      rowConfig: {
+        serverName: 'web',
+        transport: 'streamable-http',
+        headers: { Authorization: 'Bearer raw-secret', 'X-New': 'typed-value' },
+      },
+      preserved: { envKeys: [], headerKeys: ['Authorization'], url: false },
+    }
+    const redacted = redactPatchOp(op)
+    expect(redacted.kind).toBe('edit')
+    if (redacted.kind !== 'edit') return
+    expect(redacted.rowConfig['headers']).toEqual({
+      Authorization: REDACTED_SECRET,
+      'X-New': 'typed-value',
+    })
+    // The raw op stays intact for the write path.
+    expect(op.rowConfig.headers.Authorization).toBe('Bearer raw-secret')
+  })
+
+  it('returns operations without preserved secrets unchanged', () => {
+    const op = { kind: 'disable' as const, entryId: 'mcp-github' }
+    expect(redactPatchOp(op)).toBe(op)
+  })
+
+  it('renders a preserved credential-bearing URL in its sanitized form', () => {
+    const op = {
+      kind: 'edit' as const,
+      entryId: 'mcp-web',
+      rowConfig: {
+        serverName: 'web',
+        transport: 'streamable-http',
+        url: 'http://localhost:3000/mcp?token=SECRET',
+      },
+      preserved: { envKeys: [], headerKeys: [], url: true },
+    }
+    const redacted = redactPatchOp(op)
+    expect(redacted.kind).toBe('edit')
+    if (redacted.kind !== 'edit') return
+    expect(redacted.rowConfig['url']).toBe('http://localhost:3000/mcp?token=***')
+    // The raw URL stays available to the write path.
+    expect(op.rowConfig.url).toContain('SECRET')
   })
 })
 

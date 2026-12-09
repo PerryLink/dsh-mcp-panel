@@ -8,7 +8,8 @@
  * - the `mcpPanel` Remote service: status snapshot (loader rows + tool
  *   registry + the shipped upstream `mcp/status` seam), plus the console
  *   actions `previewPatch` / `writePatch` (append-only profile-patch CRUD
- *   with approval gate + automatic backups) and `callTool` (a tool trial
+ *   behind a two-step preview token and an explicit consent gate, with
+ *   automatic backups; writes default OFF) and `callTool` (a tool trial
  *   through the OFFICIAL `ctx.tools.execute` pipeline, so permission policy
  *   and approval stay in force);
  * - the `/mcp` command where a command registry exists (status, tools,
@@ -47,7 +48,7 @@ export const name = 'mcp-panel'
 export const inject = ['tools', 'loader']
 
 export { Config, resolveConfig } from './config.ts'
-export { McpPanelService } from './service.ts'
+export { McpPanelService, type ProfileWriteAudit } from './service.ts'
 export { mcpCommand, parseMcpArgs, renderList, renderPatchSuggestion, renderServer, renderTools, renderTrialCall, renderHealth } from './command.ts'
 export { groupMcpTools, countServerTools } from './grouping.ts'
 export { aggregateServerView, aggregateSnapshot, configViewOf, deriveTarget, serverNameOf } from './aggregate.ts'
@@ -57,16 +58,19 @@ export { probeEndpoint, probeJob, mcpProbeTool } from './probe.ts'
 export {
   validateServerConfig,
   mergeServerConfig,
+  redactPatchOp,
   renderPatchFragment,
   resolvePatchOp,
   nextEntryId,
   defaultEntryId,
   yamlScalar,
+  REDACTED_SECRET,
   type McpServerConfigInput,
   type McpPatchOp,
   type McpPatchResolution,
 } from './patch.ts'
-export { appendPatchFragment } from './write.ts'
+export { appendPatchFragment, type PatchAppendResult, type PatchRestoreResult } from './write.ts'
+export { WriteTokenStore, WRITE_TOKEN_TTL_MS, type WriteTokenCheck, type WriteTokenFailureReason, type WriteTokenIssue } from './token.ts'
 export { createTrialCaller, validateTrialRequest, RESOURCE_TOOL_NAMES, RESOURCE_TOOL_SET, type McpTrialRequest, type McpTrialResult } from './trial.ts'
 export { MCP_STATUS_EVENT, type McpStatusPayload, type McpStatusQuery, type McpServerStatus } from './upstream.ts'
 export { DEFAULT_CATALOG, CATALOG_SCHEMA, mergeCatalog, catalogToConfigInput, catalogIssues, catalogOverlayIssues } from './catalog.ts'
@@ -100,6 +104,7 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
     trialTimeoutMs: resolved.trialTimeoutMs,
     trialMaxResultChars: resolved.trialMaxResultChars,
     writeEnabled: resolved.writeEnabled,
+    allowUnattendedWrites: resolved.allowUnattendedWrites,
     writeVerifyEnabled: resolved.writeVerifyEnabled,
     writeVerifyTimeoutMs: resolved.writeVerifyTimeoutMs,
     backupCount: resolved.backupCount,

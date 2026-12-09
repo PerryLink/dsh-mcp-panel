@@ -2,7 +2,8 @@
 # package name, resolved through the profile's node_modules. An id-targeted
 # override replaces the whole config row — restate every key when overriding.
 # The console writes the PROFILE patch layer (cordis.patch.yml) only through
-# its approval-gated, backup-first, append-only CRUD actions.
+# its explicit, token-bound, consent-gated, backup-first CRUD actions; writes
+# are OFF by default and verification failure rolls the append back.
 - insert:
     - id: mcp-panel
       name: dsh-mcp-panel
@@ -29,9 +30,14 @@
         # trialTimeoutMs: 120000
         # Cap on the trial result payload in characters.
         # trialMaxResultChars: 60000
-        # Kill switch for profile-patch writes: false rejects every write
-        # (fragments stay copyable).
+        # Master switch for profile-patch writes (default false): a profile
+        # patch can add a stdio command the host spawns, so writes must be
+        # enabled explicitly. Fragments stay copyable when off.
         # writeEnabled: true
+        # With no running agent to approve a write (settings-page writes happen
+        # outside a turn), writes additionally require this explicit opt-in.
+        # Enabling it trusts every code path that can reach this settings page.
+        # allowUnattendedWrites: true
         # Verify each write against the loader's re-applied state before
         # reporting success (a skipped patch must not read as success).
         # writeVerifyEnabled: true

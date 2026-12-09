@@ -6,7 +6,7 @@
  * @module dsh-mcp-panel/test/service.spec
  */
 
-import { mkdtemp, readFile } from 'node:fs/promises'
+import { mkdtemp, readFile, readdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { describe, expect, it } from 'vitest'
@@ -183,17 +183,19 @@ describe('config bounds', () => {
     expect(() => resolveConfig({ trialMaxResultChars: 10 })).toThrow('trialMaxResultChars')
     expect(() => resolveConfig({ backupCount: 0 })).toThrow('backupCount')
     expect(() => resolveConfig({ writeEnabled: 'yes' as never })).toThrow('writeEnabled')
+    expect(() => resolveConfig({ allowUnattendedWrites: 'yes' as never })).toThrow('allowUnattendedWrites')
     expect(() => resolveConfig({ trialEnabled: 1 as never })).toThrow('trialEnabled')
   })
 
-  it('defaults the passive probe loop off and the console features on', () => {
+  it('defaults the passive probe loop off and profile writes off', () => {
     expect(resolveConfig(undefined)).toMatchObject({
       passiveProbeEnabled: false,
       outputLanguage: 'en',
       trialEnabled: true,
       trialTimeoutMs: 120_000,
       trialMaxResultChars: 60_000,
-      writeEnabled: true,
+      writeEnabled: false,
+      allowUnattendedWrites: false,
       backupCount: 5,
     })
   })
@@ -215,6 +217,70 @@ describe('console actions', () => {
     expect(preview.ops).toBe(1)
     expect(preview.fragment).toContain('- insert:')
     expect(preview.fragment).toContain("name: '@deepseek-ai/dsh-mcp-client'")
+    expect(preview.token).toMatch(/^wpt_/u)
+    expect(preview.tokenExpiresAt).toBeGreaterThan(Date.now())
+  })
+
+  it('previewPatch masks preserved raw env/header values and still writes them host-side', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'dsh-mcp-panel-service-'))
+    const harness = await mountHarness([
+      mcpRow('mcp-cli', {
+        serverName: 'cli',
+        transport: 'stdio',
+        command: 'node',
+        args: ['server.js'],
+        env: { KEEP: 'raw-secret-env' },
+      }),
+      mcpRow('mcp-web', HTTP_CONFIG),
+      mcpRow('mcp-keyed', {
+        serverName: 'keyed',
+        transport: 'streamable-http',
+        url: 'http://localhost:3000/mcp?token=SECRET-URL',
+      }),
+    ], { writeEnabled: true, allowUnattendedWrites: true, writeVerifyEnabled: false })
+    ;(harness.ctx as { baseUrl?: string }).baseUrl = dir
+
+    const envOp = JSON.stringify({
+      kind: 'edit',
+      entryId: 'mcp-cli',
+      config: {
+        serverName: 'cli',
+        transport: 'stdio',
+        command: 'node',
+        args: ['server.js'],
+        keepEnv: ['KEEP'],
+      },
+    })
+    const envPreview = harness.service.previewPatch(envOp)
+    expect(envPreview.fragment).toContain("KEEP: '***'")
+    expect(envPreview.fragment).not.toContain('raw-secret-env')
+    const envWrite = await harness.service.writePatch(envOp, envPreview.token, undefined)
+    expect(await readFile(envWrite.file, 'utf8')).toContain('raw-secret-env')
+
+    const headerPreview = harness.service.previewPatch(JSON.stringify({
+      kind: 'edit',
+      entryId: 'mcp-web',
+      config: {
+        serverName: 'web',
+        transport: 'streamable-http',
+        url: 'http://localhost:3000/mcp',
+        keepHeaders: ['Authorization'],
+      },
+    }))
+    expect(headerPreview.fragment).toContain("Authorization: '***'")
+    expect(headerPreview.fragment).not.toContain('Bearer secret-header')
+
+    const urlPreview = harness.service.previewPatch(JSON.stringify({
+      kind: 'edit',
+      entryId: 'mcp-keyed',
+      config: {
+        serverName: 'keyed',
+        transport: 'streamable-http',
+        url: 'http://localhost:3000/mcp?token=***',
+      },
+    }))
+    expect(urlPreview.fragment).toContain('token=***')
+    expect(urlPreview.fragment).not.toContain('SECRET-URL')
   })
 
   it('rejects invalid operations before anything is written', async () => {
@@ -223,60 +289,94 @@ describe('console actions', () => {
     expect(() => harness.service.previewPatch('not-json')).toThrow('not valid JSON')
   })
 
-  it('writePatch appends with a backup and reports the interactive approval path', async () => {
+  it('writePatch appends with a backup under the explicit unattended opt-in', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'dsh-mcp-panel-service-'))
-    const harness = await mountHarness([mcpRow('mcp-github', STDIO_CONFIG)], { writeVerifyEnabled: false })
+    const harness = await mountHarness([mcpRow('mcp-github', STDIO_CONFIG)], {
+      writeEnabled: true,
+      allowUnattendedWrites: true,
+      writeVerifyEnabled: false,
+    })
     ;(harness.ctx as { baseUrl?: string }).baseUrl = dir
-    const result = await harness.service.writePatch(JSON.stringify({
+    const opJson = JSON.stringify({
       kind: 'add',
       config: { serverName: 'new', transport: 'stdio', command: 'node' },
-    }), true, undefined)
-    expect(result.approvalPath).toBe('interactive-confirmation')
+    })
+    const { token } = harness.service.previewPatch(opJson)
+    const result = await harness.service.writePatch(opJson, token, undefined)
+    expect(result.approvalPath).toBe('unattended-write')
     expect(result.file).toBe(join(dir, 'cordis.patch.yml'))
     expect(result.backupPath.startsWith(`${result.file}.bak-`)).toBe(true)
     const content = await readFile(result.file, 'utf8')
     expect(content).toContain('serverName: new')
   })
 
-  it('writePatch fails closed without confirmation and without a profile path', async () => {
+  it('writePatch refuses by default even when handed a valid preview token', async () => {
     const harness = await mountHarness([mcpRow('mcp-github', STDIO_CONFIG)])
-    // No baseUrl: the profile patch path is unknown, so the write refuses.
-    await expect(harness.service.writePatch(JSON.stringify({
+    const opJson = JSON.stringify({
       kind: 'add',
       config: { serverName: 'new', transport: 'stdio', command: 'node' },
-    }), true, undefined)).rejects.toThrow('patch path is unknown')
-    // With a path but no confirmation: still fail closed.
+    })
+    const { token } = harness.service.previewPatch(opJson)
+    await expect(harness.service.writePatch(opJson, token, undefined)).rejects.toThrow('writeEnabled: false')
+  })
+
+  it('writePatch fails closed without a profile path', async () => {
+    const harness = await mountHarness([mcpRow('mcp-github', STDIO_CONFIG)], {
+      writeEnabled: true,
+      allowUnattendedWrites: true,
+      writeVerifyEnabled: false,
+    })
+    const opJson = JSON.stringify({
+      kind: 'add',
+      config: { serverName: 'new', transport: 'stdio', command: 'node' },
+    })
+    const { token } = harness.service.previewPatch(opJson)
+    await expect(harness.service.writePatch(opJson, token, undefined)).rejects.toThrow('patch path is unknown')
+  })
+
+  it('writePatch refuses unattended writes unless allowUnattendedWrites is enabled', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'dsh-mcp-panel-service-'))
+    const harness = await mountHarness([mcpRow('mcp-github', STDIO_CONFIG)], {
+      writeEnabled: true,
+      writeVerifyEnabled: false,
+    })
     ;(harness.ctx as { baseUrl?: string }).baseUrl = dir
-    await expect(harness.service.writePatch(JSON.stringify({
+    const opJson = JSON.stringify({
       kind: 'add',
       config: { serverName: 'new', transport: 'stdio', command: 'node' },
-    }), false, undefined)).rejects.toThrow('needs confirmation')
+    })
+    const { token } = harness.service.previewPatch(opJson)
+    await expect(harness.service.writePatch(opJson, token, undefined)).rejects.toThrow('allowUnattendedWrites')
+    await expect(readFile(join(dir, 'cordis.patch.yml'), 'utf8')).rejects.toThrow()
   })
 
   it('writePatch honors the writeEnabled kill switch', async () => {
     const harness = await mountHarness([mcpRow('mcp-github', STDIO_CONFIG)], { writeEnabled: false })
-    await expect(harness.service.writePatch(JSON.stringify({
+    const opJson = JSON.stringify({
       kind: 'add',
       config: { serverName: 'new', transport: 'stdio', command: 'node' },
-    }), true, undefined)).rejects.toThrow('writeEnabled')
+    })
+    const { token } = harness.service.previewPatch(opJson)
+    await expect(harness.service.writePatch(opJson, token, undefined)).rejects.toThrow('writeEnabled')
   })
 
   it('routes the write through ctx.approval when the agent is running a turn', async () => {
     const asked: Array<{ toolName: string; agent: unknown }> = []
     const approval = { request: async (req: { toolName: string; agent: unknown }) => { asked.push(req); return 'allowed-once' } }
     const dir = await mkdtemp(join(tmpdir(), 'dsh-mcp-panel-service-'))
-    const harness = await mountHarness([mcpRow('mcp-github', STDIO_CONFIG)], { writeVerifyEnabled: false })
+    const harness = await mountHarness([mcpRow('mcp-github', STDIO_CONFIG)], { writeEnabled: true, writeVerifyEnabled: false })
     ;(harness.ctx as { baseUrl?: string }).baseUrl = dir
     harness.ctx.provide('approval', approval as never)
     const running = { status: 'running' }
     harness.ctx.provide('agents', {
       get: (id: string) => id === 's1' ? running : undefined,
     } as never)
-    const result = await harness.service.writePatch(JSON.stringify({
+    const opJson = JSON.stringify({
       kind: 'add',
       config: { serverName: 'new', transport: 'stdio', command: 'node' },
-    }), true, 's1')
+    })
+    const { token } = harness.service.previewPatch(opJson)
+    const result = await harness.service.writePatch(opJson, token, 's1')
     expect(result.approvalPath).toBe('harness-approval')
     expect(asked).toEqual([{
       toolName: 'mcp-panel/writePatch',
@@ -285,49 +385,136 @@ describe('console actions', () => {
     }])
   })
 
-  it('does not ask for approval when the agent is idle, and falls back to the confirm path', async () => {
+  it('does not ask for approval when the agent is idle: the explicit unattended opt-in is the channel', async () => {
     const asked: unknown[] = []
     const approval = { request: async (req: unknown) => { asked.push(req); return 'allowed-once' } }
     const dir = await mkdtemp(join(tmpdir(), 'dsh-mcp-panel-service-'))
-    const harness = await mountHarness([mcpRow('mcp-github', STDIO_CONFIG)], { writeVerifyEnabled: false })
+    const harness = await mountHarness([mcpRow('mcp-github', STDIO_CONFIG)], {
+      writeEnabled: true,
+      allowUnattendedWrites: true,
+      writeVerifyEnabled: false,
+    })
     ;(harness.ctx as { baseUrl?: string }).baseUrl = dir
     harness.ctx.provide('approval', approval as never)
     harness.ctx.provide('agents', { get: (id: string) => id === 's1' ? { status: 'idle' } : undefined } as never)
-    // Confirmed without an approval ask: the harness channel is not consulted.
-    const result = await harness.service.writePatch(JSON.stringify({
+    const opJson = JSON.stringify({
       kind: 'add',
       config: { serverName: 'new', transport: 'stdio', command: 'node' },
-    }), true, 's1')
+    })
+    const { token } = harness.service.previewPatch(opJson)
+    const result = await harness.service.writePatch(opJson, token, 's1')
     expect(asked).toHaveLength(0)
-    expect(result.approvalPath).toBe('interactive-confirmation')
+    expect(result.approvalPath).toBe('unattended-write')
   })
 
   it('asks nobody when no agent is bound to the session (no turn to attribute)', async () => {
     const asked: unknown[] = []
     const approval = { request: async (req: unknown) => { asked.push(req); return 'allowed-once' } }
     const dir = await mkdtemp(join(tmpdir(), 'dsh-mcp-panel-service-'))
-    const harness = await mountHarness([mcpRow('mcp-github', STDIO_CONFIG)], { writeVerifyEnabled: false })
+    const harness = await mountHarness([mcpRow('mcp-github', STDIO_CONFIG)], {
+      writeEnabled: true,
+      allowUnattendedWrites: true,
+      writeVerifyEnabled: false,
+    })
     ;(harness.ctx as { baseUrl?: string }).baseUrl = dir
     harness.ctx.provide('approval', approval as never)
     harness.ctx.provide('agents', { get: () => undefined } as never)
-    await harness.service.writePatch(JSON.stringify({
+    const opJson = JSON.stringify({
       kind: 'add',
       config: { serverName: 'new', transport: 'stdio', command: 'node' },
-    }), true, 's1')
+    })
+    const { token } = harness.service.previewPatch(opJson)
+    const result = await harness.service.writePatch(opJson, token, 's1')
+    expect(result.approvalPath).toBe('unattended-write')
     expect(asked).toHaveLength(0)
   })
 
-  it('a rejected approval denies the write even when confirmed', async () => {
+  it('a rejected agent approval denies the write', async () => {
     const approval = { request: async () => 'rejected' }
     const dir = await mkdtemp(join(tmpdir(), 'dsh-mcp-panel-service-'))
-    const harness = await mountHarness([mcpRow('mcp-github', STDIO_CONFIG)])
+    const harness = await mountHarness([mcpRow('mcp-github', STDIO_CONFIG)], { writeEnabled: true, writeVerifyEnabled: false })
     ;(harness.ctx as { baseUrl?: string }).baseUrl = dir
     harness.ctx.provide('approval', approval as never)
     harness.ctx.provide('agents', { get: () => ({ status: 'running' }) } as never)
-    await expect(harness.service.writePatch(JSON.stringify({
+    const opJson = JSON.stringify({
       kind: 'add',
       config: { serverName: 'new', transport: 'stdio', command: 'node' },
-    }), true, 's1')).rejects.toThrow('rejected')
+    })
+    const { token } = harness.service.previewPatch(opJson)
+    await expect(harness.service.writePatch(opJson, token, 's1')).rejects.toThrow('rejected')
+  })
+
+  it('a running agent with no approval seam fails closed', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'dsh-mcp-panel-service-'))
+    const harness = await mountHarness([mcpRow('mcp-github', STDIO_CONFIG)], { writeEnabled: true, writeVerifyEnabled: false })
+    ;(harness.ctx as { baseUrl?: string }).baseUrl = dir
+    harness.ctx.provide('agents', { get: () => ({ status: 'running' }) } as never)
+    const opJson = JSON.stringify({
+      kind: 'add',
+      config: { serverName: 'new', transport: 'stdio', command: 'node' },
+    })
+    const { token } = harness.service.previewPatch(opJson)
+    await expect(harness.service.writePatch(opJson, token, 's1')).rejects.toThrow('no approval channel is composed')
+  })
+
+  it('refuses unknown, mismatched, and reused preview tokens', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'dsh-mcp-panel-service-'))
+    const harness = await mountHarness([mcpRow('mcp-github', STDIO_CONFIG)], {
+      writeEnabled: true,
+      allowUnattendedWrites: true,
+      writeVerifyEnabled: false,
+    })
+    ;(harness.ctx as { baseUrl?: string }).baseUrl = dir
+    const opA = JSON.stringify({ kind: 'add', config: { serverName: 'a', transport: 'stdio', command: 'node' } })
+    const opB = JSON.stringify({ kind: 'add', config: { serverName: 'b', transport: 'stdio', command: 'node' } })
+    const previewA = harness.service.previewPatch(opA)
+    await expect(harness.service.writePatch(opA, 'wpt_not-a-real-token', undefined))
+      .rejects.toThrow('unknown or was already used')
+    await expect(harness.service.writePatch(opB, previewA.token, undefined))
+      .rejects.toThrow('does not match this operation')
+    // The mismatch does not burn the token: the reviewed operation still writes once.
+    await harness.service.writePatch(opA, previewA.token, undefined)
+    await expect(harness.service.writePatch(opA, previewA.token, undefined))
+      .rejects.toThrow('unknown or was already used')
+  })
+
+  it('logs a structured audit record before the fragment lands', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'dsh-mcp-panel-service-'))
+    const harness = await mountHarness([mcpRow('mcp-github', STDIO_CONFIG)], {
+      writeEnabled: true,
+      allowUnattendedWrites: true,
+      writeVerifyEnabled: false,
+    })
+    ;(harness.ctx as { baseUrl?: string }).baseUrl = dir
+    const records: Array<Record<string, unknown>> = []
+    harness.ctx.logger.exporter({
+      export: (message) => {
+        if (message.name !== 'dsh-mcp-panel') return
+        const [format, record] = message.args as [unknown, unknown]
+        if (format === 'profile write audit %o' && typeof record === 'object' && record !== null) {
+          records.push(record as Record<string, unknown>)
+        }
+      },
+    })
+    const opJson = JSON.stringify({
+      kind: 'add',
+      config: { serverName: 'new', transport: 'stdio', command: 'node' },
+    })
+    const { token } = harness.service.previewPatch(opJson)
+    const result = await harness.service.writePatch(opJson, token, undefined)
+    expect(records).toHaveLength(1)
+    expect(records[0]).toMatchObject({
+      event: 'mcp-panel.profile-write',
+      file: result.file,
+      backupPath: result.backupPath,
+      op: 'add',
+      entryId: 'mcp-new',
+      approvalPath: 'unattended-write',
+      sessionId: null,
+    })
+    expect(records[0]!['tokenId']).toMatch(/^wti_/u)
+    expect(typeof records[0]!['at']).toBe('string')
+    expect(JSON.stringify(records[0])).not.toContain(token)
   })
 
   it('callTool runs a registered mcp__ tool through the registry pipeline', async () => {
@@ -399,34 +586,47 @@ describe('console actions', () => {
     }), undefined)).rejects.toThrow('JSON object argument')
   })
 
-  it('writePatch verifies a disable against the loader and fails honestly when it is skipped', async () => {
+  it('writePatch rolls the appended fragment back when the loader never applies it', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'dsh-mcp-panel-service-'))
     const entries = [mcpRow('mcp-github', STDIO_CONFIG)]
-    const harness = await mountHarness(entries, { writeVerifyTimeoutMs: 100 })
+    const harness = await mountHarness(entries, {
+      writeEnabled: true,
+      allowUnattendedWrites: true,
+      writeVerifyTimeoutMs: 100,
+    })
     ;(harness.ctx as { baseUrl?: string }).baseUrl = dir
+    const file = join(dir, 'cordis.patch.yml')
+    const original = '# hand-written comment\n- insert:\n    - id: keep\n      name: x\n'
+    await writeFile(file, original, 'utf8')
+    const opJson = JSON.stringify({ kind: 'disable', entryId: 'mcp-github', serverName: 'github' })
+    const { token } = harness.service.previewPatch(opJson)
     // The fake loader never re-applies the appended fragment (as if the row
     // lived in a layer a profile patch cannot reach): no false success.
-    await expect(harness.service.writePatch(JSON.stringify({
-      kind: 'disable',
-      entryId: 'mcp-github',
-      serverName: 'github',
-    }), true, undefined)).rejects.toThrow('loader did not apply')
+    await expect(harness.service.writePatch(opJson, token, undefined))
+      .rejects.toThrow(/loader did not apply.*rolled back/u)
+    // The file is byte-for-byte back to its pre-write content.
+    expect(await readFile(file, 'utf8')).toBe(original)
+    const backups = (await readdir(dir)).filter(name => name.startsWith('cordis.patch.yml.bak-'))
+    expect(backups).toHaveLength(1)
+    expect(await readFile(join(dir, backups[0]!), 'utf8')).toBe(original)
   })
 
   it('writePatch succeeds once the loader re-applies the fragment (live reload)', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'dsh-mcp-panel-service-'))
     const entries = [mcpRow('mcp-github', STDIO_CONFIG)]
-    const harness = await mountHarness(entries, { writeVerifyTimeoutMs: 5_000 })
+    const harness = await mountHarness(entries, {
+      writeEnabled: true,
+      allowUnattendedWrites: true,
+      writeVerifyTimeoutMs: 5_000,
+    })
     ;(harness.ctx as { baseUrl?: string }).baseUrl = dir
-    const write = harness.service.writePatch(JSON.stringify({
-      kind: 'disable',
-      entryId: 'mcp-github',
-      serverName: 'github',
-    }), true, undefined)
+    const opJson = JSON.stringify({ kind: 'disable', entryId: 'mcp-github', serverName: 'github' })
+    const { token } = harness.service.previewPatch(opJson)
+    const write = harness.service.writePatch(opJson, token, undefined)
     // Simulate the web profile's live patch reload: the loader applies the
     // override shortly after the append, so verification passes.
     setTimeout(() => { entries[0]!.disabled = true }, 0)
     const result = await write
-    expect(result.approvalPath).toBe('interactive-confirmation')
+    expect(result.approvalPath).toBe('unattended-write')
   })
 })

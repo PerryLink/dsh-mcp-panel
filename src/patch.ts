@@ -14,6 +14,10 @@
  * - configured `env`/`headers` VALUES never enter a snapshot: the editor sees
  *   keys only, and `keepEnv`/`keepHeaders` lists make "unchanged" explicit —
  *   the host re-merges raw values from the row it already owns.
+ * - a PREVIEW must not hand those raw values back to the browser: preserved
+ *   env/header entries render as {@link REDACTED_SECRET}, a preserved
+ *   credential-bearing URL renders in its sanitized form, and the token-bound
+ *   write still emits the host-side raw values.
  * - generated fragments carry plain string values only: no `!!js` expression
  *   is ever synthesized (users hand-edit those afterwards if they want one).
  * - every config is validated against the official client's schema face
@@ -26,6 +30,7 @@
 
 import { z } from 'zod'
 import type { McpServerConfigView } from './wire.ts'
+import { sanitizeUrl } from './sanitize.ts'
 
 /** The official bridge module every generated row names. */
 export const MCP_CLIENT_MODULE = '@deepseek-ai/dsh-mcp-client'
@@ -71,6 +76,19 @@ export type McpPatchOp =
   | { readonly kind: 'edit'; readonly entryId: string; readonly config: McpServerConfigInput }
   | { readonly kind: 'disable'; readonly entryId: string; readonly serverName: string }
   | { readonly kind: 'enable'; readonly entryId: string }
+
+/** Placeholder emitted for values preserved from the existing row in a preview. */
+export const REDACTED_SECRET = '***'
+
+/** Raw values carried over from the existing row (never previewed raw). */
+export interface PreservedValues {
+  /** env keys whose raw value is merged in host-side. */
+  readonly envKeys: readonly string[]
+  /** header keys whose raw value is merged in host-side. */
+  readonly headerKeys: readonly string[]
+  /** Whether the raw URL was merged in host-side (display it sanitized). */
+  readonly url: boolean
+}
 
 /** One validation error, code + human text (client localizes the code). */
 export interface McpConfigIssue {
@@ -322,7 +340,13 @@ export function nextEntryId(serverName: string, existingIds: ReadonlySet<string>
 /** Validated patch op resolved host-side against loader facts. */
 export type ResolvedPatchOp =
   | { readonly kind: 'add'; readonly entryId: string; readonly rowConfig: Record<string, unknown> }
-  | { readonly kind: 'edit'; readonly entryId: string; readonly rowConfig: Record<string, unknown> }
+  | {
+    readonly kind: 'edit'
+    readonly entryId: string
+    readonly rowConfig: Record<string, unknown>
+    /** Keys whose value came from the raw row instead of the editor. */
+    readonly preserved: PreservedValues
+  }
   | { readonly kind: 'disable'; readonly entryId: string }
   | { readonly kind: 'enable'; readonly entryId: string }
 
@@ -380,10 +404,66 @@ export function resolvePatchOp(
     }
     return {
       ok: true,
-      op: { kind: 'edit', entryId, rowConfig: mergeServerConfig(rawFor.get(entryId), validated.config, view) },
+      op: {
+        kind: 'edit',
+        entryId,
+        rowConfig: mergeServerConfig(rawFor.get(entryId), validated.config, view),
+        preserved: preservedValues(validated.config, view, rawFor.get(entryId)),
+      },
     }
   }
   return { ok: false, issues: [{ code: 'config-malformed', text: `unknown patch kind ${JSON.stringify(kind)}.` }] }
+}
+
+/**
+ * The values whose raw form survives a merge: env/header keys listed in
+ * `keepEnv`/`keepHeaders` and present on the raw row (without a new editor
+ * value), plus a URL that still equals its sanitized display form.
+ *
+ * @param input - the validated editor submission.
+ * @param view - the sanitized display view the editor initialized from.
+ * @param raw - the row's serialized config (host-owned).
+ * @returns the preserved flags (all empty/false when nothing is carried over).
+ */
+function preservedValues(input: McpServerConfigInput, view: McpServerConfigView, raw: unknown): PreservedValues {
+  const rawEnv = rawStringMap(raw, 'env')
+  const rawHeaders = rawStringMap(raw, 'headers')
+  return {
+    envKeys: (input.keepEnv ?? []).filter(key => Object.hasOwn(rawEnv, key) && input.env?.[key] === undefined),
+    headerKeys: (input.keepHeaders ?? []).filter(key => Object.hasOwn(rawHeaders, key) && input.headers?.[key] === undefined),
+    // mergeServerConfig re-uses the raw URL when the editor submitted the
+    // sanitized display form unchanged (`view.url` is already sanitized).
+    url: input.transport === 'streamable-http' && view.url !== null && input.url === view.url,
+  }
+}
+
+/**
+ * Copy one resolved operation with preserved raw secret values masked. Used
+ * ONLY for preview rendering: the write path re-renders the unmasked op and
+ * appends the real values host-side.
+ *
+ * @param op - the resolved (raw) operation.
+ * @returns the display-safe operation (same kind and ids).
+ */
+export function redactPatchOp(op: ResolvedPatchOp): ResolvedPatchOp {
+  if (op.kind !== 'edit') return op
+  const { envKeys, headerKeys, url } = op.preserved
+  if (envKeys.length === 0 && headerKeys.length === 0 && !url) return op
+  const rowConfig = { ...op.rowConfig }
+  if (url && typeof rowConfig['url'] === 'string') rowConfig['url'] = sanitizeUrl(rowConfig['url'])
+  rowConfig['env'] = redactStringMap(rowConfig['env'], envKeys)
+  rowConfig['headers'] = redactStringMap(rowConfig['headers'], headerKeys)
+  return { ...op, rowConfig }
+}
+
+/** Mask the listed values of one string-map field, leaving every other entry. */
+function redactStringMap(value: unknown, keys: readonly string[]): unknown {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return value
+  const result: Record<string, unknown> = { ...(value as Record<string, unknown>) }
+  for (const key of keys) {
+    if (Object.hasOwn(result, key)) result[key] = REDACTED_SECRET
+  }
+  return result
 }
 
 /** A one-line comment stamp marking a console-generated operation block. */

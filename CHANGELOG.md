@@ -1,5 +1,21 @@
 # Changelog
 
+## [Unreleased]
+
+### Security
+
+- **Profile writes are now off by default (P0).** `writeEnabled` defaults to `false`: a generated profile patch can add a stdio `command` that the host spawns, so writing a profile is remote code execution by design. Enable it explicitly with `writeEnabled: true`.
+- **Unattended settings-page writes require a second explicit opt-in (P0).** New `allowUnattendedWrites` (default `false`). With a running agent a write must go through `ctx.approval.request` and only `allowed-once` proceeds; the caller-declared `confirmed` flag is gone. With no running agent (settings-page writes happen outside a turn) writes fail closed unless `allowUnattendedWrites: true` — which trusts every code path that can reach the same settings page.
+- **Two-step, single-use write tokens (P0).** `previewPatch` now returns a token bound to the canonical RAW fragment (5-minute TTL, single use, burned before the approval prompt and before any file mutation). `writePatch(opJson, token, sessionId)` requires it. The token forces an auditable two-step handshake and binds preview to write; it does **not** prove human confirmation and is documented as such.
+- **Structured audit before the append.** Each write logs `mcp-panel.profile-write` through `ctx.logger` with the file, backup path, operation kind, entry id, approval path, token id, ISO timestamp, and session id. A logging failure aborts the append.
+- **Previews no longer leak preserved secrets (P1).** Values carried over from the existing row through `keepEnv`/`keepHeaders` render as `***` in the preview response, and a preserved credential-bearing URL renders in its sanitized form; the write path still merges the raw values host-side. Regression tests assert the raw fixture values never appear in a preview.
+- **Failed verification rolls the append back (P1).** When the loader does not re-apply a written fragment within `writeVerifyTimeoutMs`, the console restores this write's timestamped backup (or removes a file it created) and reports the rollback result in the error, instead of leaving the fragment on disk.
+
+### Changed
+
+- **Breaking for Remote callers:** the `mcpPanel/writePatch` second parameter is now `token: string` (was `confirmed: boolean`), and `PatchWriteResult.approvalPath` is `'harness-approval' | 'unattended-write'` (was `'harness-approval' | 'interactive-confirmation'`).
+- The README security/permission sections in all five languages document the write-path trust model, both switches, and the token's limits.
+
 ## [0.6.31] - 2026-11-05
 
 ### Changed
@@ -72,9 +88,6 @@ All notable changes to this project are documented in this file.
 ### Changed
 
 - Correct the release date in the previous section, which was stamped with the literal string `undefined` by the release stamper. No content or behaviour change; the version is bumped only because npm will not republish an existing version.
-
-
-## [Unreleased]
 
 ## [0.6.37] - 2026-12-05
 

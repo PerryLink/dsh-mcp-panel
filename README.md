@@ -44,7 +44,7 @@ dsh plugin --profile <name> add dsh-mcp-panel
 
 *本仓库一次真实运行的动图回放。*
 
-官方 MCP client 是桥接层：每个 MCP 服务器一行 `@deepseek-ai/dsh-mcp-client`，由它连接传输、同步工具、注册 `mcp__<server>__<tool>`。`dsh-mcp-panel` 是架在这层之上的控制台——通过 `mcp/status` seam、工具注册表和 loader 读取事实，把增删改操作渲染成 `cordis.patch.yml` 的片段，写入只追加、走审批、先备份、写完再复验。传输、OAuth 与协议一概不碰。
+官方 MCP client 是桥接层：每个 MCP 服务器一行 `@deepseek-ai/dsh-mcp-client`，由它连接传输、同步工具、注册 `mcp__<server>__<tool>`。`dsh-mcp-panel` 是架在这层之上的控制台——通过 `mcp/status` seam、工具注册表和 loader 读取事实，把增删改操作渲染成 `cordis.patch.yml` 的片段。写入**默认关闭**，显式开启后仍需过 consent gate，先备份、写完复验、失败回滚。传输、OAuth 与协议一概不碰。
 
 面板给的是只读运行时视图：每个 server 的 transport、目标、工具数、连接状态、最近错误与重连计数，加上健康诊断、Resources 浏览与工具试用台。控制台与手写 `cordis.yml` 的差别，只是把易错的 YAML 编辑换成了表单、预览与安全落地。
 
@@ -107,7 +107,7 @@ dsh plugin --profile <name> add dsh-mcp-panel
 - **`/mcp <server> probe`** —— 对该 server 做一次 Streamable HTTP 连通性探测（后台任务）。
 - **`/mcp <server> call <tool> [json]`** —— 经**官方工具管线**（`ctx.tools.execute()`）试用调用；pre-execute 权限策略、审批、guard、post-execute 全部生效。
 - **设置 → 插件 → MCP 页** —— 状态卡片（徽章、诊断、探测），加 server CRUD 与工具试用台。
-- **Server CRUD** —— 增删改表单 → 添加用 `insert`，编辑/删除用 id 定向覆盖（`- id:` + `name:` + `disabled:`/`config:`）→ 剪贴板复制或审批写入，自动备份，并在报成功前对照 loader 复验。
+- **Server CRUD** —— 增删改表单 → 添加用 `insert`，编辑/删除用 id 定向覆盖（`- id:` + `name:` + `disabled:`/`config:`）→ 剪贴板复制，或显式开启写入后走 token 绑定 + consent gate 的写入（自动备份、loader 复验、失败回滚）。
 - **Resources 浏览** —— 经官方 `list_mcp_resources` / `list_mcp_resource_templates` / `read_mcp_resource` 工具只读列出资源、模板与 URI 读取（由上游 `@deepseek-ai/dsh-mcp-resources` 服务桥接）；结果只显示在本页、绝不进入模型上下文。
 - **推荐服务器目录** —— 内置社区 MCP server 目录（filesystem、git、github、fetch、playwright…）；`catalogEntries` 可追加或覆盖条目，`catalogToConfigInput` 把一条目录项变成一键添加。
 - **配置导入/导出** —— `exportConfigs()` 把 server 行序列化为带版本号的 JSON 文档（`!!js` 行导出为 `null` 并附原因），`importPreview()` 把导出的文档解析回逐 server 的 `add` 补丁片段供审阅。
@@ -183,19 +183,19 @@ Unknown MCP server "nope" (configured: github)
                                 └───────────────────────────┘    │
 ```
 
-控制台通过官方 client 的 `mcp/status` 可观测 seam（事件 + `mcpStatus` 查询服务；上游尚未发布，按特性探测）读取状态，并读取工具注册表与 loader；**写入**只发生在 profile 的 patch 层——只追加、走审批、自动备份。传输、OAuth 与协议完全不动。
+控制台通过官方 client 的 `mcp/status` 可观测 seam（事件 + `mcpStatus` 查询服务；上游尚未发布，按特性探测）读取状态，并读取工具注册表与 loader；**写入**只发生在 profile 的 patch 层——默认关闭、显式开启后走 consent gate、只追加、自动备份。传输、OAuth 与协议完全不动。
 
 ### 控制台 vs 手写 cordis.yml
 
 | | 手写 cordis.yml | dsh-mcp-panel 控制台 |
 |---|---|---|
-| 添加服务器 | 改 YAML，注意缩进与引号 | 表单 → patch 片段 → **一键复制**或**写入**（审批 + 自动备份） |
+| 添加服务器 | 改 YAML，注意缩进与引号 | 表单 → patch 片段 → **一键复制**或**写入**（默认关闭；开启后 token 绑定 + consent gate + 自动备份） |
 | 修改服务器 | 改 YAML，重启/热重载 | 表单预填当前行；未改动的密钥在 host 侧保留原值 |
 | 删除服务器 | 删掉该行 | 追加 `- id:` + `disabled: true` 覆盖操作（patch 词汇表没有 remove）——可随时重新启用 |
 | 查看状态 | 翻日志 | 徽章 + 重连次数 + 最近错误，来自 `mcp/status` seam 实时数据 |
 | 试用工具 | 让模型调用 | 试用台 → 官方 `ctx.tools.execute()` 管线（权限与审批全程生效） |
 | 排查故障 | grep 日志 | `/mcp <server> health` 派生自愈建议 |
-| 误操作 | 手动回滚 | 每次写入只追加、留时间戳备份 |
+| 误操作 | 手动回滚 | 每次写入只追加、留时间戳备份；loader 未应用时自动回滚本次追加 |
 
 控制台的输出就是 `cordis.patch.yml` 的词汇表——你手写的那几行，由它生成、预览并安全落地。
 
@@ -210,12 +210,13 @@ Unknown MCP server "nope" (configured: github)
 | `probeEnabled` | `true` | 注册 `mcp_probe` 后台任务工具（结果仅面板可见） |
 | `probeTimeoutMs` | `10000` | 单次探测超时（ms） |
 | `outputLanguage` | `en` | `/mcp` 输出语言：`en \| zh \| es \| pt \| hi` |
-| `writeEnabled` | `true` | 总开关：`false` 拒绝一切 profile 写入（仍可复制片段） |
+| `writeEnabled` | `false` | 总开关：必须显式设为 `true` 才允许任何 profile 写入（默认只能复制片段） |
+| `allowUnattendedWrites` | `false` | 无运行中 agent 时（设置页）是否允许写入；`true` = 信任同页所有代码 |
 | `writeVerifyEnabled` | `true` | 每次写入在报成功前对照 loader 重放后的状态复验 |
 | `backupCount` | `5` | 每次写入保留的 `cordis.patch.yml` 备份数 |
 
 <details>
-<summary>完整配置表（15 个键）</summary>
+<summary>完整配置表（16 个键）</summary>
 
 | 键 | 默认值 | 含义 |
 |---|---|---|
@@ -229,7 +230,8 @@ Unknown MCP server "nope" (configured: github)
 | `trialEnabled` | `true` | 工具试用台（设置页 + `/mcp call`） |
 | `trialTimeoutMs` | `120000` | 每次试用调用的面板侧截止时间（ms） |
 | `trialMaxResultChars` | `60000` | 试用结果载荷上限（字符） |
-| `writeEnabled` | `true` | 总开关：`false` 拒绝一切 profile 写入（仍可复制片段） |
+| `writeEnabled` | `false` | 总开关：必须显式设为 `true` 才允许任何 profile 写入（默认只能复制片段） |
+| `allowUnattendedWrites` | `false` | 无运行中 agent 时（设置页）是否允许写入；`true` = 信任同页所有代码 |
 | `writeVerifyEnabled` | `true` | 每次写入在报成功前对照 loader 重放后的状态复验 |
 | `writeVerifyTimeoutMs` | `3000` | 写入复验的轮询预算（毫秒） |
 | `backupCount` | `5` | 每次写入保留的 `cordis.patch.yml` 备份数 |
@@ -262,7 +264,7 @@ profile patch 覆盖示例：
 <details>
 <summary>控制台会改写我的 cordis.patch.yml 吗？写坏了怎么办？</summary>
 
-不会改写。写入是只追加的生成片段，先走审批，每次保留最新 `backupCount` 份备份，并在报成功前对照 loader 重放后的状态复验；loader 没应用（例如该行由 `$DSH_HOME/cordis.patch.yml` 插入、profile 层补丁够不着）就如实报失败。`writeEnabled: false` 可一键拒绝一切写入，片段仍可复制。
+不会改写。写入是只追加的生成片段，且**默认关闭**（`writeEnabled: false`）：profile patch 能添加宿主会 spawn 的 stdio `command`，所以开启写入本质上允许这类代码执行。开启后，设置页（无运行中 agent）还需要 `allowUnattendedWrites: true`；有运行中 agent 时必须经 `ctx.approval.request` 且只接受 `allowed-once`。`previewPatch` 返回的一次性 token 绑定同一片段（5 分钟 TTL、单次使用，写入前记结构化审计），但它**不证明人类确认**——能 preview 的代码也能拿到 token。每次写入保留最新 `backupCount` 份备份，并在报成功前对照 loader 重放后的状态复验；loader 没应用（例如该行由 `$DSH_HOME/cordis.patch.yml` 插入、profile 层补丁够不着）就恢复本次备份并如实报失败。片段始终可复制。
 
 </details>
 
@@ -284,20 +286,21 @@ profile patch 覆盖示例：
 
 - **桥接层仍是桥接层。** 不改传输、OAuth、协议；每个 server 一行 mcp-client，与你手写完全一致。
 - **不伪造状态。** 无上游观测时连接字段显示 `unknown` / `—` 并标注 `statusSource: 'derived'`；退出码与 stderr 尾部绝不臆造。
-- **写入只追加、走审批、先备份。** 控制台从不改写 `cordis.patch.yml`：只追加生成的操作，保留最新 `backupCount` 份备份，并在报成功前对照 loader 重放后的状态复验（被跳过的补丁绝不显示为成功）。
+- **写入默认关闭、两步绑定、先备份、失败回滚。** 控制台从不改写 `cordis.patch.yml`：只追加生成的操作，保留最新 `backupCount` 份备份，并在报成功前对照 loader 重放后的状态复验；loader 没应用时恢复本次备份并如实报失败（被跳过的补丁绝不显示为成功）。
+- **写路径的信任模型。** `writeEnabled`（默认 `false`）是总开关；profile patch 能添加宿主 spawn 的 stdio `command`，所以打开写入等于允许代码执行。`allowUnattendedWrites`（默认 `false`）只决定设置页在**没有运行中 agent** 时能否写入；有运行中 agent 时必须走 `ctx.approval.request` 且只接受 `allowed-once`，忽略调用方自报的任何"已确认"。`previewPatch` 的一次性 `writeToken`（绑定本次 **RAW** 片段、5 分钟 TTL、单次使用、写前审计）只保证预览与写入是同一个操作、可审计，**不证明人类确认**。
 - **零提示词注入。** 本插件不注册任何提示词段落；对模型可见的文本只有两个工具/命令描述。
 
 ## 权限与数据
 
 - **权限**：`dshWorkshop` manifest 声明 `network:outbound` 与 `native-code:none`。
-- **数据**：面板只读；只写入只追加的 `cordis.patch.yml` 片段（走审批、先备份）。URL 查询凭据、userinfo 密码、header 值、Bearer token、JWT 在渲染前一律打码；配置的 `headers` 从不进入任何快照，env/header 的**值**绝不出 Host（编辑器只见 key）。
+- **数据**：面板只读；只写入只追加的 `cordis.patch.yml` 片段（默认关闭、显式开启后走 consent gate、先备份、失败回滚）。URL 查询凭据、userinfo 密码、header 值、Bearer token、JWT 在渲染前一律打码；配置的 `headers` 从不进入任何快照，env/header 的**值**绝不出 Host（编辑器只见 key；预览里保留的原始值显示为 `***`）。
 
 ## 已知限制
 
 - **prompt 模板与资源订阅** 待官方支持——官方 client 桥接工具与资源，但未桥接 prompts 与订阅。
 - **退出码 / stderr 尾部** 在 client 暴露前如实标注*待官方支持*。
 - **只读面板** —— 控制台从不伪造连接状态；不可观测字段显示 `unknown` / `-1` / `—`。
-- **写入复验而非保证** —— 控制台对照 loader 重放后的状态复验每次写入；loader 未应用时（例如该行由 `$DSH_HOME/cordis.patch.yml` 插入、profile 层补丁够不着）如实报失败。
+- **写入复验而非保证** —— 控制台对照 loader 重放后的状态复验每次写入；loader 未应用时（例如该行由 `$DSH_HOME/cordis.patch.yml` 插入、profile 层补丁够不着）恢复本次备份并如实报失败。
 
 ## 兼容性
 

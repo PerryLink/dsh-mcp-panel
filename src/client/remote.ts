@@ -26,8 +26,8 @@ declare module '@deepseek-ai/dsh-typert-protocol' {
     probe: (serverName: string) => Promise<RemoteResult<ProbeStarted>>
     /** Render one CRUD operation as its patch fragment (no write). */
     previewPatch: (opJson: string) => Promise<RemoteResult<PatchPreview>>
-    /** Approval-gated append of one CRUD operation to the profile patch layer. */
-    writePatch: (opJson: string, confirmed: boolean, sessionId?: string) => Promise<RemoteResult<PatchWriteResult>>
+    /** Token-bound, consent-gated append of one CRUD operation to the profile patch layer. */
+    writePatch: (opJson: string, token: string, sessionId?: string) => Promise<RemoteResult<PatchWriteResult>>
     /** Trial-call one tool through the official pipeline. */
     callTool: (requestJson: string, sessionId?: string) => Promise<RemoteResult<McpTrialResultWire>>
   }
@@ -35,7 +35,7 @@ declare module '@deepseek-ai/dsh-typert-protocol' {
     'mcpPanel/status': () => Promise<RemoteResult<McpPanelSnapshot>>
     'mcpPanel/probe': (serverName: string) => Promise<RemoteResult<ProbeStarted>>
     'mcpPanel/previewPatch': (opJson: string) => Promise<RemoteResult<PatchPreview>>
-    'mcpPanel/writePatch': (opJson: string, confirmed: boolean, sessionId?: string) => Promise<RemoteResult<PatchWriteResult>>
+    'mcpPanel/writePatch': (opJson: string, token: string, sessionId?: string) => Promise<RemoteResult<PatchWriteResult>>
     'mcpPanel/callTool': (requestJson: string, sessionId?: string) => Promise<RemoteResult<McpTrialResultWire>>
   }
   interface TypertRemoteNamespaceMap {

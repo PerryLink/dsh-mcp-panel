@@ -40,7 +40,7 @@ dsh plugin --profile <name> add dsh-mcp-panel
 
 ## What it is
 
-The official MCP client is the bridge: one `@deepseek-ai/dsh-mcp-client` row per MCP server, connecting the transport, syncing tools, and registering `mcp__<server>__<tool>` names. `dsh-mcp-panel` is the console on top — it reads facts through the `mcp/status` seam, the tool registry, and the loader, renders add/edit/remove operations as `cordis.patch.yml` fragments, and writes only append-only, approval-gated, backup-first patches verified against the loader's re-applied state. Transport, OAuth, and protocol stay untouched.
+The official MCP client is the bridge: one `@deepseek-ai/dsh-mcp-client` row per MCP server, connecting the transport, syncing tools, and registering `mcp__<server>__<tool>` names. `dsh-mcp-panel` is the console on top — it reads facts through the `mcp/status` seam, the tool registry, and the loader, and renders add/edit/remove operations as `cordis.patch.yml` fragments. Writes are **off by default**; when explicitly enabled they still pass a consent gate, are backup-first, re-verified against the loader, and rolled back on verification failure. Transport, OAuth, and protocol stay untouched.
 
 The panel is a read-only runtime view: per-server transport, target, tool count, connection status, last error, and reconnect count, plus health diagnostics, a Resources browser, and a tool trial console. The only difference from a hand-written `cordis.yml` is that error-prone YAML editing becomes forms, previews, and safe application.
 
@@ -103,7 +103,7 @@ Every PerryLink plugin is listed in the built-in DSH Desktop market: **Market �
 - **`/mcp <server> probe`** — one Streamable HTTP connectivity probe for that server (background job).
 - **`/mcp <server> call <tool> [json]`** — trial-call through the **official tool pipeline** (`ctx.tools.execute()`); pre-execute permission policy, approval, guards, and post-execute all apply.
 - **Settings → Plugins → MCP tab** — status cards with badges, diagnostics, and probes, plus the server CRUD and the tool trial console.
-- **Server CRUD** — add/edit/remove forms → `insert` for add and id-targeted overrides (`- id:` + `name:` + `disabled:`/`config:`) for edit/remove → clipboard copy or approval-gated write with automatic backups and loader re-verification.
+- **Server CRUD** — add/edit/remove forms → `insert` for add and id-targeted overrides (`- id:` + `name:` + `disabled:`/`config:`) for edit/remove → clipboard copy, or, once writes are explicitly enabled, a token-bound write behind a consent gate (automatic backups, loader re-verification, rollback on failure).
 - **Resources browse** — read-only resource listing, template listing, and URI reads through the official `list_mcp_resources` / `list_mcp_resource_templates` / `read_mcp_resource` tools (bridged by the shipped `@deepseek-ai/dsh-mcp-resources` service); results are shown in the tab only, never in model context.
 - **Recommended directory** — a built-in community MCP server catalog (filesystem, git, github, fetch, playwright…); `catalogEntries` appends/overrides entries, and `catalogToConfigInput` turns one into a one-click add.
 - **Config import/export** — `exportConfigs()` serializes the server rows to a versioned JSON document (a `!!js` row exports as `null` with a reason), and `importPreview()` parses an export back into per-server `add` patch fragments for review.
@@ -183,19 +183,19 @@ Unknown MCP server "nope" (configured: github)
                                 └───────────────────────────┘    │
 ```
 
-The console **reads** the client through its `mcp/status` observability seam (event + `mcpStatus` query service; not yet shipped upstream, feature-detected), the tool registry, and the loader; it **writes** only the profile's patch layer — append-only, approval-gated, always backed up. Transport, OAuth, and protocol stay untouched.
+The console **reads** the client through its `mcp/status` observability seam (event + `mcpStatus` query service; not yet shipped upstream, feature-detected), the tool registry, and the loader; it **writes** only the profile's patch layer — off by default, consent-gated once enabled, append-only, always backed up. Transport, OAuth, and protocol stay untouched.
 
 ### Console vs. hand-written cordis.yml
 
 | | Hand-written cordis.yml | dsh-mcp-panel console |
 |---|---|---|
-| Add a server | Edit YAML, mind indent/quoting | Form → patch fragment → **copy** or **write** (approval + auto backup) |
+| Add a server | Edit YAML, mind indent/quoting | Form → patch fragment → **copy** or **write** (off by default; once enabled: token-bound, consent-gated, auto backup) |
 | Edit a server | Edit YAML, restart/hot-reload | Form pre-filled from the live row; unchanged secrets keep their raw values host-side |
 | Remove a server | Delete the row | `- id:` + `disabled: true` override (the patch vocabulary has no remove) — re-enableable anytime |
 | See status | Read logs | Badges + reconnects + last error, live from the `mcp/status` seam |
 | Try a tool | Ask the model to call it | Trial console → official `ctx.tools.execute()` pipeline (permission & approval stay in force) |
 | Diagnose failures | Grep logs | `/mcp <server> health` with derived self-heal suggestions |
-| Mistakes | Manual revert | Every write is append-only and leaves a timestamped backup |
+| Mistakes | Manual revert | Every write is append-only and leaves a timestamped backup; verification failure rolls the append back |
 
 The console's output IS `cordis.patch.yml` vocabulary — the same lines you would write by hand, generated, previewed, and applied safely.
 
@@ -210,12 +210,13 @@ Most-used keys:
 | `probeEnabled` | `true` | Register the `mcp_probe` background-job tool (panel-only results) |
 | `probeTimeoutMs` | `10000` | Per-probe timeout in ms |
 | `outputLanguage` | `en` | `/mcp` output language: `en \| zh \| es \| pt \| hi` |
-| `writeEnabled` | `true` | Kill switch: `false` rejects every profile write (copy still works) |
+| `writeEnabled` | `false` | Kill switch: writes stay off until explicitly set to `true` (copy always works) |
+| `allowUnattendedWrites` | `false` | Allow settings-page writes with no running agent; `true` trusts every code path on that page |
 | `writeVerifyEnabled` | `true` | Re-verify each write against the loader's re-applied state before reporting success |
 | `backupCount` | `5` | `cordis.patch.yml` backups retained per write |
 
 <details>
-<summary>Full configuration table (15 keys)</summary>
+<summary>Full configuration table (16 keys)</summary>
 
 | Key | Default | Meaning |
 |---|---|---|
@@ -229,7 +230,8 @@ Most-used keys:
 | `trialEnabled` | `true` | Tool trial console (settings tab + `/mcp call`) |
 | `trialTimeoutMs` | `120000` | Panel-side deadline per trial call in ms |
 | `trialMaxResultChars` | `60000` | Cap on the trial result payload in chars |
-| `writeEnabled` | `true` | Kill switch: `false` rejects every profile write (copy still works) |
+| `writeEnabled` | `false` | Kill switch: writes stay off until explicitly set to `true` (copy always works) |
+| `allowUnattendedWrites` | `false` | Allow settings-page writes with no running agent; `true` trusts every code path on that page |
 | `writeVerifyEnabled` | `true` | Re-verify each write against the loader's re-applied state before reporting success |
 | `writeVerifyTimeoutMs` | `3000` | Polling budget for write verification in ms |
 | `backupCount` | `5` | `cordis.patch.yml` backups retained per write |
@@ -262,7 +264,7 @@ Status comes from the official client's `mcp/status` seam (not yet shipped upstr
 <details>
 <summary>Does the console rewrite my cordis.patch.yml? What if a write goes wrong?</summary>
 
-It never rewrites the file. Writes are generated append-only fragments behind approval, keeping the newest `backupCount` backups, and each write is re-verified against the loader's re-applied state before success is reported. If the loader did not apply it (for example a row inserted by `$DSH_HOME/cordis.patch.yml`, which a profile-layer patch cannot reach), the console reports failure honestly. `writeEnabled: false` rejects every write while fragments stay copyable.
+It never rewrites the file. Writes are generated append-only fragments and are **off by default** (`writeEnabled: false`): a profile patch can add a stdio `command` that the host spawns, so enabling writes effectively permits code execution. Once enabled, a settings-page write (no running agent) additionally needs `allowUnattendedWrites: true`; with a running agent the write must go through `ctx.approval.request` and only `allowed-once` proceeds. The one-time token returned by `previewPatch` (5-minute TTL, single use, structured audit before the append) binds the preview to the same fragment, but it is **not proof of human confirmation** — any code that can preview can obtain a token. Each write keeps the newest `backupCount` backups and is re-verified against the loader's re-applied state before success is reported. If the loader did not apply it (for example a row inserted by `$DSH_HOME/cordis.patch.yml`, which a profile-layer patch cannot reach), the console restores this write's backup and reports failure honestly. Fragments always stay copyable.
 
 </details>
 
@@ -284,20 +286,21 @@ It does not replace it. `@deepseek-ai/dsh-mcp-client` is the only bridge: one in
 
 - **The bridge stays the bridge.** No transport, OAuth, or protocol changes; one mcp-client row per server, exactly as hand-written.
 - **No fake status.** Connection fields without upstream observations read `unknown` / `—` with `statusSource: 'derived'`; exit codes and stderr tails are never invented.
-- **Writes are append-only, approval-gated, and backed up.** The console never rewrites `cordis.patch.yml`; it appends generated operations, keeps the newest `backupCount` backups, and re-verifies every write against the loader's re-applied state before reporting success (a skipped patch never reads as success).
+- **Writes are off by default, two-step bound, backup-first, and rolled back on failure.** The console never rewrites `cordis.patch.yml`; it appends generated operations, keeps the newest `backupCount` backups, and re-verifies every write against the loader's re-applied state before reporting success. A skipped patch never reads as success: the console restores this write's backup and reports the rollback result.
+- **Trust model of the write path.** `writeEnabled` (default `false`) is the master switch; a profile patch can add a stdio `command` the host spawns, so enabling writes is effectively permitting code execution. `allowUnattendedWrites` (default `false`) only decides whether the settings page may write with **no running agent**. With a running agent the write must go through `ctx.approval.request` and only `allowed-once` proceeds — no caller-declared "confirmed" flag is trusted. The one-time `writeToken` from `previewPatch` (bound to the **RAW** fragment, 5-minute TTL, single use, audited before the append) only guarantees that preview and write are the same reviewed operation; it is **not proof of human confirmation**.
 - **No prompt injection.** The panel registers **no prompt sections**; its only model-facing text is the two tool/command descriptions.
 
 ## Permissions & data
 
 - **Permissions**: the `dshWorkshop` manifest declares `network:outbound` and `native-code:none`.
-- **Data**: the panel is read-only; it writes only append-only `cordis.patch.yml` fragments (approval-gated, backup-first). URL query credentials, userinfo passwords, header values, bearer tokens, and JWTs are redacted before rendering; configured `headers` never enter any snapshot, and env/header **values** never leave the host (the editor sees keys only).
+- **Data**: the panel is read-only; it writes only append-only `cordis.patch.yml` fragments (off by default, consent-gated once enabled, backup-first, rolled back on failure). URL query credentials, userinfo passwords, header values, bearer tokens, and JWTs are redacted before rendering; configured `headers` never enter any snapshot, and env/header **values** never leave the host (the editor sees keys only; preserved raw values render as `***` in previews).
 
 ## Known limitations
 
 - **Prompt templates & resource subscriptions** are pending upstream support — the official client bridges tools and resources, but not prompts or subscriptions.
 - **Exit codes / stderr tails** are labeled *pending upstream support* until the client exposes them.
 - **Read-only panel** — the console never fakes a connection state; unobservable fields read `unknown` / `-1` / `—`.
-- **Writes are verified, not guaranteed** — the console re-verifies each write against the loader's re-applied state and fails honestly when the loader did not apply it (e.g. a row inserted by `$DSH_HOME/cordis.patch.yml`, which a profile-layer patch cannot reach).
+- **Writes are verified, not guaranteed** — the console re-verifies each write against the loader's re-applied state and, when the loader did not apply it (e.g. a row inserted by `$DSH_HOME/cordis.patch.yml`, which a profile-layer patch cannot reach), restores this write's backup and reports the rollback result.
 
 ## Compatibility
 

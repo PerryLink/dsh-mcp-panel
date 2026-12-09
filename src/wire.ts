@@ -198,7 +198,7 @@ export interface McpPanelSnapshot {
     timeoutMs: number
     maxResultChars: number
   }
-  /** Whether profile-patch writes are allowed at all (kill switch). */
+  /** Whether profile-patch writes are allowed at all (kill switch; default false). */
   writeEnabled: boolean
   /** Recommended MCP server directory (built-in + user overlay). */
   catalog: readonly McpCatalogEntryView[]
@@ -358,7 +358,15 @@ export const MCP_PANEL_PROBE_DESCRIPTOR = Object.freeze({
   sourceLocation: Object.freeze({ file: 'src/wire.ts', line: 1, column: 1 }),
 } as const) satisfies InvocationDescriptor
 
-/** Result of `mcpPanel/previewPatch`: the generated fragment before any write. */
+/**
+ * Result of `mcpPanel/previewPatch`: the generated fragment before any write.
+ *
+ * The fragment is display-safe (preserved raw secret values render as `***`).
+ * `token` is a one-time integrity ticket bound to the canonical RAW fragment,
+ * not proof that a human approved the operation: authorization happens in
+ * `writePatch` through the host approval seam or the explicit unattended-write
+ * opt-in.
+ */
 export interface PatchPreview {
   /** The generated YAML block (append-only operation). */
   fragment: string
@@ -366,6 +374,10 @@ export interface PatchPreview {
   file: string | null
   /** Number of operations in the fragment (always 1). */
   ops: number
+  /** Single-use write token for {@link PatchWriteResult}'s invocation. */
+  token: string
+  /** Epoch ms after which the token is refused. */
+  tokenExpiresAt: number
 }
 
 /** Strict wire schema for {@link PatchPreview}. */
@@ -373,6 +385,8 @@ export const PATCH_PREVIEW_SCHEMA = z.object({
   fragment: z.string(),
   file: z.string().nullable(),
   ops: z.number().int(),
+  token: z.string(),
+  tokenExpiresAt: z.number().int(),
 })
 
 /** The `mcpPanel/previewPatch` invocation descriptor: render one CRUD op. */
@@ -399,7 +413,7 @@ export interface PatchWriteResult {
   /** Absolute timestamped backup created before the append. */
   backupPath: string
   /** Which approval path authorized the write. */
-  approvalPath: 'harness-approval' | 'interactive-confirmation'
+  approvalPath: 'harness-approval' | 'unattended-write'
   /** Bytes appended. */
   bytes: number
   /** Operations applied (always 1). */
@@ -412,13 +426,17 @@ export interface PatchWriteResult {
 export const PATCH_WRITE_RESULT_SCHEMA = z.object({
   file: z.string(),
   backupPath: z.string(),
-  approvalPath: z.union([z.literal('harness-approval'), z.literal('interactive-confirmation')]),
+  approvalPath: z.union([z.literal('harness-approval'), z.literal('unattended-write')]),
   bytes: z.number().int(),
   ops: z.number().int(),
   note: z.string(),
 })
 
-/** The `mcpPanel/writePatch` invocation descriptor: approval-gated append. */
+/**
+ * The `mcpPanel/writePatch` invocation descriptor: token-bound, consent-gated
+ * append. The token parameter is required; the server never trusts a
+ * caller-declared confirmation flag.
+ */
 export const MCP_PANEL_WRITE_DESCRIPTOR = Object.freeze({
   id: 'dsh-mcp-panel#mcpPanel/writePatch',
   service: 'mcpPanel',
@@ -433,10 +451,10 @@ export const MCP_PANEL_WRITE_DESCRIPTOR = Object.freeze({
       codec: strictCodec('dsh-mcp-panel/types#PatchOpJson', z.string()),
     } satisfies InvocationDescriptor['parameters'][number]),
     Object.freeze({
-      name: 'confirmed',
-      wire: 'confirmed',
+      name: 'token',
+      wire: 'token',
       source: 'json',
-      codec: strictCodec('dsh-mcp-panel/types#PatchWriteConfirmed', z.boolean()),
+      codec: strictCodec('dsh-mcp-panel/types#PatchWriteToken', z.string()),
     } satisfies InvocationDescriptor['parameters'][number]),
     Object.freeze({
       name: 'sessionId',

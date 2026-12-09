@@ -1,7 +1,7 @@
 {
   "name": "dsh-mcp-panel",
   "version": "0.6.37",
-  "description": "MCP management console for the official DeepSeek Harness MCP client: /mcp command with health diagnostics and pipeline trial calls, a Settings MCP tab with server CRUD (append-only profile-patch fragments, approval-gated writes with automatic backups), a tool trial console over the official tool pipeline, connection status, reconnect counts and sanitized tool inventory, plus an optional Streamable HTTP probe.",
+  "description": "MCP management console for the official DeepSeek Harness MCP client: /mcp command with health diagnostics and pipeline trial calls, a Settings MCP tab with server CRUD (append-only profile-patch fragments, explicit default-off token-bound writes with automatic backups and rollback), a tool trial console over the official tool pipeline, connection status, reconnect counts and sanitized tool inventory, plus an optional Streamable HTTP probe.",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/PerryLink/dsh-mcp-panel.git"
@@ -99,7 +99,7 @@
       "id": "mcp-console",
       "kind": "command",
       "invocation": "/mcp",
-      "expected": "lists configured MCP servers with connection status, tool counts, health diagnostics and reconnect counts, trial-calls tools through the official pipeline, and renders append-only profile-patch CRUD operations (add/edit/remove) for copy or approval-gated write, with localized output"
+      "expected": "lists configured MCP servers with connection status, tool counts, health diagnostics and reconnect counts, trial-calls tools through the official pipeline, and renders append-only profile-patch CRUD operations (add/edit/remove) for copy or an explicit, default-off, token-bound write that is consent-gated, with localized output"
     },
     "evidence": {
       "install": null,

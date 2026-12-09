@@ -15,7 +15,15 @@ interface MapRow {
 /** Editor callbacks supplied by the tab. */
 export interface ServerEditorActions {
   previewPatch: (opJson: string) => Promise<PatchPreview>
-  writePatch: (opJson: string, confirmed: boolean) => Promise<PatchWriteResult>
+  writePatch: (opJson: string, token: string) => Promise<PatchWriteResult>
+}
+
+/** The previewed operation and its one-time token, kept as one unit. */
+interface PreviewState {
+  /** Server response (redacted fragment + token). */
+  readonly result: PatchPreview
+  /** Exactly the operation JSON that produced this preview. */
+  readonly opJson: string
 }
 
 /** Editor props: an existing row's sanitized view, or null for add mode. */
@@ -49,7 +57,7 @@ export function ServerEditor({ t, view, entryId, writeEnabled, actions, onClose,
   const [reconnectAttempts, setReconnectAttempts] = useState(view === null || view.reconnectMaxAttempts === null ? '' : String(view.reconnectMaxAttempts))
   const [envRows, setEnvRows] = useState<MapRow[]>(() => initialRows(view?.envKeys ?? []))
   const [headerRows, setHeaderRows] = useState<MapRow[]>(() => initialRows(view?.headerKeys ?? []))
-  const [preview, setPreview] = useState<PatchPreview | null>(null)
+  const [preview, setPreview] = useState<PreviewState | null>(null)
   const [busy, setBusy] = useState(false)
   const [armed, setArmed] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -103,18 +111,26 @@ export function ServerEditor({ t, view, entryId, writeEnabled, actions, onClose,
     setWritten(null)
     setArmed(false)
     setBusy(true)
-    void Promise.resolve().then(() => actions.previewPatch(JSON.stringify(buildOp()))).then(
-      (result) => { setPreview(result); setBusy(false) },
+    const opJson = JSON.stringify(buildOp())
+    void Promise.resolve().then(() => actions.previewPatch(opJson)).then(
+      (result) => { setPreview({ result, opJson }); setBusy(false) },
       (failure: unknown) => { setError(messageOf(failure)); setBusy(false) },
     )
   }
 
   const doWrite = (): void => {
     if (preview === null) return
+    // The token binds the reviewed operation. A form edit after the preview
+    // would otherwise write something the user never saw: force a re-preview.
+    if (JSON.stringify(buildOp()) !== preview.opJson) {
+      setError(t('previewStale'))
+      setArmed(false)
+      return
+    }
     setError(null)
     setNotice(null)
     setBusy(true)
-    void Promise.resolve().then(() => actions.writePatch(JSON.stringify(buildOp()), true)).then(
+    void Promise.resolve().then(() => actions.writePatch(preview.opJson, preview.result.token)).then(
       (result) => {
         setWritten(result)
         setBusy(false)
@@ -128,7 +144,7 @@ export function ServerEditor({ t, view, entryId, writeEnabled, actions, onClose,
 
   const copy = (): void => {
     if (preview === null) return
-    navigator.clipboard?.writeText(preview.fragment).then(
+    navigator.clipboard?.writeText(preview.result.fragment).then(
       () => { setNotice(t('patchCopied')) },
       (failure: unknown) => { setError(t('copyFailed').replace('{message}', messageOf(failure))) },
     )
@@ -200,12 +216,12 @@ export function ServerEditor({ t, view, entryId, writeEnabled, actions, onClose,
       {preview !== null ? (
         <div className="dmcp-patch">
           <p className="dmcp-patch-hint">
-            {preview.file === null ? t('patchFileUnknown') : t('patchFor').replace('{file}', preview.file)}
+            {preview.result.file === null ? t('patchFileUnknown') : t('patchFor').replace('{file}', preview.result.file)}
           </p>
-          <pre className="dmcp-fragment">{preview.fragment}</pre>
+          <pre className="dmcp-fragment">{preview.result.fragment}</pre>
           <div className="dmcp-editor-actions">
             <button type="button" className="dmcp-action" onClick={copy}>{t('copyPatch')}</button>
-            {writeEnabled && preview.file !== null ? (
+            {writeEnabled && preview.result.file !== null ? (
               armed ? (
                 <button type="button" className="dmcp-action dmcp-confirm" onClick={doWrite} disabled={busy}>{t('confirmWrite')}</button>
               ) : (
@@ -225,8 +241,8 @@ export function ServerEditor({ t, view, entryId, writeEnabled, actions, onClose,
 }
 
 /** Localized approval-channel label for one write result. */
-function prevWrittenLabel(path: PatchWriteResult['approvalPath']): 'approvalHarness' | 'approvalInteractive' {
-  return path === 'harness-approval' ? 'approvalHarness' : 'approvalInteractive'
+function prevWrittenLabel(path: PatchWriteResult['approvalPath']): 'approvalHarness' | 'approvalUnattended' {
+  return path === 'harness-approval' ? 'approvalHarness' : 'approvalUnattended'
 }
 
 /** Build the initial row list from existing keys (values left blank = keep). */

@@ -208,12 +208,13 @@ Claves más usadas:
 | `probeEnabled` | `true` | Registra la herramienta de trabajo en segundo plano `mcp_probe` (resultados solo en el panel) |
 | `probeTimeoutMs` | `10000` | Timeout por sonda en ms |
 | `outputLanguage` | `en` | Idioma de salida de `/mcp`: `en \| zh \| es \| pt \| hi` |
-| `writeEnabled` | `true` | Interruptor maestro: `false` rechaza toda escritura de perfil (la copia sigue funcionando) |
+| `writeEnabled` | `false` | Interruptor maestro: las escrituras siguen apagadas hasta poner `true` explícitamente (la copia siempre funciona) |
+| `allowUnattendedWrites` | `false` | Permite escribir desde la página de ajustes sin un agente en ejecución; `true` confía en todo el código de esa página |
 | `writeVerifyEnabled` | `true` | Re-verifica cada escritura contra el estado reaplicado por el loader antes de reportar éxito |
 | `backupCount` | `5` | Copias de `cordis.patch.yml` conservadas por escritura |
 
 <details>
-<summary>Tabla de configuración completa (15 claves)</summary>
+<summary>Tabla de configuración completa (16 claves)</summary>
 
 | Clave | Por defecto | Significado |
 |---|---|---|
@@ -227,7 +228,8 @@ Claves más usadas:
 | `trialEnabled` | `true` | Banco de pruebas de herramientas (pestaña de ajustes + `/mcp call`) |
 | `trialTimeoutMs` | `120000` | Plazo del lado del panel por llamada de prueba en ms |
 | `trialMaxResultChars` | `60000` | Límite del payload de resultado de prueba en caracteres |
-| `writeEnabled` | `true` | Interruptor maestro: `false` rechaza toda escritura de perfil (la copia sigue funcionando) |
+| `writeEnabled` | `false` | Interruptor maestro: las escrituras siguen apagadas hasta poner `true` explícitamente (la copia siempre funciona) |
+| `allowUnattendedWrites` | `false` | Permite escribir desde la página de ajustes sin un agente en ejecución; `true` confía en todo el código de esa página |
 | `writeVerifyEnabled` | `true` | Re-verifica cada escritura contra el estado reaplicado por el loader antes de reportar éxito |
 | `writeVerifyTimeoutMs` | `3000` | Presupuesto de sondeo para la verificación de escritura en ms |
 | `backupCount` | `5` | Copias de `cordis.patch.yml` conservadas por escritura |
@@ -260,7 +262,7 @@ El estado viene del seam `mcp/status` del cliente oficial (aún no publicado ups
 <details>
 <summary>¿La consola reescribe mi cordis.patch.yml? ¿Qué pasa si una escritura sale mal?</summary>
 
-Nunca reescribe el fichero. Las escrituras son fragmentos generados de solo-anexar, con aprobación, conservando las `backupCount` copias más recientes, y cada escritura se re-verifica contra el estado reaplicado por el loader antes de reportar éxito. Si el loader no la aplicó (por ejemplo, una fila insertada por `$DSH_HOME/cordis.patch.yml`, que un parche de capa de perfil no alcanza), la consola reporta el fallo con honestidad. `writeEnabled: false` rechaza toda escritura y los fragmentos siguen siendo copiables.
+Nunca reescribe el fichero. Las escrituras son fragmentos generados de solo-anexar y están **desactivadas por defecto** (`writeEnabled: false`): un patch de perfil puede añadir un `command` stdio que el host ejecuta, así que activar escrituras equivale a permitir ejecución de código. Una vez activadas, una escritura desde la página de ajustes (sin agente en ejecución) necesita además `allowUnattendedWrites: true`; con un agente en ejecución la escritura debe pasar por `ctx.approval.request` y solo `allowed-once` continúa. El token de un solo uso de `previewPatch` (TTL de 5 minutos, un solo uso, auditoría estructurada antes de anexar) vincula la vista previa al mismo fragmento, pero **no prueba confirmación humana** — cualquier código que pueda previsualizar puede obtener un token. Cada escritura conserva las `backupCount` copias más recientes y se re-verifica contra el estado reaplicado por el loader antes de reportar éxito. Si el loader no la aplicó (por ejemplo, una fila insertada por `$DSH_HOME/cordis.patch.yml`, que un parche de capa de perfil no alcanza), la consola restaura el backup de esta escritura y reporta el fallo con honestidad. Los fragmentos siempre se pueden copiar.
 
 </details>
 
@@ -282,20 +284,21 @@ No lo sustituye. `@deepseek-ai/dsh-mcp-client` es el único puente: una instanci
 
 - **El puente sigue siendo el puente.** Sin cambios de transporte, OAuth ni protocolo; una fila mcp-client por servidor, exactamente como a mano.
 - **Sin estados falsos.** Los campos de conexión sin observación upstream leen `unknown` / `—` con `statusSource: 'derived'`; los códigos de salida y las colas de stderr nunca se inventan.
-- **Escrituras de solo-anexar, con aprobación y copia de seguridad.** La consola nunca reescribe `cordis.patch.yml`: añade operaciones generadas, conserva las `backupCount` copias más recientes y re-verifica cada escritura contra el estado reaplicado por el loader antes de reportar éxito (un parche omitido nunca se lee como éxito).
+- **Escrituras desactivadas por defecto, con enlace de dos pasos y copia de seguridad.** La consola nunca reescribe `cordis.patch.yml`: añade operaciones generadas, conserva las `backupCount` copias más recientes y re-verifica cada escritura contra el estado reaplicado por el loader antes de reportar éxito; si el loader no la aplicó, restaura el backup de esta escritura (un parche omitido nunca se lee como éxito).
+- **Modelo de confianza de la escritura.** `writeEnabled` (por defecto `false`) es el interruptor maestro; un patch de perfil puede añadir un `command` stdio que el host ejecuta, así que activarlo equivale a permitir ejecución de código. `allowUnattendedWrites` (por defecto `false`) solo decide si la página de ajustes puede escribir **sin agente en ejecución**; con un agente en ejecución debe pasar por `ctx.approval.request` y solo `allowed-once` continúa, sin confiar en ninguna marca de "confirmado" del llamante. El token de un solo uso de `previewPatch` (vinculado al fragmento **RAW**, TTL de 5 minutos, un solo uso, auditado antes de anexar) solo garantiza que vista previa y escritura son la misma operación revisada; **no prueba confirmación humana**.
 - **Sin inyección de prompt.** El panel no registra **ninguna sección de prompt**; su único texto visible para el modelo son las dos descripciones de herramienta/comando.
 
 ## Permisos y datos
 
 - **Permisos**: el manifest `dshWorkshop` declara `network:outbound` y `native-code:none`.
-- **Datos**: el panel es de solo lectura; solo escribe fragmentos de `cordis.patch.yml` de solo-anexar (con aprobación, copia primero). Las credenciales en query de URL, contraseñas de userinfo, valores de header, bearer tokens y JWT se redactan antes de renderizar; los `headers` configurados nunca entran en ningún snapshot, y los **valores** de env/header nunca salen del host (el editor solo ve claves).
+- **Datos**: el panel es de solo lectura; solo escribe fragmentos de `cordis.patch.yml` de solo-anexar (desactivadas por defecto, con consentimiento al activarlas, copia primero y reversión si falla). Las credenciales en query de URL, contraseñas de userinfo, valores de header, bearer tokens y JWT se redactan antes de renderizar; los `headers` configurados nunca entran en ningún snapshot, y los **valores** de env/header nunca salen del host (el editor solo ve claves; los valores preservados se muestran como `***` en la vista previa).
 
 ## Limitaciones conocidas
 
 - **Plantillas de prompt y suscripciones a recursos** pendientes de soporte upstream: el cliente oficial puentea herramientas y recursos, pero no prompts ni suscripciones.
 - **Códigos de salida / colas de stderr** se etiquetan *pendiente de soporte upstream* hasta que el cliente los exponga.
 - **Panel de solo lectura** — la consola nunca falsifica un estado de conexión; los campos no observables leen `unknown` / `-1` / `—`.
-- **Las escrituras se verifican, no se garantizan** — la consola re-verifica cada escritura contra el estado reaplicado por el loader y falla con honestidad cuando el loader no la aplicó (p. ej. una fila insertada por `$DSH_HOME/cordis.patch.yml`, que un parche de capa de perfil no alcanza).
+- **Las escrituras se verifican, no se garantizan** — la consola re-verifica cada escritura contra el estado reaplicado por el loader y, cuando el loader no la aplicó (p. ej. una fila insertada por `$DSH_HOME/cordis.patch.yml`, que un parche de capa de perfil no alcanza), restaura el backup de esta escritura y reporta el resultado de la reversión.
 
 ## Compatibilidad
 

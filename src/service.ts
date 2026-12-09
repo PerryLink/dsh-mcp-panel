@@ -45,12 +45,14 @@ import {
 } from './aggregate.ts'
 import { groupMcpTools } from './grouping.ts'
 import {
+  redactPatchOp,
   renderPatchFragment,
   resolvePatchOp,
   type McpPatchResolution,
   type ResolvedPatchOp,
 } from './patch.ts'
 import { appendPatchFragment } from './write.ts'
+import { WriteTokenStore, WRITE_TOKEN_TTL_MS, type WriteTokenFailureReason } from './token.ts'
 import { createTrialCaller, validateTrialRequest, RESOURCE_TOOL_NAMES, RESOURCE_TOOL_SET, type McpAgentRegistryFace, type McpTrialRequest } from './trial.ts'
 import { probeJob, PROBE_KIND, type ProbeTarget } from './probe.ts'
 import { sanitizeText } from './sanitize.ts'
@@ -124,6 +126,28 @@ interface ApprovalSeamFace {
 /** The one approval outcome that authorizes a write. */
 const ALLOWED_ONCE = 'allowed-once'
 
+/** Structured audit record emitted immediately before a profile fragment lands. */
+export interface ProfileWriteAudit {
+  /** Stable event tag for host log filters. */
+  readonly event: 'mcp-panel.profile-write'
+  /** ISO timestamp of the append attempt. */
+  readonly at: string
+  /** Absolute target patch layer. */
+  readonly file: string
+  /** Absolute pre-write backup. */
+  readonly backupPath: string
+  /** Operation kind (`add` / `edit` / `disable` / `enable`). */
+  readonly op: ResolvedPatchOp['kind']
+  /** Target loader entry id. */
+  readonly entryId: string
+  /** Which consent path authorized this write. */
+  readonly approvalPath: PatchWriteResult['approvalPath']
+  /** Audit-safe id of the redeemed preview token (never the bearer value). */
+  readonly tokenId: string
+  /** Session id supplied by the caller, or null. */
+  readonly sessionId: string | null
+}
+
 /** Service-level runtime settings; the plugin passes its resolved config in. */
 export interface McpPanelServiceConfig {
   /** Per-probe timeout in milliseconds. */
@@ -144,6 +168,8 @@ export interface McpPanelServiceConfig {
   trialMaxResultChars: number
   /** Whether profile-patch writes are allowed at all. */
   writeEnabled: boolean
+  /** Whether unattended (no running agent) settings-page writes are allowed. */
+  allowUnattendedWrites: boolean
   /** Whether each write is verified against the loader's re-applied state before success. */
   writeVerifyEnabled: boolean
   /** Polling budget for write verification in ms. */
@@ -164,7 +190,8 @@ const DEFAULT_SERVICE_CONFIG: McpPanelServiceConfig = {
   trialEnabled: true,
   trialTimeoutMs: 120_000,
   trialMaxResultChars: 60_000,
-  writeEnabled: true,
+  writeEnabled: false,
+  allowUnattendedWrites: false,
   writeVerifyEnabled: true,
   writeVerifyTimeoutMs: 3_000,
   backupCount: 5,
@@ -210,8 +237,10 @@ export class McpPanelService extends TypertRemoteService {
   /** Latest passive-probe reachability per server namespace. */
   private readonly probeStates = new Map<string, { state: 'reachable' | 'unreachable'; checkedAt: number }>()
 
-/** The trial caller with this instance's own callId sequence. */
-private readonly trialCaller = createTrialCaller()
+  /** The trial caller with this instance's own callId sequence. */
+  private readonly trialCaller = createTrialCaller()
+  /** Preview tokens minted by this instance (burned once, five-minute TTL). */
+  private readonly writeTokens = new WriteTokenStore()
   /** Passive-probe loop guard: one sweep at a time. */
   private passiveRunning = false
 
@@ -372,41 +401,60 @@ private readonly trialCaller = createTrialCaller()
    * touching any file. Exported by `mcpPanel/previewPatch`; the editor uses
    * it for the copy-to-clipboard path and the confirm review.
    *
+   * The returned fragment is display-safe: values preserved from the existing
+   * row (`keepEnv`/`keepHeaders`) render as `***`, while the token commits to
+   * the RAW fragment the host would append. The token is a two-step integrity
+   * ticket, not human proof — authorization happens in {@link writePatch}.
+   *
    * @param opJson - JSON of the operation (add / edit / disable / enable).
-   * @returns the fragment, the target file, and the operation count.
+   * @returns the redacted fragment, target file, operation count, and token.
    */
   previewPatch(opJson: string): PatchPreview {
     const resolution = this.resolveOp(opJson)
     if (!resolution.ok) throw this.issueError(resolution)
+    const now = new Date()
+    const issued = this.writeTokens.issue(renderPatchFragment(resolution.op, now), now.getTime())
     return {
-      fragment: renderPatchFragment(resolution.op),
+      fragment: renderPatchFragment(redactPatchOp(resolution.op), now),
       file: this.patchFile(),
       ops: 1,
+      token: issued.token,
+      tokenExpiresAt: issued.expiresAt,
     }
   }
 
   /**
-   * Append one CRUD operation to the profile patch layer, approval-gated.
-   * Order: validate → resolve against loader facts → render → APPROVE →
-   * backup → append. The approval gate:
+   * Append one CRUD operation to the profile patch layer under an explicit
+   * consent gate. Order: kill switch → resolve against loader facts → redeem
+   * the preview token → APPROVE → backup → audit → append → verify (rollback
+   * on failure).
    *
-   * - when the harness approval service exists AND the caller's session has
-   *   a live agent with an open turn, the write asks through
-   *   `ctx.approval.request` — only `allowed-once` proceeds (rejection,
-   *   cancellation, unavailability, and audit failures all fail closed);
-   * - otherwise (settings-page writes happen outside turns) the explicit
-   *   interactive confirmation is the approval channel, and the write
-   *   proceeds only when the client's `confirmed` flag is true;
-   * - `writeEnabled: false` rejects every write up front (kill switch).
+   * The two-step token is NOT consent: `previewPatch` mints it, so any caller
+   * that can preview can also obtain one. It burns on first use, expires after
+   * five minutes, and binds the write to the exact RAW fragment resolved from
+   * the reviewed operation. Actual authorization:
+   *
+   * - `writeEnabled: false` rejects every write up front (default).
+   * - If a running agent is bound to `sessionId`, the write asks through
+   *   `ctx.approval.request` — only `allowed-once` proceeds. The caller's
+   *   claims are irrelevant; a missing approval seam fails closed.
+   * - With no running agent (settings-page writes happen outside a turn),
+   *   `allowUnattendedWrites: true` is required. Enabling it trusts every code
+   *   path that can reach the same settings page with write authority.
+   * - The token is redeemed before the approval prompt and before any file
+   *   mutation, so a refused write cannot replay it.
    *
    * @param opJson - JSON of the operation.
-   * @param confirmed - whether the human reviewed and confirmed in the UI.
+   * @param token - one-time token from `previewPatch` for this exact operation.
    * @param sessionId - optional current session for approval routing.
    * @returns the applied write with audit facts.
    */
-  async writePatch(opJson: string, confirmed: boolean, sessionId: string | undefined): Promise<PatchWriteResult> {
+  async writePatch(opJson: string, token: string, sessionId: string | undefined): Promise<PatchWriteResult> {
     if (!this.config.writeEnabled) {
-      throw new Error('dsh-mcp-panel: profile writes are disabled (config.writeEnabled: false) — flip the kill switch or edit the file by hand')
+      throw new Error(
+        'dsh-mcp-panel: profile writes are disabled (config.writeEnabled: false, the default) — '
+        + 'a profile patch can add a stdio command the host spawns, so writes must be enabled explicitly with writeEnabled: true',
+      )
     }
     const file = this.patchFile()
     if (file === null) {
@@ -414,53 +462,134 @@ private readonly trialCaller = createTrialCaller()
     }
     const resolution = this.resolveOp(opJson)
     if (!resolution.ok) throw this.issueError(resolution)
-    const fragment = renderPatchFragment(resolution.op)
+    // Burn the two-step ticket before any approval prompt or file mutation:
+    // even a signed-in caller cannot reuse a reviewed preview.
+    const grant = this.writeTokens.consume(token, issuedAt => renderPatchFragment(resolution.op, new Date(issuedAt)))
+    if (!grant.ok) throw new Error(this.tokenErrorMessage(grant.reason))
 
-    const approval = this.ctx.get('approval') as ApprovalSeamFace | undefined
-    const agents = this.ctx.get('agents') as McpAgentRegistryFace | undefined
-    const agent = sessionId === undefined || sessionId === '' ? undefined : agents?.get(sessionId)
-    let approvalPath: PatchWriteResult['approvalPath'] | null = null
-    if (approval !== undefined && agent !== undefined && isAgentRunning(agent)) {
-      const outcome = await approval.request({
-        agent,
-        toolName: 'mcp-panel/writePatch',
-        reason: `append a dsh-mcp-panel operation (${resolution.op.kind}) to the profile patch layer`,
-      })
-      if (outcome === ALLOWED_ONCE) {
-        approvalPath = 'harness-approval'
-      } else if (outcome === 'rejected') {
-        throw new Error('dsh-mcp-panel: the profile write was rejected')
-      } else if (outcome === 'cancelled') {
-        throw new Error('dsh-mcp-panel: approval for the profile write was cancelled')
-      } else {
-        throw new Error('dsh-mcp-panel: no approval channel is available for the profile write')
-      }
-    }
-    if (approvalPath === null) {
-      if (confirmed !== true) {
-        throw new Error('dsh-mcp-panel: the profile write needs confirmation — review the fragment and confirm in the console')
-      }
-      approvalPath = 'interactive-confirmation'
-    }
-
-    const { backupPath, bytes } = await appendPatchFragment(file, fragment, this.config.backupCount)
+    const approvalPath = await this.authorizeWrite(resolution.op.kind, sessionId)
+    const appended = await appendPatchFragment(file, grant.fragment, this.config.backupCount, {
+      beforeAppend: ({ backupPath }) => {
+        this.auditProfileWrite({
+          file,
+          backupPath,
+          op: resolution.op.kind,
+          entryId: resolution.op.entryId,
+          approvalPath,
+          tokenId: grant.tokenId,
+          sessionId,
+        })
+      },
+    })
     // Issue #27 hardening: the loader dialect previously skipped the emitted
     // `- set:` fragments silently. The web profile hot-reloads patch edits, so
     // verify the loader actually re-applied the operation before reporting
     // success; a skipped patch (wrong dialect, a row living in a layer this
-    // file cannot target, or a name mismatch) reads as a failure with the
-    // backup kept.
+    // file cannot target, or a name mismatch) reads as a failure AND restores
+    // this write's backup so the file never keeps a fragment nothing applied.
     if (this.config.writeVerifyEnabled) {
-      await this.verifyWrite(resolution.op)
+      try {
+        await this.verifyWrite(resolution.op)
+      } catch (error) {
+        const rollback = await appended.restore()
+        const logger = this.ctx.logger('dsh-mcp-panel')
+        if (rollback.restored) logger.warn(`profile write verification failed; rolled back: ${rollback.detail}`)
+        else logger.error(`profile write verification failed and rollback FAILED: ${rollback.detail}`)
+        const message = error instanceof Error ? error.message : String(error)
+        throw new Error(rollback.restored
+          ? `${message} — the fragment was rolled back (${rollback.detail})`
+          : `${message} — ROLLBACK FAILED (${rollback.detail}); restore manually from ${appended.backupPath}`)
+      }
     }
     return {
       file,
-      backupPath,
+      backupPath: appended.backupPath,
       approvalPath,
-      bytes,
+      bytes: appended.bytes,
       ops: 1,
       note: 'The web surface hot-reloads cordis.patch.yml edits; other surfaces restart.',
     }
+  }
+
+  /**
+   * Decide whether one write may proceed and which path authorized it.
+   *
+   * @param kind - operation kind (for the approval reason only).
+   * @param sessionId - caller-supplied session id (untrusted routing hint).
+   * @returns the authorizing path.
+   * @throws when no consent channel allows the write.
+   */
+  private async authorizeWrite(kind: ResolvedPatchOp['kind'], sessionId: string | undefined): Promise<PatchWriteResult['approvalPath']> {
+    const approval = this.ctx.get('approval') as ApprovalSeamFace | undefined
+    const agents = this.ctx.get('agents') as McpAgentRegistryFace | undefined
+    const agent = sessionId === undefined || sessionId === '' ? undefined : agents?.get(sessionId)
+    if (agent !== undefined && isAgentRunning(agent)) {
+      if (approval === undefined) {
+        throw new Error(
+          'dsh-mcp-panel: the session has a running agent but no approval channel is composed — '
+          + 'refusing the profile write (fail closed)',
+        )
+      }
+      const outcome = await approval.request({
+        agent,
+        toolName: 'mcp-panel/writePatch',
+        reason: `append a dsh-mcp-panel operation (${kind}) to the profile patch layer`,
+      })
+      if (outcome === ALLOWED_ONCE) return 'harness-approval'
+      if (outcome === 'rejected') throw new Error('dsh-mcp-panel: the profile write was rejected')
+      if (outcome === 'cancelled') throw new Error('dsh-mcp-panel: approval for the profile write was cancelled')
+      throw new Error('dsh-mcp-panel: no approval channel is available for the profile write')
+    }
+    if (!this.config.allowUnattendedWrites) {
+      throw new Error(
+        'dsh-mcp-panel: no running agent can approve this profile write. Settings-page writes are '
+        + 'unattended and disabled by default — set config.allowUnattendedWrites: true to allow them, '
+        + 'which trusts every code path that can reach this same settings page with profile-write authority. '
+        + 'Alternatively copy the fragment and apply it yourself.',
+      )
+    }
+    return 'unattended-write'
+  }
+
+  /** Human text for one token refusal (never echoes the token or its hash). */
+  private tokenErrorMessage(reason: WriteTokenFailureReason): string {
+    switch (reason) {
+      case 'expired':
+        return `dsh-mcp-panel: the write token expired (${Math.round(WRITE_TOKEN_TTL_MS / 60_000)} min) — preview the operation again`
+      case 'mismatch':
+        return 'dsh-mcp-panel: the write token does not match this operation — preview the operation again'
+      default:
+        return 'dsh-mcp-panel: the write token is unknown or was already used — preview the operation again'
+    }
+  }
+
+  /**
+   * Record one structured audit entry immediately before the fragment lands.
+   * A logging failure propagates and aborts the append (fail closed).
+   *
+   * @param input - write facts (paths, kind, consent path, token id, session).
+   */
+  private auditProfileWrite(input: {
+    readonly file: string
+    readonly backupPath: string
+    readonly op: ResolvedPatchOp['kind']
+    readonly entryId: string
+    readonly approvalPath: PatchWriteResult['approvalPath']
+    readonly tokenId: string
+    readonly sessionId: string | undefined
+  }): void {
+    const record: ProfileWriteAudit = {
+      event: 'mcp-panel.profile-write',
+      at: new Date().toISOString(),
+      file: input.file,
+      backupPath: input.backupPath,
+      op: input.op,
+      entryId: input.entryId,
+      approvalPath: input.approvalPath,
+      tokenId: input.tokenId,
+      sessionId: input.sessionId === undefined || input.sessionId === '' ? null : input.sessionId,
+    }
+    this.ctx.logger('dsh-mcp-panel').info('profile write audit %o', record)
   }
 
   /**
@@ -578,7 +707,7 @@ private readonly trialCaller = createTrialCaller()
       if (this.writeVerified(op)) return
       if (Date.now() >= deadline) {
         throw new Error(
-          `dsh-mcp-panel: the fragment was appended (backup kept), but the loader did not apply it within ${budgetMs}ms — `
+          `dsh-mcp-panel: the fragment was appended, but the loader did not apply it within ${budgetMs}ms — `
           + 'the row may live in a layer a profile patch cannot reach (e.g. inserted by $DSH_HOME/cordis.patch.yml), '
           + 'or the patch was skipped; inspect with dsh --profile web --dump-config',
         )

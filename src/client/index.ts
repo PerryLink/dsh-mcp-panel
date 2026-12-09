@@ -109,8 +109,8 @@ export async function apply(ctx: ClientContext): Promise<void> {
       unwrap<ProbeStarted>(await scope.remote.mcpPanel.probe(serverName), 'probe')
     const previewPatch: McpPanelTabInjected['previewPatch'] = async (opJson) =>
       unwrap<PatchPreview>(await scope.remote.mcpPanel.previewPatch(opJson), 'previewPatch')
-    const writePatch: McpPanelTabInjected['writePatch'] = async (opJson, confirmed) =>
-      unwrap<PatchWriteResult>(await scope.remote.mcpPanel.writePatch(opJson, confirmed, currentSessionId(scope.get('sessions'))), 'writePatch')
+    const writePatch: McpPanelTabInjected['writePatch'] = async (opJson, token) =>
+      unwrap<PatchWriteResult>(await scope.remote.mcpPanel.writePatch(opJson, token, currentSessionId(scope.get('sessions'))), 'writePatch')
     const callTool: McpPanelTabInjected['callTool'] = async (requestJson) =>
       unwrap<McpTrialResultWire>(await scope.remote.mcpPanel.callTool(requestJson, currentSessionId(scope.get('sessions'))), 'callTool')
     slots.inject('plugins.tab', () => slots.register({
