@@ -25,7 +25,7 @@ jobs:
           version: 11.7.0
       - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 24
           # No `registry-url` on purpose. It makes setup-node write a
           # `//registry.npmjs.org/:_authToken=${NODE_AUTH_TOKEN}` line, and any
           # configured bearer token is preferred over the OIDC exchange — the

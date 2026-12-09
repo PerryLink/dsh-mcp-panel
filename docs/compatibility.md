@@ -5,8 +5,8 @@ This file keeps no separate version matrix of its own.
 
 ## Host (`@deepseek-ai/dsh`) and Node
 
-- `engines.dsh`: `>=0.2.0-0 <0.4.0-0`
-- `engines.node`: `^22.19.0 || >=24.9.0`
+- `engines.dsh`: `>=0.2.2-0 <0.3.0`
+- `engines.node`: `^24.22.3 || >=26.13.1`
 - `peerDependencies` for DSH packages (grouped by identical range):
   - `>=0.1.2-rc.1 <0.2.0 || >=0.1.5-alpha.1 <0.2.0 || >=0.1.6-0 <0.2.0 || >=0.1.7-0 <0.2.0 || >=0.2.0-0 <0.3.0 || >=0.2.1-0 <0.3.0 || >=0.2.2-0 <0.3.0 || >=0.2.3-0 <0.3.0-0` — `@deepseek-ai/dsh-api-remotes`, `@deepseek-ai/dsh-client-connection`, `@deepseek-ai/dsh-client-locale`, `@deepseek-ai/dsh-client-ui-settings`, `@deepseek-ai/dsh-commands`, `@deepseek-ai/dsh-jobs`, `@deepseek-ai/dsh-tools`, `@deepseek-ai/dsh-typert-protocol`
   - `>=0.2.1-0 <0.3.0 || >=0.2.2-0 <0.3.0 || >=0.2.3-0 <0.3.0-0` — `@deepseek-ai/dsh-subprocess`

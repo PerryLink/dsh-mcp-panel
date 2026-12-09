@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Tooling
+
+- **One declared host corridor, one version source.** `engines.dsh` is now the single range `>=0.2.2-0 <0.3.0` (was `>=0.2.0-0 <0.4.0-0 || >=0.2.3-0 <0.3.0-0`), and `engines.node` matches the 0.2.3-alpha.4 host floor (`^24.22.3 || >=26.13.1`). The compat workflow installs the tarball into a scratch profile on both tested lines — `0.2.2-rc.5` (npm latest) and `0.2.3-alpha.4` (npm alpha) — with Node 24. `scripts/check-version-sync.mjs` (`pnpm run check:version`) fails when a README's current version or `dshWorkshop.compatibility.dshVersions` drifts from `package.json`, and `scripts/check-published.mjs` (`pnpm run check:published`, advisory) compares the repository version with the npm `latest` tag. `peerDependencies` ranges are left as-is; the host reads `engines.dsh` alone.
+
 ### Security
 
 - **Profile writes are now off by default (P0).** `writeEnabled` defaults to `false`: a generated profile patch can add a stdio `command` that the host spawns, so writing a profile is remote code execution by design. Enable it explicitly with `writeEnabled: true`.
