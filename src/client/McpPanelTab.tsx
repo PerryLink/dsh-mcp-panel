@@ -378,7 +378,11 @@ export function McpPanelTab({ status, probe, previewPatch, writePatch, callTool,
                                 placeholder={t('filterTools')}
                                 aria-label={t('filterTools')}
                                 onChange={(event) => {
-                                  setToolQueries(current => ({ ...current, [row.view.serverName]: event.currentTarget.value }))
+                                  // Read the value BEFORE entering the updater:
+                                  // React runs updaters during the next render,
+                                  // after it has cleared currentTarget.
+                                  const value = event.currentTarget.value
+                                  setToolQueries(current => ({ ...current, [row.view.serverName]: value }))
                                 }}
                               />
                               <ul className="dmcp-tools">
@@ -412,7 +416,10 @@ export function McpPanelTab({ status, probe, previewPatch, writePatch, callTool,
                                   placeholder={t('resourceUri')}
                                   aria-label={t('resourceUri')}
                                   onChange={(event) => {
-                                    setResourceUri(current => ({ ...current, [row.view.serverName]: event.currentTarget.value }))
+                                    // Synchronous read: the updater runs after
+                                    // React clears the synthetic event.
+                                    const value = event.currentTarget.value
+                                    setResourceUri(current => ({ ...current, [row.view.serverName]: value }))
                                   }}
                                 />
                                 <button

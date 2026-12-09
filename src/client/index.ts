@@ -1,7 +1,11 @@
 /**
  * `dsh-mcp-panel`, browser half: mounts the `mcpPanel` Remote contribution,
- * then registers the MCP management console tab into the Plugins settings
- * section (`plugins.tab`, id `mcp`). All data arrives through the
+ * then registers the MCP management console tab (id `mcp`) into whichever
+ * Plugins settings slot the host declares: the current Desktop line moved
+ * the tab to `settings.plugins.tab`, while the 0.2.2/0.2.3 dev line removed
+ * that key and renders plugin tabs on the Plugin Manager page through
+ * `plugins.tab`. The slot name is feature-detected at runtime; the component
+ * and its props are identical in either slot. All data arrives through the
  * `remote.mcpPanel` namespace — the tab issues no other RPC and holds no
  * state of its own beyond expansion, the editor/trial forms, and the last
  * loaded snapshot. The current session id (for approval routing) is read
@@ -16,8 +20,11 @@ import type { Context as ClientContext } from '@deepseek-ai/cordis'
 // the merged contract).
 import type {} from '@deepseek-ai/dsh-api-remotes/client'
 import type {} from '@deepseek-ai/dsh-client-locale/client'
-// Type-only: pulls the 'plugins.tab' SlotMap declaration into this
-// program so the tab registration typechecks against the real declaration.
+// Type-only: both host lines' settings slot contracts. The Desktop line
+// declares 'settings.plugins.tab' through its settings-plugins package (not
+// a devDependency here); the 0.2.3 dev line declares 'plugins.tab' through
+// ui-plugin-manager. The runtime name stays a plain string so neither line's
+// absence breaks the other's build.
 import type {} from '@deepseek-ai/dsh-client-ui-settings/client'
 import type {} from '@deepseek-ai/dsh-client-ui-plugin-manager/client'
 import { McpPanelTab, type McpPanelTabInjected } from './McpPanelTab.tsx'
@@ -67,8 +74,10 @@ export const inject = ['slots', 'locale', 'remote', 'sessions']
  */
 interface McpPanelSlots {
   inject(slot: string, callback: () => unknown): void
+  /** Slot declaration/version counter; absent on older host lines. */
+  getVersion?: (key: string) => number
   register(options: {
-    name: 'plugins.tab'
+    name: string
     id: 'mcp'
     order: number
     label: () => string
@@ -76,6 +85,12 @@ interface McpPanelSlots {
     inject: () => McpPanelTabInjected
   }, component: unknown): () => void
 }
+
+/** Settings-page slot name declared by the current Desktop line. */
+const TAB_SLOT_SETTINGS = 'settings.plugins.tab'
+
+/** Plugin Manager page slot name declared by the 0.2.2/0.2.3 dev line. */
+const TAB_SLOT_LEGACY = 'plugins.tab'
 
 /**
  * Browser plugin body: dictionaries, the scoped stylesheet, the Remote
@@ -113,14 +128,148 @@ export async function apply(ctx: ClientContext): Promise<void> {
       unwrap<PatchWriteResult>(await scope.remote.mcpPanel.writePatch(opJson, token, currentSessionId(scope.get('sessions'))), 'writePatch')
     const callTool: McpPanelTabInjected['callTool'] = async (requestJson) =>
       unwrap<McpTrialResultWire>(await scope.remote.mcpPanel.callTool(requestJson, currentSessionId(scope.get('sessions'))), 'callTool')
-    slots.inject('plugins.tab', () => slots.register({
-      name: 'plugins.tab',
-      id: 'mcp',
-      order: 30,
-      label: () => t('tab'),
-      locale: NS,
-      inject: (): McpPanelTabInjected => ({ status, probe, previewPatch, writePatch, callTool }),
-    }, McpPanelTab))
+
+    /**
+     * Register the tab into one slot. Unknown or not-yet-declared slots throw
+     * (every observed host validates the name against its SlotMap), so the
+     * caller decides whether to fall back to the other slot; startup keeps
+     * going either way.
+     */
+    const registerTab = (slot: string): (() => void) | undefined => {
+      try {
+        return slots.register({
+          name: slot,
+          id: 'mcp',
+          order: 30,
+          label: () => t('tab'),
+          locale: NS,
+          inject: (): McpPanelTabInjected => ({ status, probe, previewPatch, writePatch, callTool }),
+        }, McpPanelTab)
+      } catch (error) {
+        try {
+          scope.logger('dsh-mcp-panel').warn('MCP settings tab registration failed for %o: %o', slot, error)
+        } catch {
+          // Logging is best-effort; a slot probe must never abort boot.
+        }
+        return undefined
+      }
+    }
+
+    /** Declaration version of one slot (`0` = never declared). */
+    const slotVersion = (slot: string): number => {
+      try {
+        return slots.getVersion?.(slot) ?? 0
+      } catch {
+        return 0
+      }
+    }
+
+    /**
+     * Register under the slot the host has already declared, preferring the
+     * settings slot when both are known. Returns false when neither is known
+     * yet (the late-declaration path takes over).
+     */
+    const registerDeclaredSlot = (): boolean => {
+      const settingsDeclared = slotVersion(TAB_SLOT_SETTINGS) > 0
+      const legacyDeclared = slotVersion(TAB_SLOT_LEGACY) > 0
+      if (!settingsDeclared && !legacyDeclared) return false
+      const preferred = settingsDeclared ? TAB_SLOT_SETTINGS : TAB_SLOT_LEGACY
+      const fallback = preferred === TAB_SLOT_SETTINGS ? TAB_SLOT_LEGACY : TAB_SLOT_SETTINGS
+      // Only fall back when the preferred name is refused (a stale version
+      // counter or a host whose SlotMap lacks the key): never register both.
+      return registerTab(preferred) !== undefined || registerTab(fallback) !== undefined
+    }
+
+    /**
+     * Neither slot is declared yet. Watch both declaration lifetimes and
+     * register exactly one tab: whichever arrives first, with the settings
+     * slot winning a same-tick tie and replacing an earlier legacy
+     * registration as soon as it appears. Reconciles run in a microtask so
+     * two callbacks from the same parent `register()` call produce one
+     * registration, and the two injections are independent so a host that
+     * rejects one key still gets the other.
+     */
+    const registerOnDeclaration = (): void => {
+      const declared = new Map<string, number>()
+      let active: { slot: string; generation: number; dispose: () => void } | null = null
+      let scheduled = false
+
+      // Declaration callbacks are authoritative here: `getVersion` is
+      // monotonic (a collapsed declaration keeps its version), so it cannot
+      // tell a live lifetime from a historical one.
+      const isDeclared = (slot: string): boolean => declared.has(slot)
+
+      const reconcile = (): void => {
+        scheduled = false
+        const target = isDeclared(TAB_SLOT_SETTINGS) ? TAB_SLOT_SETTINGS
+          : isDeclared(TAB_SLOT_LEGACY) ? TAB_SLOT_LEGACY
+          : undefined
+        if (target === undefined) return
+        const generation = declared.get(target) ?? 0
+        // A live registration for the same declaration lifetime is already
+        // exactly what this host needs.
+        if (active !== null && active.slot === target && active.generation === generation) return
+        const dispose = registerTab(target)
+        if (dispose === undefined) {
+          // Keep a still-live registration of the same slot, else try the
+          // other declared slot (a re-declaration can invalidate our entry).
+          if (active !== null && active.slot === target) return
+          const other = target === TAB_SLOT_SETTINGS ? TAB_SLOT_LEGACY : TAB_SLOT_SETTINGS
+          if (!isDeclared(other)) return
+          const fallback = registerTab(other)
+          if (fallback === undefined) return
+          const previous = active
+          active = { slot: other, generation: declared.get(other) ?? 0, dispose: fallback }
+          previous?.dispose()
+          return
+        }
+        const previous = active
+        active = { slot: target, generation, dispose }
+        previous?.dispose()
+      }
+
+      const schedule = (): void => {
+        if (scheduled) return
+        scheduled = true
+        queueMicrotask(() => {
+          try {
+            reconcile()
+          } catch {
+            // Feature detection must never abort startup; a later
+            // declaration (or a reload) gets another attempt.
+          }
+        })
+      }
+
+      const onDeclaration = (slot: string): (() => void) => {
+        const generation = (declared.get(slot) ?? 0) + 1
+        declared.set(slot, generation)
+        schedule()
+        return () => {
+          // Declaration collapsed: the registry dropped the entries that
+          // lived under it, so let the other declared slot take over.
+          if (declared.get(slot) !== generation) return
+          declared.delete(slot)
+          schedule()
+        }
+      }
+
+      const inject = (slot: string): void => {
+        try {
+          slots.inject(slot, () => onDeclaration(slot))
+        } catch (error) {
+          try {
+            scope.logger('dsh-mcp-panel').warn('slots.inject(%o) failed: %o', slot, error)
+          } catch {
+            // Best-effort logging only.
+          }
+        }
+      }
+      inject(TAB_SLOT_SETTINGS)
+      inject(TAB_SLOT_LEGACY)
+    }
+
+    if (!registerDeclaredSlot()) registerOnDeclaration()
   })
 }
 

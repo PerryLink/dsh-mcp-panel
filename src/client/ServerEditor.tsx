@@ -270,7 +270,10 @@ function MapEditor({ label, rows, setRows, t }: {
             placeholder={t('keyColumn')}
             value={row.key}
             onChange={(event) => {
-              setRows(current => current.map(entry => entry.id === row.id ? { ...entry, key: event.currentTarget.value } : entry))
+              // Capture before the updater: React clears currentTarget before
+              // it replays queued updaters during the next render.
+              const value = event.currentTarget.value
+              setRows(current => current.map(entry => entry.id === row.id ? { ...entry, key: value } : entry))
             }}
           />
           <input
@@ -280,7 +283,9 @@ function MapEditor({ label, rows, setRows, t }: {
             placeholder={t('unchanged')}
             value={row.value}
             onChange={(event) => {
-              setRows(current => current.map(entry => entry.id === row.id ? { ...entry, value: event.currentTarget.value } : entry))
+              // Same synchronous capture for the value column.
+              const value = event.currentTarget.value
+              setRows(current => current.map(entry => entry.id === row.id ? { ...entry, value } : entry))
             }}
           />
           <button

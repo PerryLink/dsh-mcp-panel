@@ -20,6 +20,11 @@
 - **Breaking for Remote callers:** the `mcpPanel/writePatch` second parameter is now `token: string` (was `confirmed: boolean`), and `PatchWriteResult.approvalPath` is `'harness-approval' | 'unattended-write'` (was `'harness-approval' | 'interactive-confirmation'`).
 - The README security/permission sections in all five languages document the write-path trust model, both switches, and the token's limits.
 
+### Fixed
+
+- **The settings tab follows both host slot lines (#67).** The tab registers into `settings.plugins.tab` when the host declares it (current Desktop line) and falls back to `plugins.tab` (0.2.2/0.2.3 Plugin Manager page). A host that declares neither is watched through `slots.inject`, registers exactly one tab, and swaps a legacy registration for the settings slot as soon as it appears.
+- **Controlled inputs keep their value (#62/#64).** The tool filter, resource URI, and env/header row editors capture the input value synchronously before the React state updater runs, so a cleared `event.currentTarget` no longer throws or drops keystrokes.
+
 ## [0.6.31] - 2026-11-05
 
 ### Changed
