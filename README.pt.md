@@ -7,13 +7,13 @@
 
 # dsh-mcp-panel
 
-Versão atual `0.6.38`.
+Versão atual `0.6.39`.
 
 **Adicione, edite, remova e teste servidores MCP em uma única página de ajustes: status honesto e escritas reversíveis.**
 
 O console de gestão do cliente MCP oficial do DeepSeek Harness: gerencie servidores em **Ajustes → Plugins → MCP** em vez de escrever YAML à mão.
 
-Última verificação: DeepSeek Harness `dsh-v0.3.0-alpha.1` (2026-12-12).
+Última verificação: DeepSeek Harness `dsh-v0.3.0-rc.1` (2026-12-12).
 
 [Instalar](#instalação-em-três-passos) · [Configuração](#configuração) · [FAQ](#faq) · [简体中文](README.md) · [English](README.en.md) · [Español](README.es.md) · [Português](README.pt.md) · [हिन्दी](README.hi.md)
 

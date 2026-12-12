@@ -7,13 +7,13 @@
 
 # dsh-mcp-panel
 
-Current version `0.6.38`.
+Current version `0.6.39`.
 
 **Add, edit, remove, and trial-call MCP servers from one settings page — honest status, reversible writes.**
 
 The management console for the official DeepSeek Harness MCP client: manage servers in **Settings → Plugins → MCP** instead of hand-writing YAML.
 
-Last verified on DeepSeek Harness `dsh-v0.3.0-alpha.1` (2026-12-12).
+Last verified on DeepSeek Harness `dsh-v0.3.0-rc.1` (2026-12-12).
 
 [Install](#three-step-setup) · [Configuration](#configuration) · [FAQ](#faq) · [简体中文](README.md) · [English](README.en.md) · [Español](README.es.md) · [Português](README.pt.md) · [हिन्दी](README.hi.md)
 
