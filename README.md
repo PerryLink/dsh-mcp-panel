@@ -7,13 +7,13 @@
 
 # dsh-mcp-panel
 
-当前版本 `0.6.37`。
+当前版本 `0.6.38`。
 
 **把 MCP 服务器的增删改和工具试用收进一个设置页——状态诚实、写入可逆。**
 
 官方 DeepSeek Harness MCP client 的管理控制台：不用再手改 YAML，在 **设置 → 插件 → MCP** 里增删改服务器、看健康诊断、试用工具调用。
 
-最近一次核验：DeepSeek Harness `dsh-v0.2.3-alpha.4`（2026-12-05）。
+最近一次核验：DeepSeek Harness `dsh-v0.3.0-alpha.1`（2026-12-12）。
 
 [安装](#三步上手) · [配置](#配置) · [FAQ](#faq) · [简体中文](README.md) · [English](README.en.md) · [Español](README.es.md) · [Português](README.pt.md) · [हिन्दी](README.hi.md)
 

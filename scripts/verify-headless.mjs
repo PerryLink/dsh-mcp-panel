@@ -113,10 +113,13 @@ try {
   console.log(`[service] mcpPanel.status(): ${snapshot.servers.length} server(s), observed=${snapshot.observed}, patchFile=${snapshot.patchFile}`)
 
   // A fake agent over a real session, exercised through the REAL commands service.
-  // R6: the alpha.4 store has no `sessions.create`; array-backed data preserves
-  // the synchronous create + enter/announce contract in this probe script.
+  // R6: the 0.3 store has no `sessions.create`; array-backed data, bound to the
+  // profile’s mounted `sessionData` service, preserves the synchronous
+  // create + enter/announce contract in this probe script.
   const sessionId = SessionId('verify-headless')
-  const sessionData = new ArraySessionData(checkSessionLog(sessionId, buildSessionHeader(sessionId), undefined, undefined, 'snapshot'))
+  const sessionDataService = ctx.get('sessionData')
+  if (sessionDataService === undefined) throw new Error('verify-headless: sessionData service is missing')
+  const sessionData = new ArraySessionData(checkSessionLog(sessionId, buildSessionHeader(sessionId), undefined, undefined, 'snapshot'), sessionDataService)
   const session = ctx.sessions.prepare(sessionData, { mode: 'create' })
   ctx.effect(function* () {
     yield ctx.sessions.enter(session)

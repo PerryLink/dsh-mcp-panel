@@ -78,9 +78,12 @@ try {
     throw new Error('Loader composition: mcpPanel service is missing from the context')
   }
   // R6: array-backed data handed straight to the store keeps the removed
-  // synchronous `ctx.sessions.create` contract without a session-data provider.
+  // synchronous `ctx.sessions.create` contract. 0.3 array data binds the
+  // `sessionData` service the composition mounts (the persisted provider row).
   const sessionId = SessionId('dsh-mcp-panel-loader-runner')
-  const sessionData = new ArraySessionData(checkSessionLog(sessionId, buildSessionHeader(sessionId), undefined, undefined, 'snapshot'))
+  const sessionDataService = ctx.get('sessionData')
+  if (sessionDataService === undefined) throw new Error('Loader composition: sessionData service is missing')
+  const sessionData = new ArraySessionData(checkSessionLog(sessionId, buildSessionHeader(sessionId), undefined, undefined, 'snapshot'), sessionDataService)
   const session = ctx.sessions.prepare(sessionData, { mode: 'create' })
   ctx.effect(function* () {
     yield ctx.sessions.enter(session)

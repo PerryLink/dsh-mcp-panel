@@ -14,6 +14,7 @@ import { Context } from '@deepseek-ai/cordis'
 import Loader from '@deepseek-ai/cordis-plugin-loader'
 import CommandRuntime from '@deepseek-ai/dsh-commands'
 import { SessionId } from '@deepseek-ai/dsh-session'
+import PersistedSessionDataService from '@deepseek-ai/dsh-session-data-persisted'
 import SessionStore from '@deepseek-ai/dsh-session-store'
 import * as NativeToolRegistry from '@deepseek-ai/dsh-tool-registry-native'
 import ToolRuntime from '@deepseek-ai/dsh-tools'
@@ -43,6 +44,8 @@ function fakeJobs() {
 async function mount(config: Record<string, unknown> = {}, jobs?: unknown, entries: unknown[] = []) {
   const ctx = new Context()
   await ctx.plugin(SessionStore)
+  // 0.3: array data binds the creating `sessionData` service.
+  await ctx.plugin(PersistedSessionDataService)
   const session = createLiveSession(ctx, SessionId('dsh-mcp-panel-lifecycle'))
   ctx.provide('systemPrompt', { tools: () => () => undefined, section: () => () => undefined } as never)
   await ctx.plugin(ToolRuntime)

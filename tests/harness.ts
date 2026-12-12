@@ -12,6 +12,7 @@ import type { Agent } from '@deepseek-ai/dsh-agent'
 import CommandRuntime from '@deepseek-ai/dsh-commands'
 import { buildSessionHeader, checkSessionLog, SessionId, type Session } from '@deepseek-ai/dsh-session'
 import { ArraySessionData } from '@deepseek-ai/dsh-session-data'
+import PersistedSessionDataService from '@deepseek-ai/dsh-session-data-persisted'
 import SessionStore from '@deepseek-ai/dsh-session-store'
 import * as NativeToolRegistry from '@deepseek-ai/dsh-tool-registry-native'
 import ToolRuntime from '@deepseek-ai/dsh-tools'
@@ -81,15 +82,20 @@ export function makeAgent(session: Session): Agent {
 /**
  * R6: construct an array-backed session directly and publish it through the
  * store. Keeps the old `ctx.sessions.create` synchronous contract and the
- * `session/created` announcement without requiring a session-data provider.
+ * `session/created` announcement; 0.3 array data binds the `sessionData`
+ * service that creates it, so the harness mounts a provider before this runs.
  *
  * @param ctx - context owning the mounted `SessionStore`.
  * @param id - explicit session id (the new API has no auto-id).
  * @returns the entered and announced session.
  */
 export function createLiveSession(ctx: Context, id: SessionId): Session {
+  const sessionData = ctx.get('sessionData')
+  if (sessionData === undefined) {
+    throw new Error('harness: createLiveSession requires the sessionData service (mount PersistedSessionDataService first)')
+  }
   const header = buildSessionHeader(id)
-  const data = new ArraySessionData(checkSessionLog(id, header, undefined, undefined, 'snapshot'))
+  const data = new ArraySessionData(checkSessionLog(id, header, undefined, undefined, 'snapshot'), sessionData)
   const session = ctx.sessions.prepare(data, { mode: 'create' })
   ctx.effect(function* () {
     const detach = ctx.sessions.enter(session)
@@ -131,6 +137,9 @@ export interface Harness {
 export async function mountHarness(entries: FakeEntry[] = [], config: Record<string, unknown> = {}, jobs?: unknown): Promise<Harness> {
   const ctx = new Context()
   await ctx.plugin(SessionStore)
+  // 0.3: the store registers kernel states on `sessionData` and array data
+  // binds the creating service; the provider must mount before both uses.
+  await ctx.plugin(PersistedSessionDataService)
   const session = createLiveSession(ctx, SessionId('harness-session'))
   ctx.provide('systemPrompt', { tools: () => () => undefined, section: () => () => undefined } as never)
   await ctx.plugin(ToolRuntime)
