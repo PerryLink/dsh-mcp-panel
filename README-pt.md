@@ -48,9 +48,9 @@ O painel é uma visão de runtime somente leitura: por servidor, transporte, des
   <img src="https://raw.githubusercontent.com/PerryLink/dsh-mcp-panel/main/docs/assets/dsh-mcp-panel-flow-v5-light.svg" width="100%" alt="Estrutura do dsh-mcp-panel: o canal de leitura à esquerda coleta fatos do loader, do registro de ferramentas e do seam mcp/status, agrega e mascara tudo na fotografia servida a /mcp e à aba de ajustes; o canal de escrita à direita converte as operações do formulário em um fragmento somente-anexar após aprovação, backup, anexação e re-verificação do loader; a faixa superior devolve o patch aplicado pelo loader às linhas do mcp-client">
 </picture>
 
-![dsh-mcp-panel: mockup ilustrativo (saída real renderizada) de terminal](https://raw.githubusercontent.com/PerryLink/dsh-mcp-panel/main/docs/assets/dsh-mcp-panel-demo.gif)
+![dsh-mcp-panel: animação real da UI (Plugins -> MCP na GUI web do DSH)](https://raw.githubusercontent.com/PerryLink/dsh-mcp-panel/main/docs/assets/dsh-mcp-panel-demo-real.gif)
 
-*Mockup ilustrativo: quadros animados renderizados a partir da saída real do comando neste repositório (não é uma captura de tela).*
+*Animação real da UI (não é um mockup nem sintética): captura da aba Plugins -> MCP da GUI web do DSH ao expandir o servidor `c2-demo` do MCP manager oficial, com `2 Tools`, o inventário de ferramentas e o aviso somente leitura (2026-12-13, 960×540, 10 fps, 7,7 s).*
 
 ## Instalação em três passos
 
@@ -336,7 +336,7 @@ node scripts/verify-headless.mjs
 
 `pnpm run typecheck` resolve as faces de tipos frescas do checkout local do harness pelos `paths` do tsconfig, enquanto `typecheck:ci` resolve as faces publicadas no npm `0.1.7-rc.2`; ambas devem ficar verdes. `scripts/verify-headless.mjs` sobe o perfil web real e imprime a saída exata de `/mcp`. Publicação: `node scripts/release.mjs <x.y.z>` roda o portão completo, faz commit e marca `v<x.y.z>` localmente (nunca faz push).
 
-As imagens do README são geradas programaticamente por [`scripts/gen-readme-assets.py`](scripts/gen-readme-assets.py) (Pillow desenha o hero, o diagrama SVG é escrito à mão): o hero grava `docs/assets/dsh-mcp-panel-hero-{zh,en}-{light,dark}.webp`, a figura de estrutura grava `docs/assets/dsh-mcp-panel-flow-v5-{light,dark}.svg`, e o script pode ser reexecutado com segurança. Desde 2026-12-13 o hero é uma captura real, [`docs/assets/dsh-mcp-panel-hero-real.png`](docs/assets/dsh-mcp-panel-hero-real.png) (DSH Web GUI 0.3.0-rc.1, 1440×900); os antigos hero webp de tema duplo e o gif de demonstração são mantidos como mockups ilustrativos.
+As imagens do README são geradas programaticamente por [`scripts/gen-readme-assets.py`](scripts/gen-readme-assets.py) (Pillow desenha o hero, o diagrama SVG é escrito à mão): o hero grava `docs/assets/dsh-mcp-panel-hero-{zh,en}-{light,dark}.webp`, a figura de estrutura grava `docs/assets/dsh-mcp-panel-flow-v5-{light,dark}.svg`, e o script pode ser reexecutado com segurança. Desde 2026-12-13 o hero é uma captura real, [`docs/assets/dsh-mcp-panel-hero-real.png`](docs/assets/dsh-mcp-panel-hero-real.png) (DSH Web GUI 0.3.0-rc.1, 1440×900); desde 2026-12-13 a animação de demonstração também é uma captura real da UI, [`docs/assets/dsh-mcp-panel-demo-real.gif`](docs/assets/dsh-mcp-panel-demo-real.gif) (mesma captura, 960×540, 10 fps, 25 quadros), e os antigos hero webp de tema duplo e o gif de demonstração anterior são mantidos como mockups ilustrativos.
 
 Topics: `dsh`, `dsh-plugin`, `deepseek-harness`, `deepseek`, `cordis`, `mcp`, `mcp-client`, `observability`, `panel`
 

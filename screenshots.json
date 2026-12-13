@@ -7,6 +7,20 @@
     "real": true
   },
   {
+    "path": "docs/assets/dsh-mcp-panel-demo-real.gif",
+    "kind": "demo (real UI animation)",
+    "alt": "Real animated capture: DSH Web GUI Plugins -> MCP tab loads the manager-owned c2-demo server, expands the card to show Source: MCP manager, Connected, 2 Tools, the read-only notice and the tool inventory",
+    "caption": "Real UI animation (2026-12-13, DeepSeek Harness 0.3.0-rc.1, 960x540, 10 fps, 7.7 s): captured frame by frame from the running DSH Web GUI at 12 fps (93 PNG frames) and encoded as a delta-optimized GIF; no synthetic frames.",
+    "real": true,
+    "width": 960,
+    "height": 540,
+    "fps": 10,
+    "frames": 25,
+    "durationSeconds": 7.7,
+    "bytes": 248752,
+    "sha256": "61ee80a9fbb882dc1569842d7911e24ae169e969eea5217d2bf4ae425b5be173"
+  },
+  {
     "path": "docs/assets/dsh-mcp-panel-hero-{zh,en}-{light,dark}.webp",
     "kind": "hero (retained earlier asset)",
     "alt": "dsh-mcp-panel illustrative dual-theme hero",
@@ -15,9 +29,10 @@
   },
   {
     "path": "docs/assets/dsh-mcp-panel-demo.gif",
-    "kind": "demo",
+    "kind": "demo (retained earlier asset)",
     "alt": "Animated dsh-mcp-panel terminal session",
-    "caption": "Illustrative mockup: the same test run, assembled line by line.",
+    "caption": "Retained earlier synthetic demo: frames rendered from the real command output, not a screenshot. Superseded by docs/assets/dsh-mcp-panel-demo-real.gif.",
+    "archived": true,
     "illustrative": true
   }
 ]

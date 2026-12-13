@@ -124,9 +124,9 @@ Every PerryLink plugin is listed in the built-in DSH Desktop market: **Market �
 
 ### Examples
 
-![dsh-mcp-panel: illustrative terminal-output render](https://raw.githubusercontent.com/PerryLink/dsh-mcp-panel/main/docs/assets/dsh-mcp-panel-demo.gif)
+![dsh-mcp-panel: real UI animation (Plugins -> MCP panel in the DSH Web GUI)](https://raw.githubusercontent.com/PerryLink/dsh-mcp-panel/main/docs/assets/dsh-mcp-panel-demo-real.gif)
 
-*Illustrative mockup: animated frames rendered from the real command output in this repository (not a screenshot).*
+*Real UI animation (not a mockup, not synthetic): a capture of the DSH Web GUI's Plugins -> MCP panel expanding the `c2-demo` server owned by the official MCP manager, showing `2 Tools`, the tool inventory and the read-only notice (2026-12-13, 960x540, 10 fps, 7.7 s).*
 
 These are the plugin's real entry points; install once, then call one.
 
@@ -336,7 +336,7 @@ node scripts/verify-headless.mjs
 
 `pnpm run typecheck` resolves the local harness checkout's fresh type faces through tsconfig `paths`, while `typecheck:ci` resolves the npm-published `0.1.7-rc.2` faces; both must stay green. `scripts/verify-headless.mjs` boots the real web profile and prints the exact `/mcp` output. Releases: `node scripts/release.mjs <x.y.z>` runs the full gate, commits, and tags `v<x.y.z>` locally (never pushes).
 
-The README images are generated programmatically by [`scripts/gen-readme-assets.py`](scripts/gen-readme-assets.py) (Pillow draws the hero, the SVG flow is hand-written): the hero writes `docs/assets/dsh-mcp-panel-hero-{zh,en}-{light,dark}.webp`, the structure figure writes `docs/assets/dsh-mcp-panel-flow-v5-{light,dark}.svg`, and it is safe to re-run. Since 2026-12-13 the hero is a real screenshot, [`docs/assets/dsh-mcp-panel-hero-real.png`](docs/assets/dsh-mcp-panel-hero-real.png) (DSH Web GUI 0.3.0-rc.1, 1440×900); the older dual-theme hero webp files and the animated demo are retained as illustrative mockups.
+The README images are generated programmatically by [`scripts/gen-readme-assets.py`](scripts/gen-readme-assets.py) (Pillow draws the hero, the SVG flow is hand-written): the hero writes `docs/assets/dsh-mcp-panel-hero-{zh,en}-{light,dark}.webp`, the structure figure writes `docs/assets/dsh-mcp-panel-flow-v5-{light,dark}.svg`, and it is safe to re-run. Since 2026-12-13 the hero is a real screenshot, [`docs/assets/dsh-mcp-panel-hero-real.png`](docs/assets/dsh-mcp-panel-hero-real.png) (DSH Web GUI 0.3.0-rc.1, 1440×900); since 2026-12-13 the demo animation is likewise a real UI capture, [`docs/assets/dsh-mcp-panel-demo-real.gif`](docs/assets/dsh-mcp-panel-demo-real.gif) (same capture, 960x540, 10 fps, 25 frames), and the older dual-theme hero webp files and the previous synthetic demo are retained as illustrative mockups.
 
 Topics: `dsh`, `dsh-plugin`, `deepseek-harness`, `deepseek`, `cordis`, `mcp`, `mcp-client`, `observability`, `panel`
 

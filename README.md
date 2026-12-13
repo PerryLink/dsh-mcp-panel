@@ -39,9 +39,9 @@ dsh plugin --profile <name> add dsh-mcp-panel
 
 ## 它是什么
 
-![dsh-mcp-panel 终端输出示意渲染](https://raw.githubusercontent.com/PerryLink/dsh-mcp-panel/main/docs/assets/dsh-mcp-panel-demo.gif)
+![dsh-mcp-panel：真实 UI 动图（DSH Web GUI 的 Plugins → MCP 面板）](https://raw.githubusercontent.com/PerryLink/dsh-mcp-panel/main/docs/assets/dsh-mcp-panel-demo-real.gif)
 
-*示意动图（Illustrative mockup）：由本仓库真实命令输出渲染的示意帧，不是真实截图。*
+*真实 UI 动图（非合成）：DSH Web GUI 的 Plugins → MCP 面板实拍——展开官方 MCP manager 持有的 `c2-demo` 服务器，显示 `2 Tools`、工具清单与只读说明（2026-12-13，960×540，10 fps，7.7 秒）。*
 
 官方 MCP client 是桥接层：每个 MCP 服务器一行 `@deepseek-ai/dsh-mcp-client`，由它连接传输、同步工具、注册 `mcp__<server>__<tool>`。0.3 标准 web/SDK profile 改由官方 `@deepseek-ai/dsh-mcp-manager` 持有一组服务器（`config.servers` 与插件注册），因此 `dsh-mcp-panel` 优先从 `ctx.mcpManager` 读取服务器清单与连接状态，只有没有 manager 的旧 profile 才回退到独立 `dsh-mcp-client` 行；工具注册表与 loader 继续提供工具清单与配置事实。控制台把增删改操作渲染成 `cordis.patch.yml` 的片段。写入**默认关闭**，显式开启后仍需过 consent gate，先备份、写完复验、失败回滚。传输、OAuth 与协议一概不碰。
 
@@ -336,7 +336,7 @@ node scripts/verify-headless.mjs
 
 `pnpm run typecheck` 解析本地 harness checkout 的新鲜类型面（tsconfig `paths`），`typecheck:ci` 解析 npm 已发布的 `0.1.7-rc.2` 类型面；两条都要绿。`scripts/verify-headless.mjs` 启动真实 web profile 并打印 `/mcp` 实际输出。发布：`node scripts/release.mjs <x.y.z>` 跑全量门禁、提交并本地打 `v<x.y.z>` 标签（绝不推送）。
 
-配图由 [`scripts/gen-readme-assets.py`](scripts/gen-readme-assets.py) 程序化生成（Python + Pillow 画 hero、手写 SVG 画结构图）：hero 输出 `docs/assets/dsh-mcp-panel-hero-{zh,en}-{light,dark}.webp`，结构图输出 `docs/assets/dsh-mcp-panel-flow-v5-{light,dark}.svg`，可重复执行。hero 自 2026-12-13 起改用真实截图 [`docs/assets/dsh-mcp-panel-hero-real.png`](docs/assets/dsh-mcp-panel-hero-real.png)（DSH Web GUI 0.3.0-rc.1，1440×900）；旧双主题 hero webp 与示意动图保留为 illustrative mockup。
+配图由 [`scripts/gen-readme-assets.py`](scripts/gen-readme-assets.py) 程序化生成（Python + Pillow 画 hero、手写 SVG 画结构图）：hero 输出 `docs/assets/dsh-mcp-panel-hero-{zh,en}-{light,dark}.webp`，结构图输出 `docs/assets/dsh-mcp-panel-flow-v5-{light,dark}.svg`，可重复执行。hero 自 2026-12-13 起改用真实截图 [`docs/assets/dsh-mcp-panel-hero-real.png`](docs/assets/dsh-mcp-panel-hero-real.png)（DSH Web GUI 0.3.0-rc.1，1440×900）；动图自 2026-12-13 起也改为真实 UI 动图 [`docs/assets/dsh-mcp-panel-demo-real.gif`](docs/assets/dsh-mcp-panel-demo-real.gif)（同一次真实采集，960×540，10 fps，25 帧）。旧双主题 hero webp 与旧示意动图保留为 illustrative mockup。
 
 Topics：`dsh`, `dsh-plugin`, `deepseek-harness`, `deepseek`, `cordis`, `mcp`, `mcp-client`, `observability`, `panel`
 

@@ -15,9 +15,9 @@
   },
   "browser": "Playwright 1.61.1 Chromium (headless, --no-sandbox; private browser path)",
   "environment": {
-    "dshHome": "isolated mkdtemp DSH_HOME under /tmp/asset2-home-mcp-*",
+    "dshHome": "isolated mkdtemp DSH_HOME under /tmp/asset2-home-mcp-* (hero) and /tmp/gif-pilot-* (animated demo)",
     "profile": "web",
-    "plugin": "dsh-mcp-panel@0.6.43 installed from the local repository checkout (pnpm link)",
+    "plugin": "dsh-mcp-panel@0.6.44 installed from the local repository checkout (pnpm link)",
     "mcpServers": {
       "c2-demo": {
         "transport": "stdio",
@@ -31,8 +31,11 @@
   },
   "commands": [
     "DSH_HOME=<tmp> dsh plugin --profile web add /mnt/d/Projects/dsh/plugins/dsh-mcp-panel",
-    "DSH_HOME=<tmp> dsh web --no-open --port 3131",
-    "node capture-mcp.mjs  # Playwright: dismiss notice -> sidebar Plugins -> MCP tab -> expand c2-demo"
+    "DSH_HOME=<tmp> dsh web --no-open --port 3131  # hero capture",
+    "node capture-mcp.mjs  # Playwright: dismiss notice -> sidebar Plugins -> MCP tab -> expand c2-demo",
+    "DSH_HOME=<tmp> dsh web --no-open --port 3173  # animated demo take",
+    "node capture-v2.mjs  # Playwright: 12 fps frame capture of the real UI (93 PNG frames -> /tmp/gif-pilot-frames)",
+    "node encode2.mjs  # gifenc: global 256-colour palette + per-frame diff bbox -> 960x540 / 10 fps animated GIF"
   ],
   "storyboard": [
     "Open the token-authenticated DSH Web GUI (token URL redacted from every artifact)",
@@ -45,14 +48,15 @@
   "selectors": {
     "sidebarPlugins": "button.CHBlSW_panelRow:has-text('Plugins')",
     "mcpTab": "[role=tab]:has-text('MCP')",
-    "panelRoot": "[data-dsh-mcp-panel]",
+    "panelRoot": "div[data-dsh-mcp-panel]",
     "serverCard": "[data-dsh-mcp-panel] [data-mcp-server='c2-demo']",
     "cardHeader": "[data-dsh-mcp-panel] [data-mcp-server='c2-demo'] .dmcp-card-content",
     "toolCount": "[data-dsh-mcp-panel] .dmcp-tool-count",
     "badge": "[data-dsh-mcp-panel] .dmcp-badge",
     "details": "[data-dsh-mcp-panel] .dmcp-details",
     "target": "[data-dsh-mcp-panel] .dmcp-target",
-    "toolList": "[data-dsh-mcp-panel] .dmcp-tools li"
+    "toolList": "[data-dsh-mcp-panel] .dmcp-tools li",
+    "toolFilter": "[data-dsh-mcp-panel] input[placeholder='Filter tools']"
   },
   "assertions": [
     {
@@ -60,8 +64,8 @@
       "assert": "aria-selected=true after the click"
     },
     {
-      "selector": "[data-dsh-mcp-panel]",
-      "assert": "panel root rendered (count 1)"
+      "selector": "div[data-dsh-mcp-panel]",
+      "assert": "panel root rendered (the scoped stylesheet injects a <style data-dsh-mcp-panel> too; the div owns the content)"
     },
     {
       "selector": "[data-dsh-mcp-panel] .dmcp-summary",
@@ -88,8 +92,8 @@
       "assert": "text 'stdio node /tmp/mcp-c2-server.mjs'"
     },
     {
-      "selector": "[data-dsh-mcp-panel]",
-      "assert": "read-only notice 'Managed by @deepseek-ai/dsh-mcp-manager: listed read-only here; edit it in the host MCP settings.'"
+      "selector": "div[data-dsh-mcp-panel]",
+      "assert": "read-only notice 'Managed by @deepseek-ai/dsh-mcp-manager: listed read-only here; edit it in the host MCP settings.' is present"
     },
     {
       "selector": "[data-dsh-mcp-panel] .dmcp-tools",
@@ -97,9 +101,65 @@
     },
     {
       "selector": "[data-dsh-mcp-panel] [data-mcp-server='c2-demo']",
-      "assert": "no Edit/Remove action rendered for the manager-owned row (read-only surface)"
+      "assert": "no Edit/Remove action rendered for the manager-owned row (only the List/Templates/Read resource actions are present)"
     }
   ],
+  "demo": {
+    "real": true,
+    "path": "docs/assets/dsh-mcp-panel-demo-real.gif",
+    "kind": "animated GIF captured from the running DSH Web GUI (real UI frames, no synthetic rendering)",
+    "width": 960,
+    "height": 540,
+    "fps": 10,
+    "frames": 25,
+    "ticks": 77,
+    "framePolicy": "one GIF frame per visual change; pixel-identical 100 ms ticks share the previous frame and extend its delay",
+    "durationSeconds": 7.7,
+    "bytes": 248752,
+    "sha256": "61ee80a9fbb882dc1569842d7911e24ae169e969eea5217d2bf4ae425b5be173",
+    "capturedAt": "2026-12-13T18:38:59+08:00",
+    "capturedFps": 12,
+    "capturedFrames": 93,
+    "captureViewport": {
+      "width": 1024,
+      "height": 576,
+      "deviceScaleFactor": 2,
+      "screenshotPixels": "1024x576 PNG (CDP Page.captureScreenshot), downscaled to 960x540 with sharp (lanczos3)"
+    },
+    "framesDir": "/tmp/gif-pilot-frames (transient capture evidence: 93 PNG frames at 12 fps; not committed)",
+    "browser": "Playwright 1.61.1 Chromium (headless, --no-sandbox), CDP Page.captureScreenshot",
+    "command": "node capture-v2.mjs  # Playwright screenshots the compositor at 12 fps for 7.7 s -> /tmp/gif-pilot-frames; node encode2.mjs  # gifenc delta encode (global 256-colour palette, per-frame diff bbox) -> 960x540 / 10 fps GIF",
+    "selectors": {
+      "sidebarPlugins": "button:has-text('Plugins')",
+      "mcpTab": "[role=tab]:has-text('MCP')",
+      "panelRoot": "div[data-dsh-mcp-panel]",
+      "serverCard": "[data-dsh-mcp-panel] [data-mcp-server='c2-demo']",
+      "cardHeader": "[data-dsh-mcp-panel] [data-mcp-server='c2-demo'] .dmcp-card-content",
+      "badge": "[data-dsh-mcp-panel] .dmcp-badge",
+      "toolCount": "[data-dsh-mcp-panel] .dmcp-tool-count",
+      "details": "[data-dsh-mcp-panel] .dmcp-details",
+      "target": "[data-dsh-mcp-panel] .dmcp-target",
+      "toolList": "[data-dsh-mcp-panel] .dmcp-tools li",
+      "toolFilter": "[data-dsh-mcp-panel] input[placeholder='Filter tools']"
+    },
+    "steps": [
+      "Pre-roll (not recorded): load the token URL, dismiss the Get started dialog",
+      "Move to the sidebar Plugins row and click it -> Settings opens on the Installed tab",
+      "Move to the MCP tab and click it -> the panel loads the manager-owned c2-demo server (Connected, 2 Tools)",
+      "Move to the c2-demo card header and click it -> the card expands with Source: MCP manager, the read-only notice and the tool inventory",
+      "Scroll the settings body to bring the tool inventory and the read-only notice into view",
+      "Click the Filter tools input, type 'echo' to filter the inventory down to mcp__c2-demo__echo, then clear it to restore both tools",
+      "Hold the expanded card with the tools and the read-only notice for the closing frames"
+    ],
+    "assertions": [
+      "the MCP tab is aria-selected=true",
+      "div[data-dsh-mcp-panel] renders; the c2-demo card has data-open=true after the click",
+      "badge 'Connected'; tool count '2 Tools'; summary '1 servers: 1 connected, 0 with errors'",
+      "the read-only notice 'Managed by @deepseek-ai/dsh-mcp-manager: listed read-only here; edit it in the host MCP settings.' is rendered",
+      "tool rows mcp__c2-demo__echo and mcp__c2-demo__now; the manager-owned row exposes no Edit/Remove action",
+      "the GIF was decoded back and compared with the captured source frames: 25/25 frames at 960x540, mean per-channel error 2.67/255, at most 0.0002% of pixels (1 px) above a 48/255 difference (palette quantisation only)"
+    ]
+  },
   "assets": [
     {
       "path": "docs/assets/dsh-mcp-panel-hero-real.png",
@@ -109,13 +169,27 @@
       "alt": "Real screenshot: DSH Web GUI Settings -> Plugins -> MCP with the manager-owned c2-demo server Connected, 2 Tools, expanded to show Source: MCP manager and the read-only notice"
     },
     {
-      "path": "docs/assets/dsh-mcp-panel-hero-{zh,en}-{light,dark}.webp",
-      "kind": "hero (retained earlier asset)",
-      "illustrative": true
+      "path": "docs/assets/dsh-mcp-panel-demo-real.gif",
+      "kind": "demo (real UI animation)",
+      "real": true,
+      "bytes": 248752,
+      "width": 960,
+      "height": 540,
+      "fps": 10,
+      "frames": 25,
+      "durationSeconds": 7.7,
+      "sha256": "61ee80a9fbb882dc1569842d7911e24ae169e969eea5217d2bf4ae425b5be173",
+      "alt": "Real animated capture: DSH Web GUI Plugins -> MCP tab loading the manager-owned c2-demo server, expanding it to show the 2-tool inventory and the read-only manager notice"
     },
     {
       "path": "docs/assets/dsh-mcp-panel-demo.gif",
       "kind": "demo (retained earlier asset)",
+      "archived": true,
+      "illustrative": true
+    },
+    {
+      "path": "docs/assets/dsh-mcp-panel-hero-{zh,en}-{light,dark}.webp",
+      "kind": "hero (retained earlier asset)",
       "illustrative": true
     },
     {
@@ -125,6 +199,6 @@
     }
   ],
   "illustrative": false,
-  "illustrativeNote": "The hero PNG is a real screenshot of the running DSH Web GUI. Only the retained earlier hero webp files, the animated demo and the diagram are illustrative.",
-  "renderer": "plugins/_archive/growth/2026-10-17/asset-tools/render.mjs (earlier illustrative assets only; the real hero is captured with Playwright)"
+  "illustrativeNote": "The hero PNG and the animated demo GIF are real captures of the running DSH Web GUI. Only the retained earlier hero webp files, the previous synthetic demo GIF and the structure diagrams are illustrative.",
+  "renderer": "plugins/_archive/growth/2026-10-17/asset-tools/render.mjs (earlier illustrative assets only; the real hero and the real demo GIF are captured with Playwright)"
 }
