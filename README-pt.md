@@ -6,7 +6,7 @@
 
 # dsh-mcp-panel
 
-Versão atual `0.6.44`.
+Versão atual `0.6.45`.
 
 **Adicione, edite, remova e teste servidores MCP em uma única página de ajustes: status honesto e escritas reversíveis.**
 

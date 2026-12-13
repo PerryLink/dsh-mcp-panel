@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.6.45] - 2026-12-13
+
+### Changed
+
+- Docs/assets: the demo is now a **real UI animation** (960×540, 10 fps, 7.7 s) captured from the DSH Web UI; the old synthetic GIF stays archived as illustrative. No code change.
+
 ## [0.6.44] - 2026-12-13
 
 ### Changed

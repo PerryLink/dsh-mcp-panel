@@ -6,7 +6,7 @@
 
 # dsh-mcp-panel
 
-Current version `0.6.44`.
+Current version `0.6.45`.
 
 **Add, edit, remove, and trial-call MCP servers from one settings page — honest status, reversible writes.**
 
