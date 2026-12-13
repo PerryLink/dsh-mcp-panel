@@ -7,7 +7,7 @@
 
 # dsh-mcp-panel
 
-Current version `0.6.41`.
+Current version `0.6.42`.
 
 **Add, edit, remove, and trial-call MCP servers from one settings page â€” honest status, reversible writes.**
 
@@ -125,9 +125,9 @@ Every PerryLink plugin is listed in the built-in DSH Desktop market: **Market â†
 
 ### Examples
 
-![dsh-mcp-panel: real terminal run](https://raw.githubusercontent.com/PerryLink/dsh-mcp-panel/main/docs/assets/dsh-mcp-panel-demo.gif)
+![dsh-mcp-panel: illustrative terminal-output render](https://raw.githubusercontent.com/PerryLink/dsh-mcp-panel/main/docs/assets/dsh-mcp-panel-demo.gif)
 
-*Animated replay of a real run recorded in this repository.*
+*Illustrative mockup: animated frames rendered from the real command output in this repository (not a screenshot).*
 
 These are the plugin's real entry points; install once, then call one.
 

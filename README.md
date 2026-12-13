@@ -7,7 +7,7 @@
 
 # dsh-mcp-panel
 
-当前版本 `0.6.41`。
+当前版本 `0.6.42`。
 
 **把 MCP 服务器的增删改和工具试用收进一个设置页——状态诚实、写入可逆。**
 
@@ -40,9 +40,9 @@ dsh plugin --profile <name> add dsh-mcp-panel
 
 ## 它是什么
 
-![dsh-mcp-panel 真实终端运行](https://raw.githubusercontent.com/PerryLink/dsh-mcp-panel/main/docs/assets/dsh-mcp-panel-demo.gif)
+![dsh-mcp-panel 终端输出示意渲染](https://raw.githubusercontent.com/PerryLink/dsh-mcp-panel/main/docs/assets/dsh-mcp-panel-demo.gif)
 
-*本仓库一次真实运行的动图回放。*
+*示意动图（Illustrative mockup）：由本仓库真实命令输出渲染的示意帧，不是真实截图。*
 
 官方 MCP client 是桥接层：每个 MCP 服务器一行 `@deepseek-ai/dsh-mcp-client`，由它连接传输、同步工具、注册 `mcp__<server>__<tool>`。`dsh-mcp-panel` 是架在这层之上的控制台——通过 `mcp/status` seam、工具注册表和 loader 读取事实，把增删改操作渲染成 `cordis.patch.yml` 的片段。写入**默认关闭**，显式开启后仍需过 consent gate，先备份、写完复验、失败回滚。传输、OAuth 与协议一概不碰。
 

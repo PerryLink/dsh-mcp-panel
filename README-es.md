@@ -7,7 +7,7 @@
 
 # dsh-mcp-panel
 
-Versión actual `0.6.41`.
+Versión actual `0.6.42`.
 
 **Añade, edita, elimina y prueba servidores MCP desde una sola página de ajustes: estado honesto y escrituras reversibles.**
 
@@ -49,9 +49,9 @@ El panel es una vista de runtime de solo lectura: por servidor, transporte, dest
   <img src="https://raw.githubusercontent.com/PerryLink/dsh-mcp-panel/main/docs/assets/dsh-mcp-panel-flow-v5-light.svg" width="100%" alt="Estructura de dsh-mcp-panel: el canal de lectura de la izquierda recoge hechos del loader, del registro de herramientas y del seam mcp/status, los agrega y los anonimiza en la instantánea que sirve a /mcp y a la pestaña de ajustes; el canal de escritura de la derecha convierte las operaciones del formulario en un fragmento de solo-anexar tras aprobación, copia de seguridad, anexado y re-verificación del loader; la banda superior devuelve el parche aplicado por el loader a las filas de mcp-client">
 </picture>
 
-![dsh-mcp-panel: ejecución real de terminal](https://raw.githubusercontent.com/PerryLink/dsh-mcp-panel/main/docs/assets/dsh-mcp-panel-demo.gif)
+![dsh-mcp-panel: mockup ilustrativo (salida real renderizada) de terminal](https://raw.githubusercontent.com/PerryLink/dsh-mcp-panel/main/docs/assets/dsh-mcp-panel-demo.gif)
 
-*Repetición animada de una ejecución real registrada en este repositorio.*
+*Mockup ilustrativo: fotogramas animados renderizados a partir de la salida real del comando en este repositorio (no es una captura de pantalla).*
 
 ## Instalación en tres pasos
 

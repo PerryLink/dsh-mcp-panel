@@ -7,7 +7,7 @@
 
 # dsh-mcp-panel
 
-वर्तमान संस्करण `0.6.41`।
+वर्तमान संस्करण `0.6.42`।
 
 **MCP सर्वर जोड़ें, बदलें, हटाएँ और टूल आज़माएँ — एक ही सेटिंग्स पेज से; ईमानदार स्थिति, वापस लेने योग्य लिखावट।**
 
@@ -49,9 +49,9 @@ dsh plugin --profile <name> add dsh-mcp-panel
   <img src="https://raw.githubusercontent.com/PerryLink/dsh-mcp-panel/main/docs/assets/dsh-mcp-panel-flow-v5-light.svg" width="100%" alt="dsh-mcp-panel संरचना: बाईं ओर पढ़ने का चैनल loader, टूल रजिस्ट्री और mcp/status seam से तथ्य इकट्ठा करता है, उन्हें समेकित और मास्क करके /mcp तथा सेटिंग्स टैब को स्नैपशॉट देता है; दाईं ओर लिखने का चैनल फ़ॉर्म क्रियाओं को अनुमोदन, बैकअप, जोड़ने और loader पुनः-सत्यापन के बाद केवल-जोड़ने वाले फ़्रैगमेंट में बदलता है; ऊपरी पट्टी लागू किया गया patch loader से होकर mcp-client पंक्तियों तक लौटाती है">
 </picture>
 
-![dsh-mcp-panel का असली टर्मिनल रन](https://raw.githubusercontent.com/PerryLink/dsh-mcp-panel/main/docs/assets/dsh-mcp-panel-demo.gif)
+![dsh-mcp-panel का इलस्ट्रेटिव टर्मिनल-आउटपुट रेंडर](https://raw.githubusercontent.com/PerryLink/dsh-mcp-panel/main/docs/assets/dsh-mcp-panel-demo.gif)
 
-*इस रिपॉज़िटरी में दर्ज असली रन का एनिमेटेड रीप्ले।*
+*इलस्ट्रेटिव मॉकअप: इस रिपॉज़िटरी में असली कमांड आउटपुट से रेंडर किए गए एनिमेटेड फ़्रेम (स्क्रीनशॉट नहीं)।*
 
 ## तीन चरणों में शुरुआत
 
