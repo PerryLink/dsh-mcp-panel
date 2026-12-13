@@ -1,13 +1,12 @@
 <div align="center">
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/PerryLink/dsh-mcp-panel/main/docs/assets/dsh-mcp-panel-hero-en-dark.webp">
-  <img src="https://raw.githubusercontent.com/PerryLink/dsh-mcp-panel/main/docs/assets/dsh-mcp-panel-hero-en-light.webp" width="100%" alt="dsh-mcp-panel: el nombre del plugin y sus dos líneas de valor a la izquierda; a la derecha la lista de servidores de Ajustes → Plugins → MCP — github connected, filesystem unknown, fetch waiting, con transporte, número de herramientas y reconexiones — y debajo el fragmento de cordis.patch.yml de solo-anexar con los sellos de aprobación, copia de seguridad y re-verificación del loader">
-</picture>
+<a href="https://raw.githubusercontent.com/PerryLink/dsh-mcp-panel/main/docs/assets/dsh-mcp-panel-hero-real.png"><img src="https://raw.githubusercontent.com/PerryLink/dsh-mcp-panel/main/docs/assets/dsh-mcp-panel-hero-real.png" width="100%" alt="Captura real de dsh-mcp-panel: Ajustes -> Plugins -> MCP en DSH Web GUI — el servidor c2-demo Connected con 2 Tools; al expandirlo muestra Source: MCP manager, los campos de estado, el destino stdio, el aviso de solo lectura y el inventario de herramientas"></a>
+
+*Captura real (2026-12-13, DSH Web GUI 1440×900): renderizada por el dsh-mcp-panel real, con el servidor provisto por el MCP manager oficial y listado aquí en solo lectura. El hero ilustrativo de doble tema anterior se conserva en `docs/assets/dsh-mcp-panel-hero-{zh,en}-{light,dark}.webp`.*
 
 # dsh-mcp-panel
 
-Versión actual `0.6.43`.
+Versión actual `0.6.44`.
 
 **Añade, edita, elimina y prueba servidores MCP desde una sola página de ajustes: estado honesto y escrituras reversibles.**
 
@@ -337,7 +336,7 @@ node scripts/verify-headless.mjs
 
 `pnpm run typecheck` resuelve las caras de tipos frescas del checkout local del harness mediante los `paths` de tsconfig, mientras que `typecheck:ci` resuelve las caras publicadas en npm `0.1.7-rc.2`; ambas deben quedar en verde. `scripts/verify-headless.mjs` arranca el perfil web real e imprime la salida exacta de `/mcp`. Publicación: `node scripts/release.mjs <x.y.z>` ejecuta la puerta completa, hace commit y etiqueta `v<x.y.z>` en local (nunca empuja).
 
-Las imágenes del README se generan programáticamente con [`scripts/gen-readme-assets.py`](scripts/gen-readme-assets.py) (Pillow dibuja el hero, el diagrama SVG está escrito a mano): el hero escribe `docs/assets/dsh-mcp-panel-hero-{zh,en}-{light,dark}.webp`, la figura de estructura escribe `docs/assets/dsh-mcp-panel-flow-v5-{light,dark}.svg`, y se puede reejecutar sin riesgo.
+Las imágenes del README se generan programáticamente con [`scripts/gen-readme-assets.py`](scripts/gen-readme-assets.py) (Pillow dibuja el hero, el diagrama SVG está escrito a mano): el hero escribe `docs/assets/dsh-mcp-panel-hero-{zh,en}-{light,dark}.webp`, la figura de estructura escribe `docs/assets/dsh-mcp-panel-flow-v5-{light,dark}.svg`, y se puede reejecutar sin riesgo. Desde el 2026-12-13 el hero es una captura real, [`docs/assets/dsh-mcp-panel-hero-real.png`](docs/assets/dsh-mcp-panel-hero-real.png) (DSH Web GUI 0.3.0-rc.1, 1440×900); los antiguos hero webp de doble tema y el gif de demostración se conservan como mockups ilustrativos.
 
 Topics: `dsh`, `dsh-plugin`, `deepseek-harness`, `deepseek`, `cordis`, `mcp`, `mcp-client`, `observability`, `panel`
 

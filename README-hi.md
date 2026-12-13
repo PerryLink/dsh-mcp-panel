@@ -1,13 +1,12 @@
 <div align="center">
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/PerryLink/dsh-mcp-panel/main/docs/assets/dsh-mcp-panel-hero-en-dark.webp">
-  <img src="https://raw.githubusercontent.com/PerryLink/dsh-mcp-panel/main/docs/assets/dsh-mcp-panel-hero-en-light.webp" width="100%" alt="dsh-mcp-panel: बाईं ओर प्लगइन का नाम और दो मूल्य-पंक्तियाँ; दाईं ओर Settings → Plugins → MCP की सर्वर सूची — github connected, filesystem unknown, fetch waiting, ट्रांसपोर्ट, टूल संख्या और पुनःकनेक्शन के साथ — और नीचे केवल-जोड़ने वाला cordis.patch.yml फ़्रैगमेंट, अनुमोदन, बैकअप और loader पुनः-सत्यापन की मुहरों सहित">
-</picture>
+<a href="https://raw.githubusercontent.com/PerryLink/dsh-mcp-panel/main/docs/assets/dsh-mcp-panel-hero-real.png"><img src="https://raw.githubusercontent.com/PerryLink/dsh-mcp-panel/main/docs/assets/dsh-mcp-panel-hero-real.png" width="100%" alt="dsh-mcp-panel की वास्तविक स्क्रीनशॉट: DSH Web GUI में Settings -> Plugins -> MCP — c2-demo सर्वर Connected, 2 Tools; विस्तार करने पर Source: MCP manager, स्थिति फ़ील्ड, stdio लक्ष्य, केवल-पठन सूचना और टूल सूची दिखती है"></a>
+
+*वास्तविक कैप्चर (2026-12-13, DSH Web GUI 1440×900): असली dsh-mcp-panel द्वारा रेंडर किया गया, सर्वर आधिकारिक MCP manager से आता है और यहाँ केवल-पढ़ने के लिए सूचीबद्ध है। पिछला दोहरे-थीम वाला इलस्ट्रेटिव hero `docs/assets/dsh-mcp-panel-hero-{zh,en}-{light,dark}.webp` में सुरक्षित है।*
 
 # dsh-mcp-panel
 
-वर्तमान संस्करण `0.6.43`।
+वर्तमान संस्करण `0.6.44`।
 
 **MCP सर्वर जोड़ें, बदलें, हटाएँ और टूल आज़माएँ — एक ही सेटिंग्स पेज से; ईमानदार स्थिति, वापस लेने योग्य लिखावट।**
 
@@ -337,7 +336,7 @@ node scripts/verify-headless.mjs
 
 `pnpm run typecheck` tsconfig `paths` के ज़रिए स्थानीय harness checkout के ताज़ा टाइप फ़ेस हल करता है, जबकि `typecheck:ci` npm-प्रकाशित `0.1.7-rc.2` फ़ेस हल करता है; दोनों हरे रहने चाहिए। `scripts/verify-headless.mjs` असली web profile बूट करता है और `/mcp` का सटीक आउटपुट छापता है। रिलीज़: `node scripts/release.mjs <x.y.z>` पूरा गेट चलाता है, कमिट करता है और स्थानीय रूप से `v<x.y.z>` टैग करता है (कभी पुश नहीं)।
 
-README की छवियाँ [`scripts/gen-readme-assets.py`](scripts/gen-readme-assets.py) से प्रोग्रामेटिक रूप से बनती हैं (Pillow hero बनाता है, SVG संरचना हाथ से लिखी जाती है): hero `docs/assets/dsh-mcp-panel-hero-{zh,en}-{light,dark}.webp` लिखता है, संरचना चित्र `docs/assets/dsh-mcp-panel-flow-v5-{light,dark}.svg` लिखता है, और इसे सुरक्षित रूप से दोबारा चलाया जा सकता है।
+README की छवियाँ [`scripts/gen-readme-assets.py`](scripts/gen-readme-assets.py) से प्रोग्रामेटिक रूप से बनती हैं (Pillow hero बनाता है, SVG संरचना हाथ से लिखी जाती है): hero `docs/assets/dsh-mcp-panel-hero-{zh,en}-{light,dark}.webp` लिखता है, संरचना चित्र `docs/assets/dsh-mcp-panel-flow-v5-{light,dark}.svg` लिखता है, और इसे सुरक्षित रूप से दोबारा चलाया जा सकता है। 2026-12-13 से hero वास्तविक स्क्रीनशॉट है, [`docs/assets/dsh-mcp-panel-hero-real.png`](docs/assets/dsh-mcp-panel-hero-real.png) (DSH Web GUI 0.3.0-rc.1, 1440×900); पुराने दोहरे-थीम वाले hero webp और एनिमेटेड demo illustrative mockup के रूप में सुरक्षित हैं।
 
 Topics: `dsh`, `dsh-plugin`, `deepseek-harness`, `deepseek`, `cordis`, `mcp`, `mcp-client`, `observability`, `panel`
 

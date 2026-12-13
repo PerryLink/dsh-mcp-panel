@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+## [0.6.44] - 2026-12-13
+
+### Changed
+
+- **The README hero is now a real DSH Web UI screenshot.** `docs/assets/dsh-mcp-panel-hero-real.png` (1440x900) captures the real Plugins -> MCP tab on DeepSeek Harness 0.3.0-rc.1: the manager-owned `c2-demo` server is `Connected` with `2 Tools`, and the expanded card shows `Source: MCP manager`, the status fields, the `stdio node /tmp/mcp-c2-server.mjs` target, the read-only manager notice and the `echo`/`now` tool inventory. All five READMEs show that capture as the hero; the earlier dual-theme hero webp files and the animated demo are retained and still labelled illustrative. `capture.json`/`screenshots.json` now record the real capture (environment, commands, selectors, assertions) alongside the retained illustrative assets. No code/API change.
+
+
 ## [0.6.43] - 2026-12-13
 
 ### Fixed

@@ -1,18 +1,130 @@
 {
-  "schema": "dsh-capture/v1",
+  "schema": "dsh-capture/v2",
   "repository": "dsh-mcp-panel",
-  "storyboard": [
-    "$ pnpm test"
-  ],
-  "commands": [
-    "pnpm test"
-  ],
-  "renderer": "plugins/_archive/growth/2026-10-17/asset-tools/render.mjs",
-  "size": {
-    "hero": "1280x720",
-    "gif": "960x540",
-    "gifSeconds": 4
+  "real": true,
+  "capturedAt": "2026-12-13T17:47:00+08:00",
+  "dsh": {
+    "version": "0.3.0-rc.1",
+    "commit": "bb6cdc3826",
+    "build": "DSH Local Build 0.3.0-rc.1-bb6cdc3-dirty"
   },
-  "illustrative": true,
-  "illustrativeNote": "Images are illustrative mockups rendered from real command output, not screenshots."
+  "viewport": {
+    "width": 1440,
+    "height": 900,
+    "deviceScaleFactor": 1
+  },
+  "browser": "Playwright 1.61.1 Chromium (headless, --no-sandbox; private browser path)",
+  "environment": {
+    "dshHome": "isolated mkdtemp DSH_HOME under /tmp/asset2-home-mcp-*",
+    "profile": "web",
+    "plugin": "dsh-mcp-panel@0.6.43 installed from the local repository checkout (pnpm link)",
+    "mcpServers": {
+      "c2-demo": {
+        "transport": "stdio",
+        "command": "node /tmp/mcp-c2-server.mjs",
+        "tools": [
+          "echo",
+          "now"
+        ]
+      }
+    }
+  },
+  "commands": [
+    "DSH_HOME=<tmp> dsh plugin --profile web add /mnt/d/Projects/dsh/plugins/dsh-mcp-panel",
+    "DSH_HOME=<tmp> dsh web --no-open --port 3131",
+    "node capture-mcp.mjs  # Playwright: dismiss notice -> sidebar Plugins -> MCP tab -> expand c2-demo"
+  ],
+  "storyboard": [
+    "Open the token-authenticated DSH Web GUI (token URL redacted from every artifact)",
+    "Dismiss the Preview Notice ('Continue') and the Get started dialog",
+    "Click the sidebar 'Plugins' row (button.CHBlSW_panelRow)",
+    "Select the 'MCP' tab (settings.plugins.tab slot owned by dsh-mcp-panel)",
+    "Click the c2-demo server card to expand its details and tool inventory",
+    "Screenshot at 1440x900"
+  ],
+  "selectors": {
+    "sidebarPlugins": "button.CHBlSW_panelRow:has-text('Plugins')",
+    "mcpTab": "[role=tab]:has-text('MCP')",
+    "panelRoot": "[data-dsh-mcp-panel]",
+    "serverCard": "[data-dsh-mcp-panel] [data-mcp-server='c2-demo']",
+    "cardHeader": "[data-dsh-mcp-panel] [data-mcp-server='c2-demo'] .dmcp-card-content",
+    "toolCount": "[data-dsh-mcp-panel] .dmcp-tool-count",
+    "badge": "[data-dsh-mcp-panel] .dmcp-badge",
+    "details": "[data-dsh-mcp-panel] .dmcp-details",
+    "target": "[data-dsh-mcp-panel] .dmcp-target",
+    "toolList": "[data-dsh-mcp-panel] .dmcp-tools li"
+  },
+  "assertions": [
+    {
+      "selector": "[role=tab]:has-text('MCP')",
+      "assert": "aria-selected=true after the click"
+    },
+    {
+      "selector": "[data-dsh-mcp-panel]",
+      "assert": "panel root rendered (count 1)"
+    },
+    {
+      "selector": "[data-dsh-mcp-panel] .dmcp-summary",
+      "assert": "text '1 servers: 1 connected, 0 with errors'"
+    },
+    {
+      "selector": "[data-dsh-mcp-panel] [data-mcp-server='c2-demo']",
+      "assert": "data-open=true after expand; card title 'c2-demo'"
+    },
+    {
+      "selector": "[data-dsh-mcp-panel] .dmcp-badge",
+      "assert": "badge text 'Connected'"
+    },
+    {
+      "selector": "[data-dsh-mcp-panel] .dmcp-tool-count",
+      "assert": "text '2 Tools'"
+    },
+    {
+      "selector": "[data-dsh-mcp-panel] .dmcp-details",
+      "assert": "Source -> 'MCP manager'; Status -> Connected; Attempt 0/—"
+    },
+    {
+      "selector": "[data-dsh-mcp-panel] .dmcp-target",
+      "assert": "text 'stdio node /tmp/mcp-c2-server.mjs'"
+    },
+    {
+      "selector": "[data-dsh-mcp-panel]",
+      "assert": "read-only notice 'Managed by @deepseek-ai/dsh-mcp-manager: listed read-only here; edit it in the host MCP settings.'"
+    },
+    {
+      "selector": "[data-dsh-mcp-panel] .dmcp-tools",
+      "assert": "tool rows mcp__c2-demo__echo (Echo the given text back) and mcp__c2-demo__now (Return the current time)"
+    },
+    {
+      "selector": "[data-dsh-mcp-panel] [data-mcp-server='c2-demo']",
+      "assert": "no Edit/Remove action rendered for the manager-owned row (read-only surface)"
+    }
+  ],
+  "assets": [
+    {
+      "path": "docs/assets/dsh-mcp-panel-hero-real.png",
+      "kind": "hero",
+      "real": true,
+      "bytes": 133066,
+      "alt": "Real screenshot: DSH Web GUI Settings -> Plugins -> MCP with the manager-owned c2-demo server Connected, 2 Tools, expanded to show Source: MCP manager and the read-only notice"
+    },
+    {
+      "path": "docs/assets/dsh-mcp-panel-hero-{zh,en}-{light,dark}.webp",
+      "kind": "hero (retained earlier asset)",
+      "illustrative": true
+    },
+    {
+      "path": "docs/assets/dsh-mcp-panel-demo.gif",
+      "kind": "demo (retained earlier asset)",
+      "illustrative": true
+    },
+    {
+      "path": "docs/assets/dsh-mcp-panel-flow-v5-{light,dark}.svg",
+      "kind": "structure diagram",
+      "illustrative": true
+    }
+  ],
+  "illustrative": false,
+  "illustrativeNote": "The hero PNG is a real screenshot of the running DSH Web GUI. Only the retained earlier hero webp files, the animated demo and the diagram are illustrative.",
+  "renderer": "plugins/_archive/growth/2026-10-17/asset-tools/render.mjs (earlier illustrative assets only; the real hero is captured with Playwright)"
 }

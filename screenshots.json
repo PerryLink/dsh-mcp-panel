@@ -1,16 +1,23 @@
 [
   {
-    "path": "docs/assets/dsh-mcp-panel-hero.png",
+    "path": "docs/assets/dsh-mcp-panel-hero-real.png",
     "kind": "hero",
-    "alt": "dsh-mcp-panel terminal output",
-    "caption": "Illustrative mockup: rendered from dsh-mcp-panel test run; 174 tests passed.",
+    "alt": "Real screenshot: DSH Web GUI Settings -> Plugins -> MCP, manager-owned c2-demo server Connected with 2 Tools, expanded to Source: MCP manager with the read-only notice and tool inventory",
+    "caption": "Real capture (2026-12-13, DeepSeek Harness 0.3.0-rc.1, 1440x900): the MCP tab rendered by the running plugin; the c2-demo manager server is connected with 2 tools and listed read-only.",
+    "real": true
+  },
+  {
+    "path": "docs/assets/dsh-mcp-panel-hero-{zh,en}-{light,dark}.webp",
+    "kind": "hero (retained earlier asset)",
+    "alt": "dsh-mcp-panel illustrative dual-theme hero",
+    "caption": "Illustrative mockup: rendered by scripts/gen-readme-assets.py, retained after the real capture became the README hero.",
     "illustrative": true
   },
   {
     "path": "docs/assets/dsh-mcp-panel-demo.gif",
     "kind": "demo",
     "alt": "Animated dsh-mcp-panel terminal session",
-    "caption": "Illustrative mockup: The same run, assembled line by line.",
+    "caption": "Illustrative mockup: the same test run, assembled line by line.",
     "illustrative": true
   }
 ]
