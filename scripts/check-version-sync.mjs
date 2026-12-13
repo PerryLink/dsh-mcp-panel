@@ -13,11 +13,11 @@ const version = pkg.version
 const failures = []
 const warnings = []
 
-// README.md and README.en.md are the published primary editions; the other three
+// README.md and README-en.md are the published primary editions; the other three
 // translations carry the same line when they have one. Any version line that is
 // present must agree, so a partial translation cannot drift silently.
-const READMES = ['README.md', 'README.en.md', 'README.es.md', 'README.pt.md', 'README.hi.md']
-const REQUIRED = new Set(['README.md', 'README.en.md'])
+const READMES = ['README.md', 'README-en.md', 'README-es.md', 'README-pt.md', 'README-hi.md']
+const REQUIRED = new Set(['README.md', 'README-en.md'])
 const CURRENT_VERSION = /(?:当前版本|Current version|Versión actual|Versão atual|वर्तमान संस्करण)[^\d`]{0,24}`?\s*v?(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)/iu
 
 for (const file of READMES) {
