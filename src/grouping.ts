@@ -44,7 +44,8 @@ export interface ToolSchemaFace {
 /**
  * Split one registered tool schema list into per-server groups.
  *
- * @param schemas - the `ctx.tools.getAll()` snapshot (or any subset).
+ * @param schemas - the registered tool schemas (`ctx.tools.getAll()`, or the
+ *   adapted `ctx.tools.schemas()` fallback on the 0.2.2 host line), or any subset.
  * @param configuredNames - server namespaces from the loader's mcp-client rows.
  * @returns one group per configured namespace (even with zero tools) plus one
  *   group per unmatched `mcp__` namespace, sorted by server name.
@@ -95,7 +96,8 @@ function leftoverSegment(name: string): string {
 /**
  * Count the tools registered under one configured server namespace.
  *
- * @param schemas - the `ctx.tools.getAll()` snapshot.
+ * @param schemas - the registered tool schemas (`ctx.tools.getAll()`, or the
+ *   adapted `ctx.tools.schemas()` fallback on the 0.2.2 host line).
  * @param serverName - the configured namespace.
  * @returns the number of matching registrations.
  */

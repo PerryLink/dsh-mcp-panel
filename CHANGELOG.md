@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- **Old hosts list tools again (#68).** `status()` no longer assumes `ctx.tools.getAll()` exists. The panel feature-detects the registry and, on the 0.2.2 host line (`@deepseek-ai/dsh-tools@0.2.2-rc.5`, which exposes `schemas()` only), adapts `ctx.tools.schemas()` to the same minimal name/description face, so the Settings MCP tab and the `/mcp` list render servers and tools again instead of throwing. Current hosts (`getAll()`, 0.2.3-alpha.4+) keep the existing behavior. Regression tests cover the `schemas()`-only, `getAll()`-preferred, and unknown-registry cases.
+
 ## [0.6.39] - 2026-12-12
 
 - Compatibility: verify against DeepSeek Harness 0.3.0-rc.1 and refresh the five-language README verification stamps; declared ranges are aligned to 0.3.0-rc.1 (engines.dsh/peers only gain >=0.3.0-0 <0.4.0-0 where the previous range did not already admit it).

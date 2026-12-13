@@ -8,8 +8,10 @@
  *
  * Data sources, all read-only:
  * - `ctx.loader` — mcp-client rows (raw config, effective disabled, fiber phase).
- * - `ctx.tools.getAll()` / `ctx.tools.execute()` — registered `mcp__*` tools
- *   and the official execution pipeline (permission + approval + guards).
+ * - `ctx.tools.getAll()` (or `ctx.tools.schemas()` on the 0.2.2 host line,
+ *   see {@link registeredToolSchemas}) / `ctx.tools.execute()` — registered
+ *   `mcp__*` tools and the official execution pipeline (permission +
+ *   approval + guards).
  * - the shipped upstream `mcp/status` seam — observed via {@link observe}.
  * - `ctx.jobs` — unowned `mcp-probe` background jobs (panel-only results).
  * - `ctx.approval` / `ctx.agents` — feature-detected approval routing.
@@ -43,7 +45,7 @@ import {
   serverNameOf,
   type McpLoaderRow,
 } from './aggregate.ts'
-import { groupMcpTools } from './grouping.ts'
+import { groupMcpTools, type ToolSchemaFace } from './grouping.ts'
 import {
   redactPatchOp,
   renderPatchFragment,
@@ -218,6 +220,64 @@ function isAgentRunning(agent: unknown): boolean {
   }
 }
 
+/**
+ * Structural face of the CURRENT tool registry line: `getAll()` lists the
+ * registered definitions and first shipped in
+ * `@deepseek-ai/dsh-tools@0.2.3-alpha.4`.
+ */
+interface ToolSnapshotSource {
+  getAll?: () => readonly ToolSchemaFace[] | undefined
+}
+
+/**
+ * Structural face of the 0.2.2 tool registry line: it exposes `schemas()`
+ * only (the projected `{ name, description, parameters }` shape) and no
+ * `getAll()` at all.
+ */
+interface LegacyToolSchemaSource {
+  schemas?: () => readonly LegacyToolSchema[] | undefined
+}
+
+/** One `schemas()` projection as the old host line returns it. */
+interface LegacyToolSchema {
+  readonly name?: unknown
+  readonly description?: unknown
+}
+
+/**
+ * Read the registered tool list across host lines WITHOUT assuming a single
+ * registry API. Current hosts keep their `getAll()` definitions untouched;
+ * when `getAll()` is absent — the 0.2.2 host line (`@deepseek-ai/dsh-tools@0.2.2-rc.5`,
+ * the current npm stable line, e.g. DSH Desktop 0.14.1) exposes `schemas()`
+ * only — the projected schemas are adapted to the same minimal
+ * `{ name, description }` face the panel groups, so the snapshot's tool
+ * inventory, resource detection, and per-server tool counts keep working.
+ * Unknown or partially shaped registry faces read as no tools; `status()`
+ * must never throw over a registry shape (issue #68).
+ *
+ * @param tools - the `ctx.tools` service (unvalidated runtime face).
+ * @returns the registered tool schemas, or an empty list when no read is available.
+ */
+export function registeredToolSchemas(tools: unknown): readonly ToolSchemaFace[] {
+  if (tools === null || (typeof tools !== 'object' && typeof tools !== 'function')) return []
+  const candidate = tools as ToolSnapshotSource & LegacyToolSchemaSource
+  if (typeof candidate.getAll === 'function') {
+    const definitions = candidate.getAll()
+    return Array.isArray(definitions) ? definitions : []
+  }
+  if (typeof candidate.schemas !== 'function') return []
+  const schemas = candidate.schemas()
+  if (!Array.isArray(schemas)) return []
+  const faces: ToolSchemaFace[] = []
+  for (const schema of schemas) {
+    if (typeof schema !== 'object' || schema === null) continue
+    const { name, description } = schema
+    if (typeof name !== 'string' || name === '') continue
+    faces.push({ name, description: typeof description === 'string' ? description : '' })
+  }
+  return faces
+}
+
 /** MCP management console service, exported over the `mcpPanel` Remote namespace. */
 export class McpPanelService extends TypertRemoteService {
   static inject = ['loader', 'tools']
@@ -326,7 +386,7 @@ export class McpPanelService extends TypertRemoteService {
         config: entry.options.config,
       })
     }
-    const schemas = this.ctx.tools.getAll()
+    const schemas = registeredToolSchemas(this.ctx.tools)
     const configuredNames = rows.map(row => serverNameOf(row.config, `entry:${row.entryId}`))
     const groups = groupMcpTools(schemas, configuredNames)
     // Resources are bridged by the SHIPPED `@deepseek-ai/dsh-mcp-resources`
