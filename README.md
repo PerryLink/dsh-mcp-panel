@@ -7,7 +7,7 @@
 
 # dsh-mcp-panel
 
-当前版本 `0.6.42`。
+当前版本 `0.6.43`。
 
 **把 MCP 服务器的增删改和工具试用收进一个设置页——状态诚实、写入可逆。**
 
@@ -44,7 +44,7 @@ dsh plugin --profile <name> add dsh-mcp-panel
 
 *示意动图（Illustrative mockup）：由本仓库真实命令输出渲染的示意帧，不是真实截图。*
 
-官方 MCP client 是桥接层：每个 MCP 服务器一行 `@deepseek-ai/dsh-mcp-client`，由它连接传输、同步工具、注册 `mcp__<server>__<tool>`。`dsh-mcp-panel` 是架在这层之上的控制台——通过 `mcp/status` seam、工具注册表和 loader 读取事实，把增删改操作渲染成 `cordis.patch.yml` 的片段。写入**默认关闭**，显式开启后仍需过 consent gate，先备份、写完复验、失败回滚。传输、OAuth 与协议一概不碰。
+官方 MCP client 是桥接层：每个 MCP 服务器一行 `@deepseek-ai/dsh-mcp-client`，由它连接传输、同步工具、注册 `mcp__<server>__<tool>`。0.3 标准 web/SDK profile 改由官方 `@deepseek-ai/dsh-mcp-manager` 持有一组服务器（`config.servers` 与插件注册），因此 `dsh-mcp-panel` 优先从 `ctx.mcpManager` 读取服务器清单与连接状态，只有没有 manager 的旧 profile 才回退到独立 `dsh-mcp-client` 行；工具注册表与 loader 继续提供工具清单与配置事实。控制台把增删改操作渲染成 `cordis.patch.yml` 的片段。写入**默认关闭**，显式开启后仍需过 consent gate，先备份、写完复验、失败回滚。传输、OAuth 与协议一概不碰。
 
 面板给的是只读运行时视图：每个 server 的 transport、目标、工具数、连接状态、最近错误与重连计数，加上健康诊断、Resources 浏览与工具试用台。控制台与手写 `cordis.yml` 的差别，只是把易错的 YAML 编辑换成了表单、预览与安全落地。
 
@@ -183,7 +183,7 @@ Unknown MCP server "nope" (configured: github)
                                 └───────────────────────────┘    │
 ```
 
-控制台通过官方 client 的 `mcp/status` 可观测 seam（事件 + `mcpStatus` 查询服务；上游尚未发布，按特性探测）读取状态，并读取工具注册表与 loader；**写入**只发生在 profile 的 patch 层——默认关闭、显式开启后走 consent gate、只追加、自动备份。传输、OAuth 与协议完全不动。
+数据源优先级：官方 MCP manager（`ctx.mcpManager`，含 `config.servers` 与插件注册）→ 独立 `@deepseek-ai/dsh-mcp-client` 行（旧 profile 回退，其状态经 `mcp/status` 可观测 seam：事件 + `mcpStatus` 查询服务，按特性探测）。空态会区分「未配置任何服务器」与「manager 已组合但本面板读不到它的服务器 API」。工具注册表与 loader 仍用于工具清单与配置事实；**写入**只发生在 profile 的 patch 层——默认关闭、显式开启后走 consent gate、只追加、自动备份。传输、OAuth 与协议完全不动。
 
 ### 控制台 vs 手写 cordis.yml
 

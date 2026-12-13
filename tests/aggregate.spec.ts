@@ -159,6 +159,26 @@ describe('aggregateServerView', () => {
   })
 })
 
+describe('configViewOf toolLoading (#65)', () => {
+  it('exposes the on-demand policy and degrades unknown values to null', () => {
+    const onDemand = aggregateServerView(
+      row('mcp-a', { serverName: 'a', transport: 'stdio', command: 'x', toolLoading: 'on-demand' }),
+      'a',
+      { serverName: 'a', configured: true, tools: [] },
+      NO_FACTS,
+    )
+    expect(onDemand.config?.toolLoading).toBe('on-demand')
+    expect(onDemand.configuredNote).toContain('tools on demand')
+    const unknown = aggregateServerView(
+      row('mcp-b', { serverName: 'b', transport: 'stdio', command: 'x', toolLoading: 'lazy' }),
+      'b',
+      { serverName: 'b', configured: true, tools: [] },
+      NO_FACTS,
+    )
+    expect(unknown.config?.toolLoading).toBeNull()
+  })
+})
+
 describe('aggregateSnapshot', () => {
   it('keeps one view per namespace with the enabled row winning', () => {
     const rows = [
@@ -184,6 +204,7 @@ describe('aggregateSnapshot', () => {
     const snapshot = aggregateSnapshot({ ...CONSOLE_INPUT, rows: [], groups: [], facts: NO_FACTS, probes: [], patchFile: null, refreshIntervalMs: 0 })
     expect(snapshot).toEqual({
       observed: false,
+      sources: { manager: 'absent', managerReadable: false, managerServerCount: 0, loaderServerCount: 0 },
       patchFile: null,
       refreshIntervalMs: 0,
       servers: [],

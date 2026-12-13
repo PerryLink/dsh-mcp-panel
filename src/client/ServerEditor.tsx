@@ -55,6 +55,7 @@ export function ServerEditor({ t, view, entryId, writeEnabled, actions, onClose,
   const [failFast, setFailFast] = useState(view?.failOnStartupError === true)
   const [reconnectEnabled, setReconnectEnabled] = useState(view === null || view.reconnectEnabled === null ? true : view.reconnectEnabled)
   const [reconnectAttempts, setReconnectAttempts] = useState(view === null || view.reconnectMaxAttempts === null ? '' : String(view.reconnectMaxAttempts))
+  const [toolLoading, setToolLoading] = useState<'' | 'eager' | 'on-demand'>(view?.toolLoading ?? '')
   const [envRows, setEnvRows] = useState<MapRow[]>(() => initialRows(view?.envKeys ?? []))
   const [headerRows, setHeaderRows] = useState<MapRow[]>(() => initialRows(view?.headerKeys ?? []))
   const [preview, setPreview] = useState<PreviewState | null>(null)
@@ -101,6 +102,7 @@ export function ServerEditor({ t, view, entryId, writeEnabled, actions, onClose,
       ...failFast ? { failOnStartupError: true } : {},
       ...reconnectEnabled === false ? { reconnectEnabled: false } : {},
       ...reconnectAttempts.trim() === '' ? {} : { reconnectMaxAttempts: Number(reconnectAttempts) },
+      ...toolLoading === '' ? {} : { toolLoading },
     }
     return isEdit ? { kind: 'edit', entryId, config } : { kind: 'add', config }
   }
@@ -205,6 +207,21 @@ export function ServerEditor({ t, view, entryId, writeEnabled, actions, onClose,
         <label className="dmcp-field">
           <span>{t('fieldReconnectMaxAttempts')}</span>
           <input type="number" min={1} value={reconnectAttempts} onChange={(event) => { setReconnectAttempts(event.currentTarget.value) }} />
+        </label>
+        <label className="dmcp-field">
+          <span>{t('fieldToolLoading')}</span>
+          <select
+            data-mcp-field="toolLoading"
+            value={toolLoading}
+            onChange={(event) => {
+              const value = event.currentTarget.value
+              setToolLoading(value === 'eager' || value === 'on-demand' ? value : '')
+            }}
+          >
+            <option value="">{t('toolLoadingDefault')}</option>
+            <option value="eager">{t('toolLoadingEager')}</option>
+            <option value="on-demand">{t('toolLoadingOnDemand')}</option>
+          </select>
         </label>
       </div>
       <div className="dmcp-editor-actions">

@@ -7,7 +7,7 @@
 
 # dsh-mcp-panel
 
-Versión actual `0.6.42`.
+Versión actual `0.6.43`.
 
 **Añade, edita, elimina y prueba servidores MCP desde una sola página de ajustes: estado honesto y escrituras reversibles.**
 
@@ -40,7 +40,7 @@ dsh plugin --profile <name> add dsh-mcp-panel
 
 ## Qué es
 
-El cliente MCP oficial es el puente: una fila de `@deepseek-ai/dsh-mcp-client` por servidor MCP, que conecta el transporte, sincroniza las herramientas y registra los nombres `mcp__<servidor>__<herramienta>`. `dsh-mcp-panel` es la consola que va encima: lee los hechos por el seam `mcp/status`, el registro de herramientas y el loader, renderiza las operaciones de alta/edición/borrado como fragmentos de `cordis.patch.yml`, y escribe solo parches de solo-anexar, con aprobación, copia de seguridad y re-verificación contra el estado reaplicado por el loader. Transporte, OAuth y protocolo permanecen intactos.
+El cliente MCP oficial es el puente: una fila de `@deepseek-ai/dsh-mcp-client` por servidor MCP, que conecta el transporte, sincroniza las herramientas y registra los nombres `mcp__<servidor>__<herramienta>`. El perfil web/SDK estándar de 0.3 entrega la flota al `@deepseek-ai/dsh-mcp-manager` oficial (`config.servers` más registros de plugins), así que `dsh-mcp-panel` lee primero las filas y el estado de `ctx.mcpManager` y solo recurre a filas independientes de `dsh-mcp-client` en perfiles antiguos sin manager; el registro de herramientas y el loader siguen aportando el inventario y los hechos de configuración. La consola renderiza las operaciones de alta/edición/borrado como fragmentos de `cordis.patch.yml`, y escribe solo parches de solo-anexar, con aprobación, copia de seguridad y re-verificación contra el estado reaplicado por el loader. Transporte, OAuth y protocolo permanecen intactos.
 
 El panel es una vista de runtime de solo lectura: por servidor, transporte, destino, número de herramientas, estado de conexión, último error y reconexiones, más diagnósticos de salud, navegador de Resources y banco de pruebas de herramientas. La única diferencia con un `cordis.yml` escrito a mano es que la edición de YAML propensa a errores se convierte en formularios, vistas previas y aplicación segura.
 
@@ -183,7 +183,7 @@ Unknown MCP server "nope" (configured: github)
                                 └───────────────────────────┘    │
 ```
 
-La consola **lee** el cliente por su seam de observabilidad `mcp/status` (evento + servicio de consulta `mcpStatus`; aún no publicado upstream, detectado por características), el registro de herramientas y el loader; **escribe** solo en la capa de parches del perfil — solo-anexar, con aprobación y siempre con copia de seguridad. Transporte, OAuth y protocolo permanecen intactos.
+Prioridad de fuentes: el manager MCP oficial (`ctx.mcpManager`, incluidos `config.servers` y los registros de plugins) → filas independientes de `@deepseek-ai/dsh-mcp-client` (reserva para perfiles antiguos; su estado llega por el seam `mcp/status` — evento + servicio `mcpStatus`, detectado por características). El estado vacío distingue «nada configurado» de «hay un manager compuesto pero esta versión del panel no puede leer su API». El registro de herramientas y el loader siguen aportando el inventario y los hechos de configuración. La consola **escribe** solo en la capa de parches del perfil — solo-anexar, con aprobación y siempre con copia de seguridad. Transporte, OAuth y protocolo permanecen intactos.
 
 ### Consola vs. cordis.yml escrito a mano
 

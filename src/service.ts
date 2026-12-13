@@ -7,7 +7,10 @@
  * `ctx.tools.execute` pipeline) — and the panel probe action.
  *
  * Data sources, all read-only:
- * - `ctx.loader` — mcp-client rows (raw config, effective disabled, fiber phase).
+ * - `ctx.mcpManager` (feature-detected; PRIMARY) — the official manager's
+ *   server fleet, including `config.servers` entries and plugin registrations.
+ * - `ctx.loader` — standalone mcp-client rows (FALLBACK for profiles without a
+ *   manager) and the manager/server declaring rows when the service is absent.
  * - `ctx.tools.getAll()` (or `ctx.tools.schemas()` on the 0.2.2 host line,
  *   see {@link registeredToolSchemas}) / `ctx.tools.execute()` — registered
  *   `mcp__*` tools and the official execution pipeline (permission +
@@ -29,11 +32,15 @@
 
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { existsSync, readFileSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { spawn } from 'node:child_process'
 import type { Context } from '@deepseek-ai/cordis'
 import { TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol'
 import type {} from '@deepseek-ai/cordis-plugin-loader'
-// Type-only: activates the `ctx.jobs` Context merge.
-import type {} from '@deepseek-ai/dsh-jobs'
+// Type-only: activates the `ctx.jobs` Context merge; JobHooks types the
+// manager-backed probe job built below.
+import type { JobHooks } from '@deepseek-ai/dsh-jobs'
 // Type-only: activates the `ctx.agents` Context merge (feature-detected at runtime).
 import type {} from '@deepseek-ai/dsh-agent'
 // Type-only: activates the `mcp-probe` JobKindMap extension.
@@ -54,10 +61,11 @@ import {
   type ResolvedPatchOp,
 } from './patch.ts'
 import { appendPatchFragment } from './write.ts'
+import { managerProbeOf, readMcpManager } from './manager-source.ts'
 import { WriteTokenStore, WRITE_TOKEN_TTL_MS, type WriteTokenFailureReason } from './token.ts'
 import { createTrialCaller, validateTrialRequest, RESOURCE_TOOL_NAMES, RESOURCE_TOOL_SET, type McpAgentRegistryFace, type McpTrialRequest } from './trial.ts'
-import { probeJob, PROBE_KIND, type ProbeTarget } from './probe.ts'
-import { sanitizeText } from './sanitize.ts'
+import { probeJob, PROBE_KIND, type ProbeOutcome, type ProbeTarget } from './probe.ts'
+import { sanitizeError, sanitizeText } from './sanitize.ts'
 import { exportMcpConfigs, parseMcpConfigsImport } from './config-io.ts'
 import type { McpServerStatus, McpStatusPhase } from './upstream.ts'
 import type {
@@ -66,6 +74,7 @@ import type {
   McpPanelSnapshot,
   McpProbeView,
   McpTrialResultWire,
+  PatchOpenResult,
   PatchPreview,
   PatchWriteResult,
   ProbeStarted,
@@ -96,6 +105,69 @@ const PROFILE_PATCH_FILENAME = 'cordis.patch.yml'
 
 /** Label prefix written by the `mcp_probe` tool and the panel probe action. */
 const PROBE_LABEL_PREFIX = 'mcp_probe '
+
+/**
+ * One candidate MCP config layer for the "open config file" action.
+ * `hasMcpRows` is a cheap content sniff (mcp-client or mcp-manager module
+ * rows), used to prefer the layer that actually carries this profile's MCP
+ * declarations over one that merely exists.
+ */
+export interface PatchOpenCandidate {
+  /** Absolute file path. */
+  readonly file: string
+  /** Whether the file exists. */
+  readonly exists: boolean
+  /** Whether the content mentions an MCP declaration (client row or manager entry). */
+  readonly hasMcpRows: boolean
+}
+
+/**
+ * Choose which patch layer the open action targets: layers that carry MCP
+ * declarations win (the last such layer — the global layer — wins ties, since
+ * it is the profile-independent one users mean by "the MCP config file"); with
+ * no MCP rows anywhere, the first existing layer opens. `null` = nothing to
+ * open. Pure on purpose: unit-testable without touching the filesystem.
+ *
+ * @param candidates - profile layer first, global layer second.
+ * @returns the file to open, or null when no candidate exists.
+ */
+export function choosePatchFileToOpen(candidates: ReadonlyArray<PatchOpenCandidate>): string | null {
+  const present = candidates.filter(candidate => candidate.exists)
+  if (present.length === 0) return null
+  const withRows = present.filter(candidate => candidate.hasMcpRows)
+  if (withRows.length > 0) return withRows[withRows.length - 1]!.file
+  return present[0]!.file
+}
+
+/** The global cordis patch layer (`$DSH_HOME/cordis.patch.yml`, default `~/.dsh`). */
+export function globalPatchFile(): string {
+  const home = process.env['DSH_HOME']
+  const dir = typeof home === 'string' && home !== '' ? home : join(homedir(), '.dsh')
+  return join(dir, PROFILE_PATCH_FILENAME)
+}
+
+/**
+ * Open one text file with the platform opener: `explorer.exe` (win32, hands the
+ * file to the shell's default handler), `open -t` (darwin, default text
+ * editor), `xdg-open` (linux). Fire-and-forget: an opener failure is logged,
+ * never thrown into the panel. The path is always one this service computed
+ * (never caller input), so the spawn carries no injection surface.
+ *
+ * @param ctx - host context for logging.
+ * @param file - absolute path of an existing config layer.
+ */
+function openTextFile(ctx: Context, file: string): void {
+  const platform = process.platform
+  const command = platform === 'win32' ? 'explorer.exe' : platform === 'darwin' ? 'open' : 'xdg-open'
+  const args = platform === 'darwin' ? ['-t', file] : [file]
+  try {
+    const child = spawn(command, args, { detached: true, stdio: 'ignore' })
+    child.on('error', (error) => { ctx.logger('dsh-mcp-panel').warn(`opening ${file} with ${command} failed: ${String(error)}`) })
+    child.unref()
+  } catch (error) {
+    ctx.logger('dsh-mcp-panel').warn(`spawning ${command} failed: ${String(error)}`)
+  }
+}
 
 /**
  * Supervisor phases this panel understands. Upstream payloads are
@@ -374,6 +446,7 @@ export class McpPanelService extends TypertRemoteService {
    * @returns the wire snapshot (validated by the strict Typert codec on both faces).
    */
   status(): McpPanelSnapshot {
+    const manager = readMcpManager(this.ctx)
     const rows: McpLoaderRow[] = []
     for (const entry of this.ctx.loader.entries()) {
       if (entry.options.name !== MCP_CLIENT_MODULE) continue
@@ -387,7 +460,10 @@ export class McpPanelService extends TypertRemoteService {
       })
     }
     const schemas = registeredToolSchemas(this.ctx.tools)
-    const configuredNames = rows.map(row => serverNameOf(row.config, `entry:${row.entryId}`))
+    const configuredNames = [...new Set([
+      ...manager.servers.map(server => server.name),
+      ...rows.map(row => serverNameOf(row.config, `entry:${row.entryId}`)),
+    ])]
     const groups = groupMcpTools(schemas, configuredNames)
     // Resources are bridged by the SHIPPED `@deepseek-ai/dsh-mcp-resources`
     // service (mounted by the base bundle): the official client registers each
@@ -402,6 +478,7 @@ export class McpPanelService extends TypertRemoteService {
       && RESOURCE_TOOL_NAMES.every(name => registeredResourceTools.includes(name))
     return aggregateSnapshot({
       rows,
+      manager,
       groups,
       facts: {
         statuses: this.statuses,
@@ -437,23 +514,38 @@ export class McpPanelService extends TypertRemoteService {
    */
   probe(serverName: string): ProbeStarted {
     const target = this.probeSpec(serverName)
-    if (target === undefined) {
-      throw new Error(`dsh-mcp-panel: "${serverName}" is not a configured MCP server (streamable-http or stdio)`)
+    // Manager-owned servers have no standalone client row to launch, so the
+    // probe defers to the OFFICIAL manager's own probe (which resolves
+    // credentials and templates exactly as the live instance does).
+    const managerProbe = target === undefined ? this.managerProbeFor(serverName) : undefined
+    if (target === undefined && managerProbe === undefined) {
+      throw new Error(`dsh-mcp-panel: "${serverName}" is not a configured MCP server (manager-owned, streamable-http, or stdio)`)
     }
     const jobs = this.ctx.get('jobs')
     if (jobs === undefined) {
       throw new Error('dsh-mcp-panel: ctx.jobs is not composed — the panel probe action needs a background-job registry')
     }
+    const probeFn = managerProbe
     const jobId = jobs.start({
       kind: PROBE_KIND,
       label: `mcp_probe ${serverName}`,
       // Unowned: no model completion notice, readable by the panel only.
-      run: () => probeJob(target, this.config.probeTimeoutMs),
+      run: () => target !== undefined
+        ? probeJob(target, this.config.probeTimeoutMs)
+        : managerProbeJob(probeFn as ManagerProbeFace, serverName, this.config.probeTimeoutMs),
     })
     return {
       jobId,
       note: 'Probe results are panel-only: Settings → Plugins → MCP.',
     }
+  }
+
+  /** The manager's probe operation for one manager-owned server, or undefined. */
+  private managerProbeFor(serverName: string): ManagerProbeFace | undefined {
+    const read = readMcpManager(this.ctx)
+    if (read.mode === 'absent' || !read.readable) return undefined
+    if (!read.servers.some(server => server.name === serverName)) return undefined
+    return managerProbeOf(this.ctx)
   }
 
   /**
@@ -650,6 +742,41 @@ export class McpPanelService extends TypertRemoteService {
       sessionId: input.sessionId === undefined || input.sessionId === '' ? null : input.sessionId,
     }
     this.ctx.logger('dsh-mcp-panel').info('profile write audit %o', record)
+  }
+
+  /**
+   * Open the MCP config file in the platform opener. Candidates: the profile
+   * patch layer (the layer the console writes) and the global layer
+   * (`$DSH_HOME/cordis.patch.yml`). A layer that carries actual MCP
+   * declarations wins (see {@link choosePatchFileToOpen}); when neither layer
+   * exists the call fails with an actionable error instead of opening nothing.
+   * Exported by `mcpPanel/openPatchFile`; the file path is host-computed and
+   * never taken from the caller.
+   *
+   * @returns the file that was opened.
+   */
+  openPatchFile(): PatchOpenResult {
+    const candidates: PatchOpenCandidate[] = []
+    for (const file of [this.patchFile(), globalPatchFile()]) {
+      if (file === null) continue
+      const exists = existsSync(file)
+      let hasMcpRows = false
+      if (exists) {
+        try {
+          const content = readFileSync(file, 'utf8')
+          hasMcpRows = content.includes('mcp-client') || content.includes('mcp-manager')
+        } catch {
+          hasMcpRows = false
+        }
+      }
+      candidates.push({ file, exists, hasMcpRows })
+    }
+    const target = choosePatchFileToOpen(candidates)
+    if (target === null) {
+      throw new Error('dsh-mcp-panel: no MCP config file to open — neither the profile patch layer nor the global layer exists')
+    }
+    openTextFile(this.ctx, target)
+    return { file: target }
   }
 
   /**
@@ -917,6 +1044,57 @@ export class McpPanelService extends TypertRemoteService {
     const dir = base.startsWith('file://') ? fileURLToPath(base) : base
     return join(dir, PROFILE_PATCH_FILENAME)
   }
+}
+
+/** Structural face of the manager's public `probe` operation. */
+type ManagerProbeFace = (name: string, options: { signal?: AbortSignal }) => Promise<unknown>
+
+/** Read one plain field from an unvalidated probe payload. */
+function probeField(payload: unknown, key: string): unknown {
+  return typeof payload === 'object' && payload !== null && !Array.isArray(payload)
+    ? (payload as Record<string, unknown>)[key]
+    : undefined
+}
+
+/** Project one manager probe result onto the panel's sanitized outcome vocabulary. */
+function managerProbeOutcome(raw: unknown, timeoutMs: number): ProbeOutcome {
+  const durationRaw = probeField(raw, 'durationMs')
+  const durationMs = typeof durationRaw === 'number' && Number.isFinite(durationRaw) ? Math.floor(durationRaw) : 0
+  let cleanup = ''
+  if (probeField(raw, 'closeConfirmed') === false) cleanup = '; cleanup unconfirmed'
+  const cleanupError = probeField(raw, 'cleanupError')
+  if (typeof cleanupError === 'string' && cleanupError !== '') cleanup = `; cleanup error: ${sanitizeText(cleanupError)}`
+  if (probeField(raw, 'ok') === true) {
+    const serverInfo = probeField(raw, 'serverInfo')
+    const nameRaw = probeField(serverInfo, 'name')
+    const versionRaw = probeField(serverInfo, 'version')
+    const name = typeof nameRaw === 'string' && nameRaw !== '' ? sanitizeText(nameRaw) : 'unnamed'
+    const version = typeof versionRaw === 'string' && versionRaw !== '' ? sanitizeText(versionRaw) : 'unknown version'
+    const toolNames = probeField(raw, 'toolNames')
+    const count = Array.isArray(toolNames) ? toolNames.length : 0
+    return { status: 'completed', detail: `MCP probe ok (server ${name} ${version}, ${count} tools) in ${durationMs}ms${cleanup}` }
+  }
+  const stageRaw = probeField(raw, 'stage')
+  const stage = typeof stageRaw === 'string' && stageRaw !== '' ? stageRaw : 'unknown'
+  const messageRaw = probeField(raw, 'message')
+  const message = typeof messageRaw === 'string' && messageRaw !== '' ? sanitizeText(messageRaw) : `probe failed or timed out after ${timeoutMs}ms`
+  return { status: 'failed', detail: `${message} (stage ${stage}, ${durationMs}ms)${cleanup}` }
+}
+
+/**
+ * Run one manager-owned server probe as a background job: abort cancels the
+ * manager probe, and only sanitized display text settles the job.
+ */
+function managerProbeJob(probe: ManagerProbeFace, serverName: string, timeoutMs: number): JobHooks {
+  const controller = new AbortController()
+  const timer = setTimeout(() => { controller.abort() }, timeoutMs)
+  timer.unref?.()
+  const done = Promise.resolve()
+    .then(() => probe(serverName, { signal: controller.signal }))
+    .then(result => managerProbeOutcome(result, timeoutMs))
+    .catch((error: unknown): ProbeOutcome => ({ status: 'failed', detail: sanitizeError(error) }))
+    .finally(() => { clearTimeout(timer) })
+  return { cancel: () => { controller.abort() }, done }
 }
 
 /** Read the optional agent registry face from a context. */

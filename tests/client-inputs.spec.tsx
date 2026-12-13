@@ -74,6 +74,7 @@ const t = ((key: string) => key) as McpPanelTabProps['t']
 function server(overrides: Partial<McpServerView> = {}): McpServerView {
   return {
     serverName: 'demo',
+    source: 'loader',
     entryId: 'mcp-demo',
     transport: 'stdio',
     target: 'npx demo',
@@ -109,6 +110,7 @@ function snapshot(): McpPanelSnapshot {
     observed: true,
     patchFile: null,
     refreshIntervalMs: 0,
+    sources: { manager: 'absent', managerReadable: false, managerServerCount: 0, loaderServerCount: 1 },
     servers: [server()],
     probes: [],
     capabilities: { resources: { available: true }, prompts: { available: false } },
@@ -125,6 +127,7 @@ describe('McpPanelTab inputs', () => {
       probe: vi.fn(),
       previewPatch: vi.fn(),
       writePatch: vi.fn(),
+      openPatchFile: vi.fn(),
       callTool: vi.fn(),
     }
     const container = await mount(
@@ -155,6 +158,7 @@ describe('McpPanelTab inputs', () => {
       probe: vi.fn(),
       previewPatch: vi.fn(),
       writePatch: vi.fn(),
+      openPatchFile: vi.fn(),
       callTool: vi.fn(),
     }
     const container = await mount(
@@ -190,6 +194,7 @@ describe('ServerEditor map rows', () => {
     failOnStartupError: null,
     reconnectEnabled: null,
     reconnectMaxAttempts: null,
+    toolLoading: null,
   }
 
   function editor(): ReactElement {
@@ -222,6 +227,35 @@ describe('ServerEditor map rows', () => {
     await rerender(editor())
     expect(container.querySelector('.dmcp-map-key')).toBe(key)
     expect(key!.value).toBe('NEW_KEY')
+  })
+
+  it('submits the existing toolLoading policy in the preview operation (#65)', async () => {
+    const preview = vi.fn(async (_opJson: string) => ({ fragment: 'fragment', file: null, ops: 1, token: 'token', tokenExpiresAt: 0 }))
+    const container = await mount(
+      <ServerEditor
+        t={t as ServerEditorProps['t']}
+        view={{ ...view, toolLoading: 'on-demand' }}
+        entryId="mcp-demo"
+        writeEnabled={false}
+        actions={{ previewPatch: preview, writePatch: vi.fn() } as unknown as ServerEditorActions}
+        onClose={vi.fn()}
+        onWritten={vi.fn()}
+      />,
+    )
+    const select = container.querySelector<HTMLSelectElement>('select[data-mcp-field="toolLoading"]')
+    expect(select).not.toBeNull()
+    expect(select!.value).toBe('on-demand')
+    const buttons = [...container.querySelectorAll<HTMLButtonElement>('.dmcp-editor-actions button')]
+    const generate = buttons.find(button => button.textContent === 'previewPatch')
+    expect(generate).toBeDefined()
+    await act(async () => {
+      generate!.click()
+      await Promise.resolve()
+    })
+    expect(preview).toHaveBeenCalledTimes(1)
+    const op = JSON.parse(preview.mock.calls[0]![0]) as { kind: string; config: { toolLoading?: string } }
+    expect(op.kind).toBe('edit')
+    expect(op.config.toolLoading).toBe('on-demand')
   })
 
   it('updates an env row value from a dispatched change', async () => {

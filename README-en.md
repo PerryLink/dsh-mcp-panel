@@ -7,7 +7,7 @@
 
 # dsh-mcp-panel
 
-Current version `0.6.42`.
+Current version `0.6.43`.
 
 **Add, edit, remove, and trial-call MCP servers from one settings page — honest status, reversible writes.**
 
@@ -183,7 +183,7 @@ Unknown MCP server "nope" (configured: github)
                                 └───────────────────────────┘    │
 ```
 
-The console **reads** the client through its `mcp/status` observability seam (event + `mcpStatus` query service; not yet shipped upstream, feature-detected), the tool registry, and the loader; it **writes** only the profile's patch layer — off by default, consent-gated once enabled, append-only, always backed up. Transport, OAuth, and protocol stay untouched.
+Data-source priority: the official MCP manager (`ctx.mcpManager`, including `config.servers` and plugin registrations) → standalone `@deepseek-ai/dsh-mcp-client` rows (the fallback for older profiles; their status comes from the `mcp/status` observability seam — event + `mcpStatus` query service, feature-detected). The empty state distinguishes "no servers configured" from "a manager is composed but this panel cannot read its server API". The tool registry and the loader still supply the tool inventory and config facts. It **writes** only the profile's patch layer — off by default, consent-gated once enabled, append-only, always backed up. Transport, OAuth, and protocol stay untouched.
 
 ### Console vs. hand-written cordis.yml
 

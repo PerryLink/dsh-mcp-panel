@@ -36,6 +36,8 @@ export interface CommandMessages {
   disabled: string
   /** State marker for leftover `mcp__` namespaces with no configured row. */
   unconfigured: string
+  /** Source marker for a manager-owned server (shown in the entry-id slot). */
+  managed: string
   status: string
   reconnects: string
   lastError: string
@@ -54,6 +56,8 @@ export interface CommandMessages {
   patchReloadPath: string
   /** Rejection for disable/enable on an unconfigured leftover namespace. */
   noPatchForLeftover: (server: string) => string
+  /** Rejection for disable/enable on a manager-owned server (the panel has no profile patch target). */
+  noPatchForManager: (server: string) => string
   usage: string
   /** Command input hint shown in the command UI. */
   hint: string
@@ -78,6 +82,7 @@ export const EN_MESSAGES: CommandMessages = {
   enabled: 'enabled',
   disabled: 'disabled',
   unconfigured: 'unconfigured',
+  managed: 'mcp-manager',
   status: 'status',
   reconnects: 'reconnects',
   lastError: 'last error',
@@ -85,7 +90,7 @@ export const EN_MESSAGES: CommandMessages = {
   cordisFiberFailed: 'cordis fiber: failed',
   tools: 'tools',
   serversHeader: count => `MCP servers (${count}):`,
-  noServers: 'No MCP servers configured (no @deepseek-ai/dsh-mcp-client rows in this profile).',
+  noServers: 'No MCP servers configured (no @deepseek-ai/dsh-mcp-manager servers and no @deepseek-ai/dsh-mcp-client rows in this profile).',
   noteNoSeam: 'Note: connection status/reconnect counts are not observable yet — @deepseek-ai/dsh-mcp-client exposes no status seam.',
   noteProposal: 'Upstream proposal: docs/upstream-proposal.md (deepseek-harness). Row facts above are derived from config and the tool registry.',
   noTools: server => `No tools registered for "${server}" (server down, sync failed, or reconnect budget exhausted).`,
@@ -97,6 +102,8 @@ export const EN_MESSAGES: CommandMessages = {
   patchReloadPath: 'The web surface hot-reloads cordis.patch.yml edits; other surfaces restart. This command never edits your config.',
   noPatchForLeftover: server =>
     `"${server}" is not a configured server — its tools come from another plugin's mcp__ namespace, so there is no row to disable or enable.`,
+  noPatchForManager: server =>
+    `"${server}" is owned by @deepseek-ai/dsh-mcp-manager, so this command has no profile patch for it — edit it in the host MCP settings.`,
   usage: 'Usage: /mcp | /mcp <server> | /mcp <server> tools | /mcp <server> call <tool> [json-arguments] | /mcp <server> health | /mcp <server> disable | /mcp <server> enable | /mcp <server> probe',
   hint: '[server] [tools|call|health|disable|enable|probe]',
   probeStarted: (server, jobId) =>
@@ -117,6 +124,7 @@ export const ZH_MESSAGES: CommandMessages = {
   enabled: '已启用',
   disabled: '已停用',
   unconfigured: '未配置',
+  managed: 'mcp-manager',
   status: '状态',
   reconnects: '重连',
   lastError: '最近错误',
@@ -124,7 +132,7 @@ export const ZH_MESSAGES: CommandMessages = {
   cordisFiberFailed: 'cordis fiber: 失败',
   tools: '工具',
   serversHeader: count => `MCP 服务器（${count} 个）：`,
-  noServers: '此 profile 未配置官方 MCP 服务器（@deepseek-ai/dsh-mcp-client 行）。',
+  noServers: '此 profile 未配置 MCP 服务器（既没有 @deepseek-ai/dsh-mcp-manager 服务器，也没有 @deepseek-ai/dsh-mcp-client 行）。',
   noteNoSeam: '说明：连接状态/重连计数尚不可观测——@deepseek-ai/dsh-mcp-client 未暴露状态 seam。',
   noteProposal: '上游提案：docs/upstream-proposal.md（deepseek-harness）。以上行数据来自配置与工具注册表。',
   noTools: server => `"${server}" 未注册任何工具（服务器宕机、同步失败或重连预算耗尽）。`,
@@ -138,6 +146,8 @@ export const ZH_MESSAGES: CommandMessages = {
   patchReloadPath: 'web 面板会热重载 cordis.patch.yml 的修改；其他面板重启生效。本命令绝不修改你的配置。',
   noPatchForLeftover: server =>
     `"${server}" 不是已配置的服务器——其工具来自其他插件的 mcp__ 命名空间，没有可停用/启用的条目。`,
+  noPatchForManager: server =>
+    `"${server}" 由 @deepseek-ai/dsh-mcp-manager 管理，本命令无法为它生成 profile patch——请在宿主的 MCP 设置中修改。`,
   usage: '用法：/mcp | /mcp <server> | /mcp <server> tools | /mcp <server> call <tool> [json-参数] | /mcp <server> health | /mcp <server> disable | /mcp <server> enable | /mcp <server> probe',
   hint: '[server] [tools|call|health|disable|enable|probe]',
   probeStarted: (server, jobId) =>
@@ -158,6 +168,7 @@ export const ES_MESSAGES: CommandMessages = {
   enabled: 'habilitado',
   disabled: 'deshabilitado',
   unconfigured: 'sin configurar',
+  managed: 'mcp-manager',
   status: 'estado',
   reconnects: 'reconexiones',
   lastError: 'último error',
@@ -165,7 +176,7 @@ export const ES_MESSAGES: CommandMessages = {
   cordisFiberFailed: 'cordis fiber: falló',
   tools: 'herramientas',
   serversHeader: count => `Servidores MCP (${count}):`,
-  noServers: 'No hay servidores MCP configurados (sin filas @deepseek-ai/dsh-mcp-client en este perfil).',
+  noServers: 'No hay servidores MCP configurados (ni servidores de @deepseek-ai/dsh-mcp-manager ni filas de @deepseek-ai/dsh-mcp-client en este perfil).',
   noteNoSeam: 'Nota: el estado de conexión y los conteos de reconexión aún no son observables — @deepseek-ai/dsh-mcp-client no expone una costura de estado.',
   noteProposal: 'Propuesta upstream: docs/upstream-proposal.md (deepseek-harness). Los datos de arriba derivan de la configuración y del registro de herramientas.',
   noTools: server => `Sin herramientas registradas para "${server}" (servidor caído, sincronización fallida o presupuesto de reconexión agotado).`,
@@ -179,6 +190,8 @@ export const ES_MESSAGES: CommandMessages = {
   patchReloadPath: 'La superficie web recarga en caliente los cambios de cordis.patch.yml; otras superficies se reinician. Este comando nunca edita tu configuración.',
   noPatchForLeftover: server =>
     `"${server}" no es un servidor configurado — sus herramientas provienen del espacio mcp__ de otro plugin, así que no hay fila que deshabilitar o habilitar.`,
+  noPatchForManager: server =>
+    `"${server}" pertenece a @deepseek-ai/dsh-mcp-manager, así que este comando no puede generar un parche de perfil para él — edítalo en los ajustes MCP del host.`,
   usage: 'Uso: /mcp | /mcp <server> | /mcp <server> tools | /mcp <server> call <tool> [json-argumentos] | /mcp <server> health | /mcp <server> disable | /mcp <server> enable | /mcp <server> probe',
   hint: '[server] [tools|call|health|disable|enable|probe]',
   probeStarted: (server, jobId) =>
@@ -199,6 +212,7 @@ export const PT_MESSAGES: CommandMessages = {
   enabled: 'habilitado',
   disabled: 'desabilitado',
   unconfigured: 'não configurado',
+  managed: 'mcp-manager',
   status: 'status',
   reconnects: 'reconexões',
   lastError: 'último erro',
@@ -206,7 +220,7 @@ export const PT_MESSAGES: CommandMessages = {
   cordisFiberFailed: 'cordis fiber: falhou',
   tools: 'ferramentas',
   serversHeader: count => `Servidores MCP (${count}):`,
-  noServers: 'Nenhum servidor MCP configurado (nenhuma linha @deepseek-ai/dsh-mcp-client neste perfil).',
+  noServers: 'Nenhum servidor MCP configurado (nenhum servidor do @deepseek-ai/dsh-mcp-manager e nenhuma linha do @deepseek-ai/dsh-mcp-client neste perfil).',
   noteNoSeam: 'Nota: o status de conexão e as contagens de reconexão ainda não são observáveis — @deepseek-ai/dsh-mcp-client não expõe uma costura de status.',
   noteProposal: 'Proposta upstream: docs/upstream-proposal.md (deepseek-harness). Os fatos acima derivam da configuração e do registro de ferramentas.',
   noTools: server => `Nenhuma ferramenta registrada para "${server}" (servidor fora do ar, sincronização falhou ou orçamento de reconexão esgotado).`,
@@ -220,6 +234,8 @@ export const PT_MESSAGES: CommandMessages = {
   patchReloadPath: 'A superfície web recarrega em quente as edições de cordis.patch.yml; outras superfícies reiniciam. Este comando nunca edita sua configuração.',
   noPatchForLeftover: server =>
     `"${server}" não é um servidor configurado — suas ferramentas vêm do namespace mcp__ de outro plugin, então não há linha para desabilitar ou habilitar.`,
+  noPatchForManager: server =>
+    `"${server}" pertence ao @deepseek-ai/dsh-mcp-manager, então este comando não gera patch de perfil para ele — edite-o nas configurações MCP do host.`,
   usage: 'Uso: /mcp | /mcp <server> | /mcp <server> tools | /mcp <server> call <tool> [json-argumentos] | /mcp <server> health | /mcp <server> disable | /mcp <server> enable | /mcp <server> probe',
   hint: '[server] [tools|call|health|disable|enable|probe]',
   probeStarted: (server, jobId) =>
@@ -240,6 +256,7 @@ export const HI_MESSAGES: CommandMessages = {
   enabled: 'सक्षम',
   disabled: 'अक्षम',
   unconfigured: 'अकॉन्फ़िगर',
+  managed: 'mcp-manager',
   status: 'स्थिति',
   reconnects: 'रीकनेक्ट',
   lastError: 'अंतिम त्रुटि',
@@ -247,7 +264,7 @@ export const HI_MESSAGES: CommandMessages = {
   cordisFiberFailed: 'cordis fiber: विफल',
   tools: 'टूल',
   serversHeader: count => `MCP सर्वर (${count}):`,
-  noServers: 'कोई MCP सर्वर कॉन्फ़िगर नहीं (इस प्रोफ़ाइल में कोई @deepseek-ai/dsh-mcp-client पंक्ति नहीं)।',
+  noServers: 'कोई MCP सर्वर कॉन्फ़िगर नहीं (इस प्रोफ़ाइल में न @deepseek-ai/dsh-mcp-manager सर्वर, न @deepseek-ai/dsh-mcp-client पंक्तियाँ)।',
   noteNoSeam: 'नोट: कनेक्शन स्थिति/रीकनेक्ट गणना अभी देखने योग्य नहीं — @deepseek-ai/dsh-mcp-client कोई स्थिति सीम उजागर नहीं करता।',
   noteProposal: 'अपस्ट्रीम प्रस्ताव: docs/upstream-proposal.md (deepseek-harness)। ऊपर के तथ्य कॉन्फ़िगरेशन और टूल रजिस्ट्री से प्राप्त हैं।',
   noTools: server => `"${server}" के लिए कोई टूल पंजीकृत नहीं (सर्वर डाउन, सिंक विफल या रीकनेक्ट बजट समाप्त)।`,
@@ -261,6 +278,8 @@ export const HI_MESSAGES: CommandMessages = {
   patchReloadPath: 'वेब सतह cordis.patch.yml के बदलाव हॉट-रीलोड करती है; अन्य सतहें रीस्टार्ट करें। यह कमांड आपका कॉन्फ़िगरेशन कभी नहीं बदलती।',
   noPatchForLeftover: server =>
     `"${server}" कॉन्फ़िगर किया गया सर्वर नहीं है — इसके टूल दूसरे प्लगइन के mcp__ नेमस्पेस से आते हैं, इसलिए अक्षम/सक्षम करने के लिए कोई पंक्ति नहीं है।`,
+  noPatchForManager: server =>
+    `"${server}" @deepseek-ai/dsh-mcp-manager के स्वामित्व में है, इसलिए यह कमांड इसके लिए profile patch नहीं बना सकता — इसे host की MCP settings में बदलें।`,
   usage: 'उपयोग: /mcp | /mcp <server> | /mcp <server> tools | /mcp <server> call <tool> [json-तर्क] | /mcp <server> health | /mcp <server> disable | /mcp <server> enable | /mcp <server> probe',
   hint: '[server] [tools|call|health|disable|enable|probe]',
   probeStarted: (server, jobId) =>
@@ -309,10 +328,12 @@ function statusText(view: McpServerView): string {
  * @returns the single display line.
  */
 export function renderServer(view: McpServerView, messages: CommandMessages = EN_MESSAGES): string {
-  // A leftover namespace (foreign mcp__ tools, no loader row) is unconfigured,
-  // not disabled — its config facts do not exist. Keep this in sync with the
-  // tab's `connectionBadge`.
-  const state = view.entryId === '' ? messages.unconfigured : view.enabled ? messages.enabled : messages.disabled
+  // A leftover namespace (foreign mcp__ tools, no manager or loader row) is
+  // unconfigured, not disabled — its config facts do not exist. Keep this in
+  // sync with the tab's `connectionBadge`. Manager rows have no Loader entry
+  // id but DO carry authoritative facts, so their origin slot names the manager.
+  const state = view.source === 'registry' ? messages.unconfigured : view.enabled ? messages.enabled : messages.disabled
+  const origin = view.source === 'manager' ? messages.managed : view.entryId
   const details = [
     `${messages.status}: ${statusText(view)}`,
     `${messages.reconnects}: ${reconnectText(view)}`,
@@ -320,7 +341,7 @@ export function renderServer(view: McpServerView, messages: CommandMessages = EN
   ]
   if (view.fiberPhase === 'failed') details.push(messages.cordisFiberFailed)
   if (view.delayMs !== null) details.push(`${messages.retryIn} ${view.delayMs}ms`)
-  return `- ${view.serverName} [${view.entryId}] ${view.transport} ${view.target} | ${view.toolCount} ${messages.tools} | ${state} | ${details.join(' | ')}`
+  return `- ${view.serverName} [${origin}] ${view.transport} ${view.target} | ${view.toolCount} ${messages.tools} | ${state} | ${details.join(' | ')}`
 }
 
 /**
@@ -524,10 +545,11 @@ export function mcpCommand(service: McpPanelService, language: CommandLanguage =
         }
         case 'disable':
         case 'enable': {
-          // Leftover namespaces have no loader row: an id-targeted override
-          // with an empty entry id would be malformed, so refuse instead of
-          // emitting `- id: , …`.
-          if (view.entryId === '') return { kind: 'error', text: messages.noPatchForLeftover(parsed.server) }
+          // Manager-owned servers are edited through the host's own manager
+          // settings; leftover namespaces have no loader row at all. Neither
+          // can produce a well-formed id-targeted client-row override.
+          if (view.source === 'manager') return { kind: 'error', text: messages.noPatchForManager(parsed.server) }
+          if (view.source === 'registry' || view.entryId === '') return { kind: 'error', text: messages.noPatchForLeftover(parsed.server) }
           return { kind: 'success', text: renderPatchSuggestion(view, parsed.action, snapshot.patchFile, messages) }
         }
         case 'probe': {

@@ -61,7 +61,7 @@ describe('McpPanelService.probe', () => {
 
   it('rejects unknown names', async () => {
     const harness = await mountHarness([mcpRow('mcp-cli', STDIO_CONFIG)], {}, fakeJobs() as never)
-    expect(() => harness.service.probe('missing')).toThrow('not a configured MCP server (streamable-http or stdio)')
+    expect(() => harness.service.probe('missing')).toThrow('not a configured MCP server (manager-owned, streamable-http, or stdio)')
   })
 
   it('fails loudly when no job registry is composed', async () => {
@@ -628,5 +628,36 @@ describe('console actions', () => {
     setTimeout(() => { entries[0]!.disabled = true }, 0)
     const result = await write
     expect(result.approvalPath).toBe('unattended-write')
+  })
+})
+
+describe('choosePatchFileToOpen', () => {
+  it('returns null when no candidate layer exists', async () => {
+    const { choosePatchFileToOpen } = await import('../src/service.ts')
+    expect(choosePatchFileToOpen([
+      { file: '/p/cordis.patch.yml', exists: false, hasMcpRows: false },
+      { file: '/g/cordis.patch.yml', exists: false, hasMcpRows: false },
+    ])).toBeNull()
+  })
+
+  it('prefers the layer carrying MCP declarations; the global layer wins ties', async () => {
+    const { choosePatchFileToOpen } = await import('../src/service.ts')
+    expect(choosePatchFileToOpen([
+      { file: '/p/cordis.patch.yml', exists: true, hasMcpRows: false },
+      { file: '/g/cordis.patch.yml', exists: true, hasMcpRows: true },
+    ])).toBe('/g/cordis.patch.yml')
+    // A manager declaration counts as an MCP row too (C2 data source).
+    expect(choosePatchFileToOpen([
+      { file: '/p/cordis.patch.yml', exists: true, hasMcpRows: true },
+      { file: '/g/cordis.patch.yml', exists: true, hasMcpRows: true },
+    ])).toBe('/g/cordis.patch.yml')
+  })
+
+  it('falls back to the first existing layer when no layer has MCP rows', async () => {
+    const { choosePatchFileToOpen } = await import('../src/service.ts')
+    expect(choosePatchFileToOpen([
+      { file: '/p/cordis.patch.yml', exists: true, hasMcpRows: false },
+      { file: '/g/cordis.patch.yml', exists: false, hasMcpRows: false },
+    ])).toBe('/p/cordis.patch.yml')
   })
 })

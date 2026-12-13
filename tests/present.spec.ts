@@ -8,12 +8,13 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import { connectionBadge, filterServers, presentMcpPanel, probeBadge, summarizePanel } from '../src/client/present.ts'
+import { connectionBadge, emptyStateOf, filterServers, presentMcpPanel, probeBadge, summarizePanel } from '../src/client/present.ts'
 import type { McpPanelSnapshot, McpServerView } from '../src/wire.ts'
 
 function server(overrides: Partial<McpServerView> = {}): McpServerView {
   return {
     serverName: 's',
+    source: 'loader',
     entryId: 'mcp-s',
     transport: 'stdio',
     target: 'npx x',
@@ -47,6 +48,7 @@ const SNAPSHOT_BASE = {
   trial: { enabled: true, timeoutMs: 120_000, maxResultChars: 60_000 },
   writeEnabled: true,
   catalog: [],
+  sources: { manager: 'absent', managerReadable: false, managerServerCount: 0, loaderServerCount: 0 },
 } as const
 
 describe('connectionBadge', () => {
@@ -56,7 +58,14 @@ describe('connectionBadge', () => {
   })
 
   it('marks leftover (unconfigured) namespaces as unknown, not disabled', () => {
-    expect(connectionBadge(server({ entryId: '', enabled: false, phase: 'connected' }))).toEqual({ badge: 'unknown', tone: 'muted' })
+    expect(connectionBadge(server({ source: 'registry', entryId: '', enabled: false, phase: 'connected' }))).toEqual({ badge: 'unknown', tone: 'muted' })
+  })
+
+  it('keeps authoritative manager status despite the empty loader entry id', () => {
+    expect(connectionBadge(server({ source: 'manager', entryId: '', phase: 'connected' })))
+      .toEqual({ badge: 'connected', tone: 'ok' })
+    expect(connectionBadge(server({ source: 'manager', entryId: '', enabled: false, phase: 'connected' })))
+      .toEqual({ badge: 'disabled', tone: 'muted' })
   })
 
   it('maps every upstream phase to a badge and tone', () => {
@@ -145,7 +154,7 @@ describe('summarizePanel', () => {
         server({ serverName: 'd', fiberPhase: 'failed' }),
         server({ serverName: 'e', phase: 'connecting' }),
         server({ serverName: 'f', enabled: false }),
-        server({ serverName: 'g', entryId: '', enabled: false }),
+        server({ serverName: 'g', source: 'registry', entryId: '', enabled: false }),
       ],
       probes: [],
     }
@@ -159,7 +168,7 @@ describe('summarizePanel', () => {
       observed: false,
       patchFile: null,
       refreshIntervalMs: 0,
-      servers: [server({ serverName: 'a', enabled: false, phase: 'connected' }), server({ serverName: 'b', entryId: '', phase: 'connected' })],
+      servers: [server({ serverName: 'a', enabled: false, phase: 'connected' }), server({ serverName: 'b', source: 'registry', entryId: '', phase: 'connected' })],
       probes: [],
     }
     const model = presentMcpPanel(snapshot)
@@ -196,5 +205,40 @@ describe('filterServers', () => {
     expect(filterServers(all, 'git.example.com').map(row => row.view.serverName)).toEqual(['gitlab'])
     expect(filterServers(all, 'npx').map(row => row.view.serverName)).toEqual(['Everything'])
     expect(filterServers(all, 'absent')).toEqual([])
+  })
+})
+
+describe('emptyStateOf', () => {
+  const emptySnapshot = (sources: McpPanelSnapshot['sources']): McpPanelSnapshot => ({
+    ...SNAPSHOT_BASE,
+    observed: false,
+    patchFile: null,
+    refreshIntervalMs: 0,
+    servers: [],
+    probes: [],
+    sources,
+  })
+
+  it('reports no servers only when no source is configured', () => {
+    expect(emptyStateOf(emptySnapshot(SNAPSHOT_BASE.sources))).toBe('empty')
+  })
+
+  it('distinguishes a manager whose API this panel cannot read', () => {
+    expect(emptyStateOf(emptySnapshot({
+      manager: 'service',
+      managerReadable: false,
+      managerServerCount: 0,
+      loaderServerCount: 0,
+    }))).toBe('manager-unreadable')
+    expect(emptyStateOf(emptySnapshot({
+      manager: 'loader',
+      managerReadable: false,
+      managerServerCount: 0,
+      loaderServerCount: 0,
+    }))).toBe('manager-unreadable')
+  })
+
+  it('reads none once any server row renders', () => {
+    expect(emptyStateOf({ ...emptySnapshot(SNAPSHOT_BASE.sources), servers: [server()] })).toBe('none')
   })
 })

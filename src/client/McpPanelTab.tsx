@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useState, type ReactNode } from 'react'
 import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
-import { filterServers, presentMcpPanel, probeBadge, summarizePanel, type BadgeTone, type PresentedServerRow } from './present.ts'
+import { filterServers, emptyStateOf, presentMcpPanel, probeBadge, summarizePanel, type BadgeTone, type PresentedServerRow } from './present.ts'
 import { ServerEditor } from './ServerEditor.tsx'
 import { TrialConsole } from './TrialConsole.tsx'
 import type {
@@ -10,6 +10,7 @@ import type {
   McpProbeView,
   McpServerView,
   McpTrialResultWire,
+  PatchOpenResult,
   PatchPreview,
   PatchWriteResult,
   ProbeStarted,
@@ -25,6 +26,8 @@ export interface McpPanelTabInjected {
   previewPatch: (opJson: string) => Promise<PatchPreview>
   /** Token-bound, consent-gated append of one CRUD operation to the profile patch layer. */
   writePatch: (opJson: string, token: string) => Promise<PatchWriteResult>
+  /** Open the MCP config file (profile layer, else the global layer) in the platform opener. */
+  openPatchFile: () => Promise<PatchOpenResult>
   /** Trial-call one tool through the official pipeline. */
   callTool: (requestJson: string) => Promise<McpTrialResultWire>
 }
@@ -85,6 +88,15 @@ function badgeLabel(badge: PresentedServerRow['badge'], t: McpPanelTabProps['t']
   }
 }
 
+/** Localized label for one server data source. */
+function sourceLabel(source: McpServerView['source'], t: McpPanelTabProps['t']): string {
+  switch (source) {
+    case 'manager': return t('sourceManager')
+    case 'loader': return t('sourceLoader')
+    default: return t('sourceRegistry')
+  }
+}
+
 /** Localized label for one probe badge code. */
 function probeLabel(badge: ReturnType<typeof probeBadge>['badge'], t: McpPanelTabProps['t']): string {
   switch (badge) {
@@ -112,7 +124,7 @@ function diagnosticText(code: string, text: string, t: McpPanelTabProps['t']): s
 }
 
 /** Render the MCP management console tab. */
-export function McpPanelTab({ status, probe, previewPatch, writePatch, callTool, t }: McpPanelTabProps): ReactNode {
+export function McpPanelTab({ status, probe, previewPatch, writePatch, openPatchFile, callTool, t }: McpPanelTabProps): ReactNode {
   const listId = useId()
   const [request, setRequest] = useState(0)
   // Expanded card set: multiple cards may be open at once, so "expand all"
@@ -133,6 +145,8 @@ export function McpPanelTab({ status, probe, previewPatch, writePatch, callTool,
   // Resources browser state: per-server URI input + last browse outcome.
   const [resourceUri, setResourceUri] = useState<Record<string, string>>({})
   const [resourceState, setResourceState] = useState<Record<string, ResourceBrowseState>>({})
+  // Open-config-file action outcome: null = idle.
+  const [openState, setOpenState] = useState<{ readonly kind: 'busy' } | { readonly kind: 'error'; readonly message: string } | { readonly kind: 'done'; readonly file: string } | null>(null)
 
   /** Browse one server's resources through the OFFICIAL shared tools. */
   const runResource = (serverName: string, toolName: string, argsJson: string): void => {
@@ -180,6 +194,7 @@ export function McpPanelTab({ status, probe, previewPatch, writePatch, callTool,
   }, [intervalMs])
 
   const model = state.status === 'ready' ? presentMcpPanel(state.snapshot) : undefined
+  const emptyState = state.status === 'ready' ? emptyStateOf(state.snapshot) : 'none'
   const visibleServers = model !== undefined ? filterServers(model.servers, serverQuery) : []
   const summary = model !== undefined ? summarizePanel(visibleServers) : null
   const summaryText = summary === null ? '' : t('summary')
@@ -212,7 +227,9 @@ export function McpPanelTab({ status, probe, previewPatch, writePatch, callTool,
       ) : null}
       {model !== undefined ? (
         <div className="dmcp-panel">
-          {model.empty ? <p className="dmcp-status">{t('empty')}</p> : (
+          {model.empty ? (
+            <p className="dmcp-status">{emptyState === 'manager-unreadable' ? t('emptyManagerUnreadable') : t('empty')}</p>
+          ) : (
             <>
               <h3 className="dmcp-heading">{t('servers')}</h3>
               <p className="dmcp-summary">{summaryText}</p>
@@ -278,6 +295,7 @@ export function McpPanelTab({ status, probe, previewPatch, writePatch, callTool,
                       {open ? (
                         <div className="dmcp-card-details" id={detailId}>
                           <dl className="dmcp-details">
+                            <div><dt>{t('source')}</dt><dd>{sourceLabel(row.view.source, t)}</dd></div>
                             <div><dt>{t('status')}</dt><dd>{badgeLabel(row.badge, t)}</dd></div>
                             {row.hasAttemptBudget ? (
                               <div>
@@ -308,7 +326,8 @@ export function McpPanelTab({ status, probe, previewPatch, writePatch, callTool,
                             <p className="dmcp-status">{t('healthPending')}</p>
                           ) : null}
                           <code className="dmcp-target" title={row.view.target}>{row.view.transport} {row.view.target}</code>
-                          {row.view.config !== null ? (
+                          {row.view.source === 'manager' ? <p className="dmcp-status">{t('managerManaged')}</p> : null}
+                          {row.view.source === 'loader' && row.view.config !== null ? (
                             <div className="dmcp-editor-actions">
                               <button type="button" className="dmcp-action" onClick={() => { setEditor({ entryId: row.view.entryId, view: row.view.config }) }}>
                                 {t('editServer')}
@@ -322,7 +341,7 @@ export function McpPanelTab({ status, probe, previewPatch, writePatch, callTool,
                               </button>
                             </div>
                           ) : null}
-                          {removeArm === row.view.serverName && row.view.entryId !== '' ? (
+                          {removeArm === row.view.serverName && row.view.source === 'loader' && row.view.entryId !== '' ? (
                             <div className="dmcp-remove">
                               <p className="dmcp-status">{t('removeConfirm')}</p>
                               {removeError !== null ? <p className="dmcp-error-text" role="alert">{removeError}</p> : null}
@@ -399,7 +418,7 @@ export function McpPanelTab({ status, probe, previewPatch, writePatch, callTool,
                               </ul>
                             </>
                           )}
-                          {model.capabilities.resources.available && row.view.entryId !== '' ? (
+                          {model.capabilities.resources.available && row.view.source !== 'registry' ? (
                             <div className="dmcp-resources">
                               <p className="dmcp-health-title">{t('resources')} <span className="dmcp-tool-description">{t('resourceHint')}</span></p>
                               <div className="dmcp-editor-actions">
@@ -451,10 +470,32 @@ export function McpPanelTab({ status, probe, previewPatch, writePatch, callTool,
           ) : null}
 
           <div className="dmcp-toolbar">
+            <button
+              type="button"
+              className="dmcp-action"
+              disabled={openState?.kind === 'busy'}
+              onClick={() => {
+                setOpenState({ kind: 'busy' })
+                void Promise.resolve().then(() => openPatchFile()).then(
+                  (result) => { setOpenState({ kind: 'done', file: result.file }) },
+                  (failure: unknown) => { setOpenState({ kind: 'error', message: failure instanceof Error ? failure.message : String(failure) }) },
+                )
+              }}
+            >
+              {t('openPatchFile')}
+            </button>
             <button type="button" className="dmcp-action" onClick={() => { setEditor({ entryId: '', view: null }) }}>
               {t('addServer')}
             </button>
           </div>
+          {openState?.kind === 'done' ? <p className="dmcp-notice">{t('openPatchDone').replace('{file}', openState.file)}</p> : null}
+          {openState?.kind === 'error' ? (
+            <p className="dmcp-error-text" role="alert">
+              {openState.message.includes('no MCP config file to open')
+                ? t('openPatchFileUnknown')
+                : t('openPatchFileFailed').replace('{message}', openState.message)}
+            </p>
+          ) : null}
           {editor !== null ? (
             <ServerEditor
               t={t}

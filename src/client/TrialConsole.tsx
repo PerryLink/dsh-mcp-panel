@@ -16,7 +16,7 @@ export interface TrialConsoleProps {
 
 /** Render the trial console. */
 export function TrialConsole({ t, servers, policy, callTool }: TrialConsoleProps): ReactNode {
-  const configured = servers.filter(server => server.entryId !== '')
+  const configured = servers.filter(server => server.source !== 'registry')
   const [serverName, setServerName] = useState('')
   const [toolName, setToolName] = useState('')
   const [argsText, setArgsText] = useState('{}')

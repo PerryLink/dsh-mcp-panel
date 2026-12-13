@@ -24,8 +24,30 @@ export type McpFiberPhase = 'pending' | 'loading' | 'active' | 'failed' | 'unloa
 /** Connection phase from the upstream `mcp/status` seam, plus `unknown`. */
 export type McpConnectionPhase = 'connecting' | 'connected' | 'waiting' | 'exhausted' | 'disposed' | 'unknown'
 
-/** Provenance of the connection fields: upstream events or derived facts only. */
-export type McpStatusSource = 'upstream-event' | 'derived'
+/** Provenance of the connection fields: the MCP manager, upstream events, or derived facts. */
+export type McpStatusSource = 'manager' | 'upstream-event' | 'derived'
+
+/**
+ * Which data source produced one server row: the official MCP manager
+ * (`ctx.mcpManager` or its declaring Loader rows), a standalone
+ * `@deepseek-ai/dsh-mcp-client` row, or a leftover tool namespace.
+ */
+export type McpServerSource = 'manager' | 'loader' | 'registry'
+
+/** Data-source facts behind the honest empty state. */
+export interface McpPanelSources {
+  /** Which channel supplied manager-owned servers (`absent` = no manager composed). */
+  manager: 'service' | 'loader' | 'absent'
+  /** Whether manager-owned servers could be enumerated at all. */
+  managerReadable: boolean
+  /** Manager-owned server rows read from the manager. */
+  managerServerCount: number
+  /** Standalone `@deepseek-ai/dsh-mcp-client` rows read from the Loader. */
+  loaderServerCount: number
+}
+
+/** The empty-state decision, derived from {@link McpPanelSources}. */
+export type McpEmptyState = 'none' | 'empty' | 'manager-unreadable'
 
 /** One MCP tool's model-facing view (public name + one-line description). */
 export interface McpToolView {
@@ -67,6 +89,8 @@ export interface McpServerConfigView {
   reconnectEnabled: boolean | null
   /** reconnect.maxAttempts, or null when unset. */
   reconnectMaxAttempts: number | null
+  /** toolLoading policy (`on-demand` keeps tools out of lists until loaded); null when unset. */
+  toolLoading: 'eager' | 'on-demand' | null
 }
 
 /** One derived health suggestion (code = locale key, text = English fallback). */
@@ -81,7 +105,9 @@ export interface McpDiagnosticView {
 export interface McpServerView {
   /** Stable namespace from plugin config. */
   serverName: string
-  /** Loader entry id carrying the mcp-client row. */
+  /** Which data source produced this row. */
+  source: McpServerSource
+  /** Loader entry id carrying the mcp-client row (`''` for manager-owned and leftover rows). */
   entryId: string
   /** Declared transport; `unknown` when the row is not an mcp-client row or is malformed. */
   transport: McpTransport
@@ -183,6 +209,8 @@ export interface McpPanelSnapshot {
   patchFile: string | null
   /** Suggested panel refresh interval in ms; `0` = the tab refreshes on demand only. */
   refreshIntervalMs: number
+  /** Data-source facts for the honest empty state. */
+  sources: McpPanelSources
   /** One row per server namespace (configured rows first, leftover namespaces last). */
   servers: readonly McpServerView[]
   /** Connectivity probes this process, newest first. */
@@ -209,8 +237,15 @@ export const MCP_PANEL_SNAPSHOT_SCHEMA = z.object({
   observed: z.boolean(),
   patchFile: z.string().nullable(),
   refreshIntervalMs: z.number().int(),
+  sources: z.object({
+    manager: z.union([z.literal('service'), z.literal('loader'), z.literal('absent')]),
+    managerReadable: z.boolean(),
+    managerServerCount: z.number().int(),
+    loaderServerCount: z.number().int(),
+  }),
   servers: z.array(z.object({
     serverName: z.string(),
+    source: z.union([z.literal('manager'), z.literal('loader'), z.literal('registry')]),
     entryId: z.string(),
     transport: z.union([z.literal('stdio'), z.literal('streamable-http'), z.literal('unknown')]),
     target: z.string(),
@@ -232,7 +267,7 @@ export const MCP_PANEL_SNAPSHOT_SCHEMA = z.object({
     observedAt: z.number().int().nullable(),
     probeState: z.union([z.literal('reachable'), z.literal('unreachable'), z.null()]),
     probeCheckedAt: z.number().int().nullable(),
-    statusSource: z.union([z.literal('upstream-event'), z.literal('derived')]),
+    statusSource: z.union([z.literal('manager'), z.literal('upstream-event'), z.literal('derived')]),
     config: z.object({
       serverName: z.string(),
       transport: z.union([z.literal('stdio'), z.literal('streamable-http'), z.literal('unknown')]),
@@ -246,6 +281,7 @@ export const MCP_PANEL_SNAPSHOT_SCHEMA = z.object({
       failOnStartupError: z.boolean().nullable(),
       reconnectEnabled: z.boolean().nullable(),
       reconnectMaxAttempts: z.number().int().nullable(),
+      toolLoading: z.union([z.literal('eager'), z.literal('on-demand'), z.null()]),
     }).nullable(),
     diagnostics: z.array(z.object({
       code: z.string(),
@@ -468,6 +504,29 @@ export const MCP_PANEL_WRITE_DESCRIPTOR = Object.freeze({
   sourceLocation: Object.freeze({ file: 'src/wire.ts', line: 1, column: 1 }),
 } as const) satisfies InvocationDescriptor
 
+/** Result of `mcpPanel/openPatchFile`: the config file the opener launched. */
+export interface PatchOpenResult {
+  /** Absolute file that was handed to the platform opener. */
+  file: string
+}
+
+/** Strict wire schema for {@link PatchOpenResult}. */
+export const PATCH_OPEN_RESULT_SCHEMA = z.object({
+  file: z.string(),
+})
+
+/** The `mcpPanel/openPatchFile` invocation descriptor: open the MCP config file. */
+export const MCP_PANEL_OPEN_DESCRIPTOR = Object.freeze({
+  id: 'dsh-mcp-panel#mcpPanel/openPatchFile',
+  service: 'mcpPanel',
+  namespace: 'mcpPanel',
+  method: 'openPatchFile',
+  invocation: Object.freeze({ kind: 'direct' }),
+  parameters: Object.freeze([]),
+  result: strictCodec('dsh-mcp-panel/types#PatchOpenResult', PATCH_OPEN_RESULT_SCHEMA),
+  sourceLocation: Object.freeze({ file: 'src/wire.ts', line: 1, column: 1 }),
+} as const) satisfies InvocationDescriptor
+
 /** Result of `mcpPanel/callTool`: one trial call through the official pipeline. */
 export interface McpTrialResultWire {
   /** Panel-assigned correlation id. */
@@ -527,5 +586,6 @@ export const MCP_PANEL_INVOCATIONS = Object.freeze([
   MCP_PANEL_PROBE_DESCRIPTOR,
   MCP_PANEL_PREVIEW_DESCRIPTOR,
   MCP_PANEL_WRITE_DESCRIPTOR,
+  MCP_PANEL_OPEN_DESCRIPTOR,
   MCP_PANEL_CALLTOOL_DESCRIPTOR,
 ])

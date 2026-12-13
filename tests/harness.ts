@@ -42,6 +42,16 @@ export function mcpRow(entryId: string, config: unknown, state = 2, disabled = f
   }
 }
 
+/** Build one fake Loader row of any module name (manager and server rows). */
+export function moduleRow(entryId: string, moduleName: string, config: unknown, state = 2, disabled = false): FakeEntry {
+  return {
+    id: entryId,
+    disabled,
+    fiber: state === -1 ? undefined : { state },
+    options: { id: entryId, name: moduleName, config },
+  }
+}
+
 /** Build one fake row nested under an enclosing group (group-prefixed `id`). */
 export function nestedMcpRow(groupId: string, entryId: string, config: unknown, state = 2, disabled = false): FakeEntry {
   return {
@@ -132,9 +142,17 @@ export interface Harness {
  *
  * @param entries - fake loader entries (mcp-client rows and others).
  * @param config - raw plugin config.
+ * @param jobs - optional fake background-job registry.
+ * @param services - extra services to provide before the plugin mounts
+ *   (e.g. a fake `mcpManager`, or an unreadable one for the fallback tests).
  * @returns the mounted harness.
  */
-export async function mountHarness(entries: FakeEntry[] = [], config: Record<string, unknown> = {}, jobs?: unknown): Promise<Harness> {
+export async function mountHarness(
+  entries: FakeEntry[] = [],
+  config: Record<string, unknown> = {},
+  jobs?: unknown,
+  services: Record<string, unknown> = {},
+): Promise<Harness> {
   const ctx = new Context()
   await ctx.plugin(SessionStore)
   // 0.3: the store registers kernel states on `sessionData` and array data
@@ -147,6 +165,7 @@ export async function mountHarness(entries: FakeEntry[] = [], config: Record<str
   await ctx.plugin(NativeToolRegistry as unknown as import('@deepseek-ai/cordis').Plugin)
   await ctx.plugin(CommandRuntime)
   if (jobs !== undefined) ctx.provide('jobs', jobs as never)
+  for (const [name, service] of Object.entries(services)) ctx.provide(name as never, service as never)
   ctx.provide('loader', {
     entries: function* (): IterableIterator<FakeEntry> {
       for (const entry of entries) yield entry

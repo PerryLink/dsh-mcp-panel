@@ -1,8 +1,10 @@
 /**
- * Status aggregation: assemble the read-only server views from the three
- * facts the panel is allowed to read — loader rows (config, effective
- * disabled, fiber phase), the tool-registry snapshot, and upstream
- * `mcp/status` observations (when the proposed seam exists).
+ * Status aggregation: assemble the read-only server views from the facts the
+ * panel is allowed to read — manager-owned servers (`ctx.mcpManager` or its
+ * declaring Loader rows, PRIMARY), standalone `@deepseek-ai/dsh-mcp-client`
+ * Loader rows (FALLBACK for profiles without a manager), the tool-registry
+ * snapshot, and upstream `mcp/status` observations (when the proposed seam
+ * exists).
  *
  * Every field is read defensively: loader configs are raw serialized data
  * (possibly `!!js` expressions, wrong types, or absent), and upstream
@@ -19,6 +21,7 @@ import { groupMcpTools, type McpToolGroup } from './grouping.ts'
 import { diagnoseServer } from './diagnostics.ts'
 import { sanitizeError, sanitizeUrl } from './sanitize.ts'
 import type { McpServerStatus } from './upstream.ts'
+import type { McpManagerRead, McpManagerServerRow } from './manager-source.ts'
 import type {
   McpConnectionPhase,
   McpFiberPhase,
@@ -144,6 +147,9 @@ function configuredNote(config: unknown): string | null {
   if (plainField(config, 'failOnStartupError') === true) parts.push('fail on startup error')
   const toolTimeout = plainField(config, 'toolCallTimeoutMs')
   if (typeof toolTimeout === 'number' && Number.isFinite(toolTimeout)) parts.push(`tool timeout ${Math.round(toolTimeout / 1000)}s`)
+  // Issue #65: on-demand loading is a config fact the console must surface;
+  // manager entries and client rows share the same field name.
+  if (plainField(config, 'toolLoading') === 'on-demand') parts.push('tools on demand')
   return parts.length === 0 ? null : parts.join('; ')
 }
 
@@ -200,17 +206,21 @@ export function configViewOf(config: unknown, fallbackName: string): McpServerCo
     failOnStartupError: typeof failFast === 'boolean' ? failFast : null,
     reconnectEnabled,
     reconnectMaxAttempts,
+    toolLoading: plainField(config, 'toolLoading') === 'eager' || plainField(config, 'toolLoading') === 'on-demand'
+      ? plainField(config, 'toolLoading') as 'eager' | 'on-demand'
+      : null,
   }
 }
 
 /**
- * Assemble one server view from loader, registry, and upstream facts.
- * Missing upstream data degrades to `unknown`/`-1`/`null` — never fabricated.
+ * Assemble one server view from loader, registry, manager, and upstream facts.
+ * Missing data degrades to `unknown`/`-1`/`null` — never fabricated.
  *
- * @param row - the mcp-client loader row, or `undefined` for leftover namespaces.
+ * @param row - the mcp-client loader row, or `undefined` for manager/leftover namespaces.
  * @param serverName - the effective namespace.
  * @param group - the tool group for this namespace (possibly empty).
  * @param facts - upstream observations and reconnect totals.
+ * @param manager - the manager-owned row for this namespace, when one exists.
  * @returns the display-ready view.
  */
 export function aggregateServerView(
@@ -218,7 +228,9 @@ export function aggregateServerView(
   serverName: string,
   group: McpToolGroup | undefined,
   facts: McpStatusFacts,
+  manager?: McpManagerServerRow,
 ): McpServerView {
+  if (manager !== undefined) return aggregateManagerView(manager, group, facts)
   const status = facts.statuses.get(serverName)
   const { transport, target } = row === undefined ? { transport: 'unknown' as const, target: '(unconfigured)' } : deriveTarget(row.config)
   const lastError = status?.error === undefined ? null : sanitizeError(status.error)
@@ -234,6 +246,7 @@ export function aggregateServerView(
   const stderrTail = status?.stderrTail === undefined ? null : sanitizeError(status.stderrTail)
   return {
     serverName,
+    source: row === undefined ? 'registry' : 'loader',
     entryId: row?.entryId ?? '',
     transport,
     target,
@@ -269,10 +282,92 @@ export function aggregateServerView(
   }
 }
 
+/**
+ * Assemble one manager-owned server view. The manager is the authoritative
+ * source for connection state, so the view reads `statusSource: 'manager'` and
+ * never mixes in derived guesses. Config facts come from the entry the manager
+ * resolved; the entry itself stays host-side (only the sanitized config view
+ * would cross the wire, and manager rows are listed read-only). A manager row
+ * has no Loader entry id: editing stays with the host's own MCP settings.
+ *
+ * @param manager - the manager-owned server row.
+ * @param group - the tool group for this namespace (possibly empty).
+ * @param facts - probe and upstream-observation facts.
+ * @returns the display-ready view.
+ */
+export function aggregateManagerView(
+  manager: McpManagerServerRow,
+  group: McpToolGroup | undefined,
+  facts: McpStatusFacts,
+): McpServerView {
+  const status = manager.status
+  const entry = manager.entry
+  const derived = manager.entrySource === 'registered' || entry === undefined
+    ? { transport: 'unknown' as const, target: '(manager registration)' }
+    : deriveTarget(entry)
+  const lastError = status?.lastError === null || status?.lastError === undefined
+    ? null
+    : sanitizeError(status.lastError)
+  const phase = status?.phase ?? 'unknown'
+  const attempt = status?.attempt ?? UNKNOWN_COUNT
+  const maxAttempts = status?.maxAttempts ?? UNKNOWN_COUNT
+  const probe = facts.probeStates.get(manager.name)
+  const enabled = status?.enabled ?? entryEnabledOf(entry) ?? true
+  const fiberPhase: McpFiberPhase = status?.mountFailed === true ? 'failed' : null
+  // On-demand servers register no tool definitions until an agent loads them;
+  // the manager's connected status still knows how many the server advertises.
+  const liveTools = group?.tools.length ?? 0
+  const toolCount = liveTools > 0 ? liveTools : status?.toolCount ?? 0
+  return {
+    serverName: manager.name,
+    source: 'manager',
+    entryId: '',
+    transport: derived.transport,
+    target: derived.target,
+    enabled,
+    fiberPhase,
+    configuredNote: entry === undefined ? null : configuredNote(entry),
+    toolCount,
+    tools: group?.tools ?? [],
+    phase,
+    attempt,
+    maxAttempts,
+    delayMs: status?.delayMs ?? null,
+    reconnectCount: facts.reconnects.get(manager.name) ?? UNKNOWN_COUNT,
+    lastError,
+    connectedAt: status?.connectedAt ?? null,
+    observedAt: null,
+    probeState: probe?.state ?? null,
+    probeCheckedAt: probe?.checkedAt ?? null,
+    statusSource: status === null ? 'derived' : 'manager',
+    config: null,
+    diagnostics: diagnoseServer({
+      lastError,
+      phase,
+      attempt,
+      maxAttempts,
+      fiberPhase,
+      transport: derived.transport,
+      probeState: probe?.state ?? null,
+      enabled,
+    }),
+    exitCode: null,
+    stderrTail: null,
+  }
+}
+
+/** Read the durable `enabled` intent of one raw manager entry. */
+function entryEnabledOf(entry: unknown): boolean | null {
+  const raw = plainField(entry, 'enabled')
+  return typeof raw === 'boolean' ? raw : null
+}
+
 /** Inputs for {@link aggregateSnapshot}; grouped so callers never mix them up. */
 export interface McpAggregateInput {
-  /** Loader mcp-client rows (raw config included). */
+  /** Loader mcp-client rows (raw config included); the FALLBACK source. */
   rows: readonly McpLoaderRow[]
+  /** Manager-owned server read; omitted = no MCP manager on this host/profile. */
+  manager?: McpManagerRead
   /** Tool groups from {@link groupMcpTools}. */
   groups: readonly McpToolGroup[]
   /** Upstream status facts (may be empty). */
@@ -302,20 +397,32 @@ export interface McpAggregateInput {
  */
 export function aggregateSnapshot(input: McpAggregateInput): McpPanelSnapshot {
   const { rows, groups, facts, probes, patchFile, refreshIntervalMs, capabilities, trial, writeEnabled, catalog } = input
-  // One view per namespace: the enabled row wins; otherwise the first row.
+  const manager: McpManagerRead = input.manager ?? { mode: 'absent', readable: false, servers: [] }
+  const managerByName = new Map(manager.servers.map(row => [row.name, row]))
+  // One view per namespace: the manager wins for a name it owns (the loader
+  // row is the fallback), otherwise the enabled row wins over others.
   const rowsByName = new Map<string, McpLoaderRow>()
   for (const row of rows) {
     const name = serverNameOf(row.config, `entry:${row.entryId}`)
+    if (managerByName.has(name)) continue
     const existing = rowsByName.get(name)
     if (existing === undefined || (!row.disabled && existing.disabled)) rowsByName.set(name, row)
   }
   const groupsByName = new Map(groups.map(group => [group.serverName, group]))
-  const names = new Set([...rowsByName.keys(), ...groupsByName.keys()])
+  const names = new Set([...managerByName.keys(), ...rowsByName.keys(), ...groupsByName.keys()])
   const servers = [...names]
-    .map(name => aggregateServerView(rowsByName.get(name), name, groupsByName.get(name), facts))
+    .map(name => aggregateServerView(rowsByName.get(name), name, groupsByName.get(name), facts, managerByName.get(name)))
     .sort((left, right) => left.serverName < right.serverName ? -1 : 1)
   return {
-    observed: facts.statuses.size > 0,
+    // Only a live manager service makes its status authoritative; the
+    // Loader-row fallback reports unknown status like any derived fact.
+    observed: facts.statuses.size > 0 || (manager.mode === 'service' && manager.readable && manager.servers.length > 0),
+    sources: {
+      manager: manager.mode,
+      managerReadable: manager.readable,
+      managerServerCount: manager.servers.length,
+      loaderServerCount: rows.length,
+    },
     patchFile,
     refreshIntervalMs,
     servers,

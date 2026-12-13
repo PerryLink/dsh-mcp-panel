@@ -48,6 +48,25 @@ describe('validateServerConfig', () => {
     expect(validateServerConfig({ serverName: 'a', transport: 'streamable-http', url: 'not-a-url' }).ok).toBe(false)
   })
 
+  it('accepts and normalizes the toolLoading policy (#65)', () => {
+    const accepted = validateServerConfig({
+      serverName: 'web',
+      transport: 'streamable-http',
+      url: 'http://localhost/mcp',
+      toolLoading: 'on-demand',
+    })
+    expect(accepted.ok).toBe(true)
+    if (accepted.ok) expect(accepted.config.toolLoading).toBe('on-demand')
+    // Absent stays absent: the host default (eager) is never synthesized.
+    const absent = validateServerConfig({ serverName: 'web', transport: 'streamable-http', url: 'http://localhost/mcp' })
+    expect(absent.ok).toBe(true)
+    if (absent.ok) expect(absent.config.toolLoading).toBeUndefined()
+    // Anything outside the enum is a loud validation issue, not a silent drop.
+    const invalid = validateServerConfig({ serverName: 'web', transport: 'streamable-http', url: 'http://localhost/mcp', toolLoading: 'lazy' })
+    expect(invalid.ok).toBe(false)
+    if (!invalid.ok) expect(invalid.issues.map(issue => issue.code)).toContain('toolLoading-invalid')
+  })
+
   it('rejects malformed input and non-string map values', () => {
     expect(validateServerConfig(null).ok).toBe(false)
     expect(validateServerConfig('x').ok).toBe(false)
@@ -157,6 +176,7 @@ describe('mergeServerConfig', () => {
     failOnStartupError: null,
     reconnectEnabled: null,
     reconnectMaxAttempts: null,
+    toolLoading: null,
   }
   const raw = {
     serverName: 'web',
@@ -185,6 +205,29 @@ describe('mergeServerConfig', () => {
     }, view)
     expect(merged['url']).toBe('http://other/mcp')
     expect(merged['headers']).toEqual({ 'X-New': 'v' })
+  })
+
+  it('keeps an untouched toolLoading raw value and emits an edited one (#65)', () => {
+    const onDemandView: McpServerConfigView = { ...view, toolLoading: 'on-demand' }
+    const untouched = mergeServerConfig(
+      { ...raw, toolLoading: 'on-demand' },
+      { serverName: 'web', transport: 'streamable-http', url: 'http://localhost:3000/mcp?token=***', keepHeaders: ['Authorization'] },
+      onDemandView,
+    )
+    expect(untouched['toolLoading']).toBe('on-demand')
+    const flipped = mergeServerConfig(
+      { ...raw, toolLoading: 'on-demand' },
+      { serverName: 'web', transport: 'streamable-http', url: 'http://other/mcp', headers: {}, toolLoading: 'eager' },
+      onDemandView,
+    )
+    expect(flipped['toolLoading']).toBe('eager')
+    // A row with no raw policy and no editor choice keeps the key absent.
+    const absent = mergeServerConfig(
+      raw,
+      { serverName: 'web', transport: 'streamable-http', url: 'http://localhost:3000/mcp?token=***', keepHeaders: ['Authorization'] },
+      view,
+    )
+    expect('toolLoading' in absent).toBe(false)
   })
 
   it('merges env maps with keep/replace/drop semantics', () => {
@@ -251,7 +294,7 @@ describe('resolvePatchOp + entry ids', () => {
   const viewFor = new Map<string, McpServerConfigView>([['mcp-github', {
     serverName: 'github', transport: 'stdio', command: 'npx', args: [], cwd: null, url: null,
     envKeys: [], headerKeys: [], toolCallTimeoutMs: null, failOnStartupError: null,
-    reconnectEnabled: null, reconnectMaxAttempts: null,
+    reconnectEnabled: null, reconnectMaxAttempts: null, toolLoading: null,
   }]])
 
   it('allocates unique entry ids for adds', () => {

@@ -60,6 +60,8 @@ export interface McpServerConfigInput {
   reconnectEnabled?: boolean
   /** Consecutive failed attempts per outage before giving up. */
   reconnectMaxAttempts?: number
+  /** Tool loading policy: `on-demand` keeps the server's tools out of lists until an agent loads them (0.3 host line). */
+  toolLoading?: 'eager' | 'on-demand'
   /** env entries to ADD or REPLACE (values are written literally). */
   env?: Record<string, string>
   /** env keys whose raw values must be preserved from the existing row. */
@@ -93,7 +95,7 @@ export interface PreservedValues {
 /** One validation error, code + human text (client localizes the code). */
 export interface McpConfigIssue {
   /** Stable error code (locale keys derive from it). */
-  code: 'serverName-required' | 'serverName-format' | 'transport-required' | 'transport-unknown' | 'command-required' | 'url-required' | 'url-invalid' | 'timeout-invalid' | 'reconnect-invalid' | 'env-key-invalid' | 'header-key-invalid' | 'config-malformed'
+  code: 'serverName-required' | 'serverName-format' | 'transport-required' | 'transport-unknown' | 'command-required' | 'url-required' | 'url-invalid' | 'timeout-invalid' | 'reconnect-invalid' | 'toolLoading-invalid' | 'env-key-invalid' | 'header-key-invalid' | 'config-malformed'
   /** English explanation (fallback text on every surface). */
   text: string
 }
@@ -149,6 +151,10 @@ export function validateServerConfig(input: unknown): McpConfigValidation {
   if (reconnectAttempts !== undefined && (!Number.isInteger(reconnectAttempts) || (reconnectAttempts as number) < 1)) {
     issues.push({ code: 'reconnect-invalid', text: 'reconnectMaxAttempts must be a positive integer.' })
   }
+  const toolLoading = value['toolLoading']
+  if (toolLoading !== undefined && toolLoading !== 'eager' && toolLoading !== 'on-demand') {
+    issues.push({ code: 'toolLoading-invalid', text: 'toolLoading must be "eager" or "on-demand".' })
+  }
   const checkMap = (candidate: unknown, code: 'env-key-invalid' | 'header-key-invalid', label: string): void => {
     if (candidate === undefined) return
     if (typeof candidate !== 'object' || candidate === null || Array.isArray(candidate)) {
@@ -179,6 +185,7 @@ export function validateServerConfig(input: unknown): McpConfigValidation {
       ...value['failOnStartupError'] === true ? { failOnStartupError: true } : {},
       ...value['reconnectEnabled'] === false ? { reconnectEnabled: false } : {},
       ...Number.isInteger(reconnectAttempts) && (reconnectAttempts as number) > 0 ? { reconnectMaxAttempts: reconnectAttempts as number } : {},
+      ...toolLoading === 'eager' || toolLoading === 'on-demand' ? { toolLoading } : {},
       ...typeof value['env'] === 'object' && value['env'] !== null ? { env: value['env'] as Record<string, string> } : {},
       ...Array.isArray(value['keepEnv']) ? { keepEnv: value['keepEnv'].filter((entry): entry is string => typeof entry === 'string') } : {},
       ...typeof value['headers'] === 'object' && value['headers'] !== null ? { headers: value['headers'] as Record<string, string> } : {},
@@ -257,6 +264,11 @@ export function mergeServerConfig(raw: unknown, input: McpServerConfigInput, vie
   if (reconnectEnabled !== undefined) reconnect['enabled'] = reconnectEnabled
   if (reconnectAttempts !== undefined) reconnect['maxAttempts'] = reconnectAttempts
   if (Object.keys(reconnect).length > 0) merged['reconnect'] = reconnect
+  // #65: toolLoading is a plain string policy shared by both transports; an
+  // untouched selector keeps the raw value (including an absent default).
+  const toolLoading = unchanged(input.toolLoading, view.toolLoading)
+    ? rawString(raw, 'toolLoading') : input.toolLoading
+  if (toolLoading !== undefined) merged['toolLoading'] = toolLoading
   return merged
 }
 

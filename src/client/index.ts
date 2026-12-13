@@ -39,6 +39,7 @@ import type { RemoteResult } from '@deepseek-ai/dsh-typert-protocol'
 import type {
   McpPanelSnapshot,
   McpTrialResultWire,
+  PatchOpenResult,
   PatchPreview,
   PatchWriteResult,
   ProbeStarted,
@@ -126,6 +127,8 @@ export async function apply(ctx: ClientContext): Promise<void> {
       unwrap<PatchPreview>(await scope.remote.mcpPanel.previewPatch(opJson), 'previewPatch')
     const writePatch: McpPanelTabInjected['writePatch'] = async (opJson, token) =>
       unwrap<PatchWriteResult>(await scope.remote.mcpPanel.writePatch(opJson, token, currentSessionId(scope.get('sessions'))), 'writePatch')
+    const openPatchFile: McpPanelTabInjected['openPatchFile'] = async () =>
+      unwrap<PatchOpenResult>(await scope.remote.mcpPanel.openPatchFile(), 'openPatchFile')
     const callTool: McpPanelTabInjected['callTool'] = async (requestJson) =>
       unwrap<McpTrialResultWire>(await scope.remote.mcpPanel.callTool(requestJson, currentSessionId(scope.get('sessions'))), 'callTool')
 
@@ -143,7 +146,7 @@ export async function apply(ctx: ClientContext): Promise<void> {
           order: 30,
           label: () => t('tab'),
           locale: NS,
-          inject: (): McpPanelTabInjected => ({ status, probe, previewPatch, writePatch, callTool }),
+          inject: (): McpPanelTabInjected => ({ status, probe, previewPatch, writePatch, openPatchFile, callTool }),
         }, McpPanelTab)
       } catch (error) {
         try {

@@ -2,6 +2,31 @@
 
 ## [Unreleased]
 
+## [0.6.43] - 2026-12-13
+
+### Fixed
+
+- **The panel is no longer an empty shell on the standard 0.3 profile (C2, P0).** Server data now comes from the official MCP manager first: `ctx.mcpManager` (its `config.servers` entries, its `list()` status views, and plugin registrations) is the primary source, and `@deepseek-ai/dsh-mcp-manager/server` Loader rows enrich registered entries when the service does not expose their config. Standalone `@deepseek-ai/dsh-mcp-client` Loader rows are now the FALLBACK for profiles without a manager; a name declared by both sources renders once from the manager. The Settings MCP tab and `/mcp` therefore list the servers configured in the default web/SDK profile (name, authoritative status badge, tool count, enabled/disabled, on-demand toolLoading note) instead of claiming nothing is configured.
+- **Manager-owned servers probe through the manager.** The panel probe action and `/mcp <server> probe` call `ctx.mcpManager.probe` for manager-owned servers (credential templates and OAuth resolve exactly as for the live instance) instead of rejecting them as "not configured".
+- **Honest empty states.** The snapshot now carries `sources { manager, managerReadable, managerServerCount, loaderServerCount }`; the tab distinguishes "no MCP servers configured" from "an MCP manager is composed but its server API is unreadable by this panel version" (the latter asks the user to use the host MCP settings or upgrade), and `/mcp`'s no-server text names both sources.
+- **No fabricated CRUD targets for manager rows.** Manager-owned rows are listed read-only (the Edit/Remove actions stay on Loader rows). `/mcp <server> disable|enable` reports that the server is owned by `@deepseek-ai/dsh-mcp-manager` and points at the host MCP settings, instead of emitting a malformed patch.
+
+### Added
+
+- **`toolLoading` on-demand editing (#65).** The server editor exposes the official `toolLoading` policy (`eager` / `on-demand`) for both transports; the choice flows through preview and the token-bound write, and an untouched selector preserves the row's raw value (an absent policy stays absent instead of being rewritten to the default). On-demand rows show their policy in the card's configured-facts line, and a manager-reported connected tool count is displayed even when no tool definitions are registered eagerly.
+- **"Open MCP config file" entry (#63).** The MCP tab gains an action that opens the profile patch layer — or, when that layer carries no MCP declarations, the global `$DSH_HOME/cordis.patch.yml` layer — in the platform opener (`explorer.exe` / `open -t` / `xdg-open`). The host picks the file from content it already owns (no caller-supplied path), fails with an actionable message when neither layer exists, and reports which file was opened. This is the retained part of external PR #63; the unattended-write behavior that PR also carried stays out — writes keep the existing default-off, token-bound, consent-gated path.
+- Server rows carry their data source (`manager` / `loader` / `registry`) and manager rows report `statusSource: "manager"`; the card details show the source and a read-only manager notice.
+
+### Compatibility
+
+- Hosts without `@deepseek-ai/dsh-mcp-manager` are unchanged: the feature detection falls back to the previous loader-row behavior (including the 0.2.2 `schemas()` tool-registry fallback from 0.6.40).
+- Public API addition (backward compatible): `McpPanelSnapshot.sources`, `McpServerView.source`, and the `'manager'` members of the `statusSource` union.
+
+### Tests
+
+- New regression suites: `tests/manager-source.spec.ts` (service-first listing, loader fallback, unreadable manager, manager-backed probe) and `tests/client-manager-render.spec.tsx` (manager row rendering, read-only actions, both empty states); presenter/aggregation fixtures updated for the new snapshot fields.
+- **Live-host verification** on DeepSeek Harness `dsh-v0.3.0-rc.1` (isolated `DSH_HOME`, standard `dsh-web-app` profile, one `mcp-manager` `config.servers` entry backed by a local stdio demo server): the MCP tab renders the server as **Connected, 2 Tools**, with `Source: MCP manager`, the two `mcp__` tools, and the read-only manager notice — no "no servers configured" empty state. The same host run clicked **Open MCP config file** and the panel reported `Opened <profile>/cordis.patch.yml`, proving the new Remote descriptor end to end. `/mcp` renders from the same snapshot.
+
 ## [0.6.42] - 2026-12-13
 
 ### Changed

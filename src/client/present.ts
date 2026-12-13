@@ -8,7 +8,7 @@
  * @module dsh-mcp-panel/client/present
  */
 
-import type { McpPanelSnapshot, McpServerView, McpProbeView } from '../wire.ts'
+import type { McpEmptyState, McpPanelSnapshot, McpServerView, McpProbeView } from '../wire.ts'
 
 /** Badge tones the stylesheet understands. */
 export type BadgeTone = 'ok' | 'warn' | 'error' | 'muted'
@@ -59,6 +59,8 @@ export interface PresentedMcpPanel {
   readonly probes: readonly PresentedProbeRow[]
   /** Whether the snapshot carries any server rows. */
   readonly empty: boolean
+  /** Data-source facts behind the honest empty state. */
+  readonly sources: McpPanelSnapshot['sources']
   /** Whether connection fields came from upstream or are derived. */
   readonly observed: boolean
   /** Absolute profile patch-layer path for the hint line, or null. */
@@ -82,9 +84,10 @@ export interface PresentedMcpPanel {
  * @returns the badge code and tone.
  */
 export function connectionBadge(view: McpServerView): { badge: PresentedServerRow['badge']; tone: BadgeTone } {
-  // A leftover namespace (foreign mcp__ tools, no loader row) is unconfigured,
-  // not disabled: its config facts do not exist, so it reads "unknown".
-  if (view.entryId === '') return { badge: 'unknown', tone: 'muted' }
+  // A leftover namespace (foreign mcp__ tools, no manager or loader row) is
+  // unconfigured, not disabled: its config facts do not exist, so it reads
+  // "unknown". Manager rows DO carry authoritative status despite `entryId: ''`.
+  if (view.source === 'registry') return { badge: 'unknown', tone: 'muted' }
   if (!view.enabled) return { badge: 'disabled', tone: 'muted' }
   if (view.fiberPhase === 'failed') return { badge: 'failed', tone: 'error' }
   switch (view.phase) {
@@ -138,6 +141,7 @@ export function presentMcpPanel(snapshot: McpPanelSnapshot, now = Date.now()): P
     servers,
     probes,
     empty: snapshot.servers.length === 0,
+    sources: snapshot.sources,
     observed: snapshot.observed,
     patchFile: snapshot.patchFile,
     refreshIntervalMs: snapshot.refreshIntervalMs,
@@ -145,6 +149,20 @@ export function presentMcpPanel(snapshot: McpPanelSnapshot, now = Date.now()): P
     trial: snapshot.trial,
     writeEnabled: snapshot.writeEnabled,
   }
+}
+
+/**
+ * Decide which empty-state message is accurate. "No servers configured" and
+ * "a manager is composed but its server API is unreadable by this panel
+ * version" are different facts and must not share one message.
+ *
+ * @param snapshot - the wire snapshot.
+ * @returns the empty-state kind (`none` when at least one server renders).
+ */
+export function emptyStateOf(snapshot: McpPanelSnapshot): McpEmptyState {
+  if (snapshot.servers.length > 0) return 'none'
+  if (snapshot.sources.manager !== 'absent' && !snapshot.sources.managerReadable) return 'manager-unreadable'
+  return 'empty'
 }
 
 /**
