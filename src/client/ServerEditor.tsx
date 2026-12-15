@@ -5,7 +5,7 @@ import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
 import type { McpServerConfigView, PatchPreview, PatchWriteResult } from '../wire.ts'
 
 /** One editable key/value row of env or headers. */
-interface MapRow {
+export interface MapRow {
   /** Row identity for React keys. */
   readonly id: number
   key: string
@@ -41,6 +41,11 @@ export interface ServerEditorProps {
 }
 
 let rowCounter = 0
+
+/** Allocate one row identity from the editor's shared monotonic sequence. */
+export function nextMapRowId(): number {
+  return ++rowCounter
+}
 
 /** Render the CRUD editor. */
 export function ServerEditor({ t, view, entryId, writeEnabled, actions, onClose, onWritten }: ServerEditorProps): ReactNode {
@@ -99,8 +104,8 @@ export function ServerEditor({ t, view, entryId, writeEnabled, actions, onClose,
             ...isEdit ? { keepHeaders: headers.keep } : {},
           },
       ...timeout.trim() === '' ? {} : { toolCallTimeoutMs: Number(timeout) },
-      ...failFast ? { failOnStartupError: true } : {},
-      ...reconnectEnabled === false ? { reconnectEnabled: false } : {},
+      failOnStartupError: failFast,
+      reconnectEnabled,
       ...reconnectAttempts.trim() === '' ? {} : { reconnectMaxAttempts: Number(reconnectAttempts) },
       ...toolLoading === '' ? {} : { toolLoading },
     }
@@ -268,7 +273,7 @@ function initialRows(keys: readonly string[]): MapRow[] {
 }
 
 /** Key/value row editor with add/remove; blank values on existing keys mean "keep". */
-function MapEditor({ label, rows, setRows, t }: {
+export function MapEditor({ label, rows, setRows, t }: {
   label: string
   rows: MapRow[]
   setRows: (updater: (current: MapRow[]) => MapRow[]) => void

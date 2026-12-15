@@ -174,9 +174,14 @@ describe('mergeServerConfig', () => {
     headerKeys: ['Authorization'],
     toolCallTimeoutMs: null,
     failOnStartupError: null,
+    startupTimeoutMs: null,
+    closeTimeoutMs: null,
     reconnectEnabled: null,
     reconnectMaxAttempts: null,
+    reconnectInitialDelayMs: null,
+    reconnectMaxDelayMs: null,
     toolLoading: null,
+    oauth: null,
   }
   const raw = {
     serverName: 'web',
@@ -294,7 +299,10 @@ describe('resolvePatchOp + entry ids', () => {
   const viewFor = new Map<string, McpServerConfigView>([['mcp-github', {
     serverName: 'github', transport: 'stdio', command: 'npx', args: [], cwd: null, url: null,
     envKeys: [], headerKeys: [], toolCallTimeoutMs: null, failOnStartupError: null,
-    reconnectEnabled: null, reconnectMaxAttempts: null, toolLoading: null,
+    startupTimeoutMs: null, closeTimeoutMs: null,
+    reconnectEnabled: null, reconnectMaxAttempts: null,
+    reconnectInitialDelayMs: null, reconnectMaxDelayMs: null, toolLoading: null,
+    oauth: null,
   }]])
 
   it('allocates unique entry ids for adds', () => {

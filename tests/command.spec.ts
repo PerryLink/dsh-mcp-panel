@@ -50,7 +50,7 @@ describe('/mcp command', () => {
     const harness = await mountHarness()
     expect(harness.ctx.commands.list(harness.agent).map(command => command.name)).toContain('mcp')
     expect(harness.ctx.commands.find(harness.agent, 'mcp')).toMatchObject({
-      input: { hint: '[server] [tools|call|health|disable|enable|probe]' },
+      input: { hint: '[server] [tools|call|health|disable|enable|probe|restart]' },
     })
   })
 
@@ -252,7 +252,7 @@ describe('mcp_probe tool (optional)', () => {
     const result = await definition.execute({ server: 'github' }, { signal: new AbortController().signal } as never) as { jobId: string }
     expect(result.jobId).toBe('mcp-probe-1')
     await expect(definition.execute({ server: 'missing' }, { signal: new AbortController().signal } as never))
-      .rejects.toThrow('not a configured MCP server (see /mcp)')
+      .rejects.toThrow('not a configured MCP server (manager-owned, streamable-http, or stdio)')
   })
 
   it('can be disabled by config', async () => {

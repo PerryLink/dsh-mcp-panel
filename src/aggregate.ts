@@ -184,14 +184,40 @@ export function configViewOf(config: unknown, fallbackName: string): McpServerCo
   const urlRaw = stringField(config, 'url', '')
   const timeout = plainField(config, 'toolCallTimeoutMs')
   const failFast = plainField(config, 'failOnStartupError')
+  const startup = plainField(config, 'startupTimeoutMs')
+  const close = plainField(config, 'closeTimeoutMs')
   const reconnectValue = plainField(config, 'reconnect')
   let reconnectEnabled: boolean | null = null
   let reconnectMaxAttempts: number | null = null
+  let reconnectInitialDelayMs: number | null = null
+  let reconnectMaxDelayMs: number | null = null
   if (typeof reconnectValue === 'object' && reconnectValue !== null && !Array.isArray(reconnectValue)) {
     const enabled = plainField(reconnectValue, 'enabled')
     const maxAttempts = plainField(reconnectValue, 'maxAttempts')
+    const initialDelay = plainField(reconnectValue, 'initialDelayMs')
+    const maxDelay = plainField(reconnectValue, 'maxDelayMs')
     if (typeof enabled === 'boolean') reconnectEnabled = enabled
     if (typeof maxAttempts === 'number' && Number.isFinite(maxAttempts)) reconnectMaxAttempts = maxAttempts
+    if (typeof initialDelay === 'number' && Number.isFinite(initialDelay)) reconnectInitialDelayMs = initialDelay
+    if (typeof maxDelay === 'number' && Number.isFinite(maxDelay)) reconnectMaxDelayMs = maxDelay
+  }
+  const oauthValue = plainField(config, 'oauth')
+  let oauth: McpServerConfigView['oauth'] = null
+  if (typeof oauthValue === 'object' && oauthValue !== null && !Array.isArray(oauthValue)) {
+    const credentialKey = plainField(oauthValue, 'credentialKey')
+    if (typeof credentialKey === 'string' && credentialKey !== '') {
+      const clientId = plainField(oauthValue, 'clientId')
+      const scope = plainField(oauthValue, 'scope')
+      const requestTimeout = plainField(oauthValue, 'requestTimeoutMs')
+      const authorizationTimeout = plainField(oauthValue, 'authorizationTimeoutMs')
+      oauth = {
+        credentialKey,
+        clientId: typeof clientId === 'string' && clientId !== '' ? clientId : null,
+        scope: typeof scope === 'string' && scope !== '' ? scope : null,
+        requestTimeoutMs: typeof requestTimeout === 'number' && Number.isFinite(requestTimeout) ? requestTimeout : null,
+        authorizationTimeoutMs: typeof authorizationTimeout === 'number' && Number.isFinite(authorizationTimeout) ? authorizationTimeout : null,
+      }
+    }
   }
   return {
     serverName: serverNameOf(config, fallbackName),
@@ -204,11 +230,16 @@ export function configViewOf(config: unknown, fallbackName: string): McpServerCo
     headerKeys: keysOf('headers'),
     toolCallTimeoutMs: typeof timeout === 'number' && Number.isFinite(timeout) ? timeout : null,
     failOnStartupError: typeof failFast === 'boolean' ? failFast : null,
+    startupTimeoutMs: typeof startup === 'number' && Number.isFinite(startup) ? startup : null,
+    closeTimeoutMs: typeof close === 'number' && Number.isFinite(close) ? close : null,
     reconnectEnabled,
     reconnectMaxAttempts,
+    reconnectInitialDelayMs,
+    reconnectMaxDelayMs,
     toolLoading: plainField(config, 'toolLoading') === 'eager' || plainField(config, 'toolLoading') === 'on-demand'
       ? plainField(config, 'toolLoading') as 'eager' | 'on-demand'
       : null,
+    oauth,
   }
 }
 
@@ -247,15 +278,20 @@ export function aggregateServerView(
   return {
     serverName,
     source: row === undefined ? 'registry' : 'loader',
+    managerEntrySource: null,
     entryId: row?.entryId ?? '',
     transport,
     target,
     enabled: row?.disabled === false,
+    configured: row !== undefined,
     fiberPhase: row?.fiberPhase ?? null,
     configuredNote: row === undefined ? null : configuredNote(row.config),
     toolCount: group?.tools.length ?? 0,
     tools: group?.tools ?? [],
     phase,
+    failure: null,
+    waitingReason: null,
+    authorization: null,
     attempt,
     maxAttempts,
     delayMs,
@@ -270,6 +306,8 @@ export function aggregateServerView(
     diagnostics: diagnoseServer({
       lastError,
       phase,
+      failure: null,
+      waitingReason: null,
       attempt,
       maxAttempts,
       fiberPhase: row?.fiberPhase ?? null,
@@ -314,6 +352,12 @@ export function aggregateManagerView(
   const probe = facts.probeStates.get(manager.name)
   const enabled = status?.enabled ?? entryEnabledOf(entry) ?? true
   const fiberPhase: McpFiberPhase = status?.mountFailed === true ? 'failed' : null
+  const authorization = manager.authorization === null
+    ? null
+    : {
+        ...manager.authorization,
+        lastError: manager.authorization.lastError === null ? null : sanitizeError(manager.authorization.lastError),
+      }
   // On-demand servers register no tool definitions until an agent loads them;
   // the manager's connected status still knows how many the server advertises.
   const liveTools = group?.tools.length ?? 0
@@ -321,29 +365,36 @@ export function aggregateManagerView(
   return {
     serverName: manager.name,
     source: 'manager',
+    managerEntrySource: manager.entrySource,
     entryId: '',
     transport: derived.transport,
     target: derived.target,
     enabled,
+    configured: manager.configured,
     fiberPhase,
     configuredNote: entry === undefined ? null : configuredNote(entry),
     toolCount,
     tools: group?.tools ?? [],
     phase,
+    failure: status?.failure ?? null,
+    waitingReason: status?.waitingReason ?? null,
+    authorization,
     attempt,
     maxAttempts,
     delayMs: status?.delayMs ?? null,
     reconnectCount: facts.reconnects.get(manager.name) ?? UNKNOWN_COUNT,
     lastError,
     connectedAt: status?.connectedAt ?? null,
-    observedAt: null,
+    observedAt: facts.observedAt.get(manager.name) ?? null,
     probeState: probe?.state ?? null,
     probeCheckedAt: probe?.checkedAt ?? null,
     statusSource: status === null ? 'derived' : 'manager',
-    config: null,
+    config: entry === undefined ? null : configViewOf(entry, manager.name),
     diagnostics: diagnoseServer({
       lastError,
       phase,
+      failure: status?.failure ?? null,
+      waitingReason: status?.waitingReason ?? null,
       attempt,
       maxAttempts,
       fiberPhase,

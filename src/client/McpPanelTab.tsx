@@ -4,9 +4,13 @@ import { useEffect, useId, useState, type ReactNode } from 'react'
 import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import { filterServers, emptyStateOf, presentMcpPanel, probeBadge, summarizePanel, type BadgeTone, type PresentedServerRow } from './present.ts'
 import { ServerEditor } from './ServerEditor.tsx'
+import { ManagerServerEditor } from './ManagerServerEditor.tsx'
 import { TrialConsole } from './TrialConsole.tsx'
 import type {
   McpPanelSnapshot,
+  ManagerPreview,
+  ManagerWriteResult,
+  McpAuthorizationView,
   McpProbeView,
   McpServerView,
   McpTrialResultWire,
@@ -14,6 +18,8 @@ import type {
   PatchPreview,
   PatchWriteResult,
   ProbeStarted,
+  RestartResult,
+  ServerActionResult,
 } from '../wire.ts'
 
 /** Registration-side injected face: the console RPCs (RemoteResult already unwrapped). */
@@ -22,10 +28,24 @@ export interface McpPanelTabInjected {
   status: () => Promise<McpPanelSnapshot>
   /** Start a one-shot probe of one streamable-http server (panel-only result). */
   probe: (serverName: string) => Promise<ProbeStarted>
+  /** Rebuild one manager-owned server. */
+  restart: (serverName: string) => Promise<RestartResult>
+  /** Follow the manager's change stream; returns a disposer. */
+  watchManager?: (onChange: () => void) => () => void
   /** Render one CRUD operation as its patch fragment (no write). */
   previewPatch: (opJson: string) => Promise<PatchPreview>
   /** Token-bound, consent-gated append of one CRUD operation to the profile patch layer. */
   writePatch: (opJson: string, token: string) => Promise<PatchWriteResult>
+  /** Review one manager `config.servers` operation without writing. */
+  previewManager: (opJson: string) => Promise<ManagerPreview>
+  /** Apply one reviewed manager operation through official Settings. */
+  writeManager: (opJson: string, token: string, revision: number) => Promise<ManagerWriteResult>
+  /** Start explicit manager OAuth authorization. */
+  startAuthorization: (serverName: string) => Promise<McpAuthorizationView | null>
+  /** Cancel one in-flight manager authorization attempt. */
+  cancelAuthorization: (serverName: string, attemptId: string) => Promise<ServerActionResult>
+  /** Sign out of a manager OAuth server. */
+  signOut: (serverName: string) => Promise<ServerActionResult>
   /** Open the MCP config file (profile layer, else the global layer) in the platform opener. */
   openPatchFile: () => Promise<PatchOpenResult>
   /** Trial-call one tool through the official pipeline. */
@@ -75,13 +95,18 @@ function resourceBrowseBlock(state: ResourceBrowseState | undefined, t: McpPanel
 }
 
 /** Localized label for one server badge code. */
-function badgeLabel(badge: PresentedServerRow['badge'], t: McpPanelTabProps['t']): string {
-  switch (badge) {
+function badgeLabel(row: PresentedServerRow, t: McpPanelTabProps['t']): string {
+  switch (row.badge) {
     case 'disabled': return t('statusDisabled')
-    case 'failed': return t('statusFailed')
+    case 'failed':
+      return row.view.phase === 'failed' && row.view.failure !== 'load' && row.view.failure !== 'cleanup'
+        ? t('statusConnectionFailed')
+        : t('statusFailed')
     case 'connecting': return t('statusConnecting')
     case 'connected': return t('statusConnected')
     case 'waiting': return t('statusWaiting')
+    case 'waiting-credentials': return t('statusWaitingCredentials')
+    case 'waiting-authorization': return t('statusWaitingAuthorization')
     case 'exhausted': return t('statusExhausted')
     case 'disposed': return t('statusDisposed')
     default: return t('statusUnknown')
@@ -118,19 +143,32 @@ function formatProbeTime(view: McpProbeView): string {
 
 /** Localized text for one diagnostic code (fallback: the wire's English text). */
 function diagnosticText(code: string, text: string, t: McpPanelTabProps['t']): string {
-  const key = `diag_${code}` as const
+  const key = `diag_${code.replace(/-([a-z])/gu, (_, letter: string) => letter.toUpperCase())}`
   const candidate = (t as unknown as (key: string) => string)(key)
   return candidate === key ? text : candidate
 }
 
+/** Localized code-bearing label with an English fallback (unknown code never throws). */
+function dynamicLabel(t: McpPanelTabProps['t'], key: string, fallback: string): string {
+  const candidate = (t as unknown as (key: string) => string)(key)
+  return candidate === key ? fallback : candidate
+}
+
 /** Render the MCP management console tab. */
-export function McpPanelTab({ status, probe, previewPatch, writePatch, openPatchFile, callTool, t }: McpPanelTabProps): ReactNode {
+export function McpPanelTab({
+  status, probe, restart, watchManager,
+  previewPatch, writePatch, previewManager, writeManager,
+  startAuthorization, cancelAuthorization, signOut,
+  openPatchFile, callTool, t,
+}: McpPanelTabProps): ReactNode {
   const listId = useId()
   const [request, setRequest] = useState(0)
   // Expanded card set: multiple cards may be open at once, so "expand all"
   // and "collapse all" can act on the whole (filtered) list.
   const [expanded, setExpanded] = useState<Record<string, true>>({})
   const [probeError, setProbeError] = useState<string | null>(null)
+  const [restarting, setRestarting] = useState<string | null>(null)
+  const [restartError, setRestartError] = useState<{ readonly serverName: string; readonly message: string } | null>(null)
   const [state, setState] = useState<ViewState>({ status: 'loading' })
   // Per-card tool filter: one query per server so expanding two cards at once
   // never filters one card by the other card's search text.
@@ -139,9 +177,16 @@ export function McpPanelTab({ status, probe, previewPatch, writePatch, openPatch
   const [serverQuery, setServerQuery] = useState('')
   // CRUD editor state: null = closed; { view: null } = add mode.
   const [editor, setEditor] = useState<{ readonly entryId: string; readonly view: McpServerView['config'] } | { readonly entryId: ''; readonly view: null } | null>(null)
+  const [managerEditor, setManagerEditor] = useState<{ readonly mode: 'add' | 'edit'; readonly view: McpServerView['config'] } | null>(null)
   // Armed removal (a disable-patch write) per server namespace.
   const [removeArm, setRemoveArm] = useState<string | null>(null)
   const [removeError, setRemoveError] = useState<string | null>(null)
+  const [managerRemoveArm, setManagerRemoveArm] = useState<string | null>(null)
+  const [managerBusy, setManagerBusy] = useState<string | null>(null)
+  const [authBusy, setAuthBusy] = useState<string | null>(null)
+  const [authError, setAuthError] = useState<{ readonly serverName: string; readonly message: string } | null>(null)
+  const [signOutArm, setSignOutArm] = useState<string | null>(null)
+  const [managerActionError, setManagerActionError] = useState<{ readonly serverName: string; readonly message: string } | null>(null)
   // Resources browser state: per-server URI input + last browse outcome.
   const [resourceUri, setResourceUri] = useState<Record<string, string>>({})
   const [resourceState, setResourceState] = useState<Record<string, ResourceBrowseState>>({})
@@ -163,6 +208,77 @@ export function McpPanelTab({ status, probe, previewPatch, writePatch, openPatch
     setRequest(value => value + 1)
   }
 
+  /** Preview and then apply one manager row operation through Settings. */
+  const runManagerOperation = (serverName: string, opJson: string, onSuccess?: () => void): void => {
+    setManagerActionError(null)
+    setManagerBusy(serverName)
+    void Promise.resolve()
+      .then(() => previewManager(opJson))
+      .then(preview => writeManager(opJson, preview.token, preview.revision))
+      .then(
+        () => {
+          setManagerBusy(null)
+          onSuccess?.()
+          reload()
+        },
+        (error: unknown) => {
+          setManagerBusy(null)
+          setManagerActionError({
+            serverName,
+            message: error instanceof Error ? error.message : String(error),
+          })
+        },
+      )
+  }
+
+  /** Open an OAuth page in a new tab; the Host generated and owns the URL. */
+  const openAuthorizationPage = (url: string | null): void => {
+    if (url !== null && url !== '') window.open(url, '_blank', 'noopener,noreferrer')
+  }
+
+  /** Start explicit OAuth authorization and open the Host-provided browser page once. */
+  const runAuthorizationStart = (serverName: string): void => {
+    setAuthError(null)
+    setAuthBusy(serverName)
+    void Promise.resolve().then(() => startAuthorization(serverName)).then(
+      (result) => {
+        setAuthBusy(null)
+        openAuthorizationPage(result?.authorizationUrl ?? null)
+        reload()
+      },
+      (error: unknown) => {
+        setAuthBusy(null)
+        setAuthError({ serverName, message: error instanceof Error ? error.message : String(error) })
+      },
+    )
+  }
+
+  /** Cancel one selected authorization attempt. */
+  const runAuthorizationCancel = (serverName: string, attemptId: string): void => {
+    setAuthError(null)
+    setAuthBusy(serverName)
+    void Promise.resolve().then(() => cancelAuthorization(serverName, attemptId)).then(
+      () => { setAuthBusy(null); reload() },
+      (error: unknown) => {
+        setAuthBusy(null)
+        setAuthError({ serverName, message: error instanceof Error ? error.message : String(error) })
+      },
+    )
+  }
+
+  /** Sign out of one manager OAuth server after the inline confirmation. */
+  const runAuthorizationSignOut = (serverName: string): void => {
+    setAuthError(null)
+    setAuthBusy(serverName)
+    void Promise.resolve().then(() => signOut(serverName)).then(
+      () => { setAuthBusy(null); setSignOutArm(null); reload() },
+      (error: unknown) => {
+        setAuthBusy(null)
+        setAuthError({ serverName, message: error instanceof Error ? error.message : String(error) })
+      },
+    )
+  }
+
   useEffect(() => {
     let current = true
     void Promise.resolve().then(() => status()).then(
@@ -175,6 +291,16 @@ export function McpPanelTab({ status, probe, previewPatch, writePatch, openPatch
     )
     return () => { current = false }
   }, [status, request])
+
+  // Follow the official manager stream so connection facts stay live even
+  // when refreshIntervalMs is 0. The stream itself is owner-only; a viewer's
+  // failed stream leaves the polling path and the last snapshot intact.
+  useEffect(() => {
+    if (watchManager === undefined) return undefined
+    return watchManager(() => {
+      if (!document.hidden) reload()
+    })
+  }, [watchManager])
 
   // Optional polling: the host suggests an interval through the snapshot
   // (0 = on demand only). Errors during polling keep the last good snapshot.
@@ -286,7 +412,7 @@ export function McpPanelTab({ status, probe, previewPatch, writePatch, openPatch
                               label={row.view.probeState === 'reachable' ? t('probeReachable') : t('probeUnreachable')}
                             />
                           ) : null}
-                          <Badge tone={row.tone} label={badgeLabel(row.badge, t)} />
+                          <Badge tone={row.tone} label={badgeLabel(row, t)} />
                           <span className="dmcp-tool-count">
                             {row.view.toolCount} {t('tools')}
                           </span>
@@ -296,7 +422,7 @@ export function McpPanelTab({ status, probe, previewPatch, writePatch, openPatch
                         <div className="dmcp-card-details" id={detailId}>
                           <dl className="dmcp-details">
                             <div><dt>{t('source')}</dt><dd>{sourceLabel(row.view.source, t)}</dd></div>
-                            <div><dt>{t('status')}</dt><dd>{badgeLabel(row.badge, t)}</dd></div>
+                            <div><dt>{t('status')}</dt><dd>{badgeLabel(row, t)}</dd></div>
                             {row.hasAttemptBudget ? (
                               <div>
                                 <dt>{t('attempt')}</dt>
@@ -306,6 +432,24 @@ export function McpPanelTab({ status, probe, previewPatch, writePatch, openPatch
                             <div><dt>{t('reconnects')}</dt><dd>{row.reconnects ?? t('none')}</dd></div>
                             <div><dt>{t('lastError')}</dt><dd className={row.hasError ? 'dmcp-error-text' : undefined}>{row.view.lastError ?? t('none')}</dd></div>
                             <div><dt>{t('fiber')}</dt><dd>{row.view.fiberPhase ?? t('none')}</dd></div>
+                            {!row.view.configured ? <div><dt>{t('configured')}</dt><dd className="dmcp-warn-text">{t('removedRecord')}</dd></div> : null}
+                            {row.view.failure !== null ? (
+                              <div><dt>{t('failure')}</dt><dd className="dmcp-error-text">{dynamicLabel(t, `failure_${row.view.failure}`, row.view.failure)}</dd></div>
+                            ) : null}
+                            {row.view.waitingReason !== null ? (
+                              <div><dt>{t('waitingReason')}</dt><dd>{dynamicLabel(t, `waitingReason_${row.view.waitingReason}`, row.view.waitingReason)}</dd></div>
+                            ) : null}
+                            {row.view.authorization !== null ? (
+                              <div>
+                                <dt>{t('authorization')}</dt>
+                                <dd>
+                                  {dynamicLabel(t, `authPhase_${row.view.authorization.phase}`, row.view.authorization.phase)}
+                                  {row.view.authorization.lastError !== null
+                                    ? <span className="dmcp-error-text"> — {row.view.authorization.lastError}</span>
+                                    : null}
+                                </dd>
+                              </div>
+                            ) : null}
                             {row.view.configuredNote !== null ? <div><dt>{t('configured')}</dt><dd>{row.view.configuredNote}</dd></div> : null}
                             {row.ageSeconds !== null ? <div><dt>{t('lastEvent')}</dt><dd>{row.ageSeconds}s</dd></div> : null}
                             {row.view.delayMs !== null ? <div><dt>{t('retryIn')}</dt><dd>{row.view.delayMs} {t('ms')}</dd></div> : null}
@@ -327,6 +471,170 @@ export function McpPanelTab({ status, probe, previewPatch, writePatch, openPatch
                           ) : null}
                           <code className="dmcp-target" title={row.view.target}>{row.view.transport} {row.view.target}</code>
                           {row.view.source === 'manager' ? <p className="dmcp-status">{t('managerManaged')}</p> : null}
+                          {row.view.source === 'manager' ? (
+                            <div className="dmcp-editor-actions">
+                              <button
+                                type="button"
+                                className="dmcp-action"
+                                disabled={restarting === row.view.serverName}
+                                onClick={() => {
+                                  setRestartError(null)
+                                  setRestarting(row.view.serverName)
+                                  void Promise.resolve().then(() => restart(row.view.serverName)).then(
+                                    () => { setRestarting(null); reload() },
+                                    (error: unknown) => {
+                                      setRestarting(null)
+                                      setRestartError({
+                                        serverName: row.view.serverName,
+                                        message: error instanceof Error ? error.message : String(error),
+                                      })
+                                    },
+                                  )
+                                }}
+                              >
+                                {restarting === row.view.serverName ? t('restartRunning') : t('restart')}
+                              </button>
+                            </div>
+                          ) : null}
+                          {restartError?.serverName === row.view.serverName ? (
+                            <p className="dmcp-error-text" role="alert">{t('restartFailed').replace('{message}', restartError.message)}</p>
+                          ) : null}
+                          {row.view.source === 'manager' && row.view.managerEntrySource === 'config' && row.view.config !== null ? (
+                            <div className="dmcp-editor-actions">
+                              <button
+                                type="button"
+                                className="dmcp-action"
+                                onClick={() => { setEditor(null); setManagerEditor({ mode: 'edit', view: row.view.config }) }}
+                              >
+                                {t('editServer')}
+                              </button>
+                              {model.writeEnabled ? (
+                                <button
+                                  type="button"
+                                  className="dmcp-action"
+                                  disabled={managerBusy === row.view.serverName}
+                                  onClick={() => {
+                                    const kind = row.view.enabled ? 'disable' : 'enable'
+                                    setManagerRemoveArm(null)
+                                    runManagerOperation(row.view.serverName, JSON.stringify({ kind, serverName: row.view.serverName }))
+                                  }}
+                                >
+                                  {row.view.enabled ? t('disableServer') : t('enableServer')}
+                                </button>
+                              ) : null}
+                              {model.writeEnabled ? (
+                                <button
+                                  type="button"
+                                  className="dmcp-action dmcp-danger"
+                                  disabled={managerBusy === row.view.serverName}
+                                  onClick={() => { setManagerRemoveArm(row.view.serverName); setManagerActionError(null) }}
+                                >
+                                  {t('removeServer')}
+                                </button>
+                              ) : null}
+                            </div>
+                          ) : null}
+                          {managerRemoveArm === row.view.serverName && row.view.source === 'manager' && row.view.managerEntrySource === 'config' ? (
+                            <div className="dmcp-remove">
+                              <p className="dmcp-status">{t('managerRemoveConfirm')}</p>
+                              <div className="dmcp-editor-actions">
+                                <button
+                                  type="button"
+                                  className="dmcp-action dmcp-danger"
+                                  disabled={managerBusy === row.view.serverName}
+                                  onClick={() => {
+                                    runManagerOperation(
+                                      row.view.serverName,
+                                      JSON.stringify({ kind: 'remove', serverName: row.view.serverName }),
+                                      () => { setManagerRemoveArm(null) },
+                                    )
+                                  }}
+                                >
+                                  {t('confirmWrite')}
+                                </button>
+                                <button type="button" className="dmcp-action" onClick={() => { setManagerRemoveArm(null) }}>{t('cancel')}</button>
+                              </div>
+                            </div>
+                          ) : null}
+                          {managerActionError?.serverName === row.view.serverName ? (
+                            <p className="dmcp-error-text" role="alert">{managerActionError.message}</p>
+                          ) : null}
+                          {row.view.source === 'manager' && row.view.config?.oauth !== null && row.view.config?.oauth !== undefined ? (
+                            <div className="dmcp-oauth">
+                              {row.view.authorization !== null
+                                && (row.view.authorization.phase === 'starting'
+                                  || row.view.authorization.phase === 'waiting-browser'
+                                  || row.view.authorization.phase === 'exchanging'
+                                  || row.view.authorization.phase === 'committing') ? (
+                                  <div className="dmcp-editor-actions">
+                                    {row.view.authorization.phase === 'waiting-browser' ? (
+                                      <button
+                                        type="button"
+                                        className="dmcp-action"
+                                        onClick={() => { openAuthorizationPage(row.view.authorization?.authorizationUrl ?? null) }}
+                                      >
+                                        {t('oauthOpen')}
+                                      </button>
+                                    ) : null}
+                                    <button
+                                      type="button"
+                                      className="dmcp-action"
+                                      disabled={authBusy === row.view.serverName}
+                                      onClick={() => {
+                                        const attempt = row.view.authorization
+                                        if (attempt !== null) runAuthorizationCancel(row.view.serverName, attempt.id)
+                                      }}
+                                    >
+                                      {t('oauthCancel')}
+                                    </button>
+                                  </div>
+                                ) : (
+                                  <div className="dmcp-editor-actions">
+                                    {model.writeEnabled ? (
+                                      <button
+                                        type="button"
+                                        className="dmcp-action"
+                                        disabled={authBusy === row.view.serverName}
+                                        onClick={() => { runAuthorizationStart(row.view.serverName) }}
+                                      >
+                                        {row.view.phase === 'connected' || row.view.authorization?.phase === 'authorized'
+                                          ? t('oauthReauthorize')
+                                          : t('oauthAuthorize')}
+                                      </button>
+                                    ) : null}
+                                    {model.writeEnabled && (row.view.phase === 'connected' || row.view.authorization?.phase === 'authorized') ? (
+                                      <button
+                                        type="button"
+                                        className="dmcp-action dmcp-danger"
+                                        disabled={authBusy === row.view.serverName}
+                                        onClick={() => { setSignOutArm(row.view.serverName) }}
+                                      >
+                                        {t('oauthSignOut')}
+                                      </button>
+                                    ) : null}
+                                  </div>
+                                )}
+                              {signOutArm === row.view.serverName ? (
+                                <div className="dmcp-remove">
+                                  <p className="dmcp-status">{t('oauthSignOutConfirm')}</p>
+                                  <div className="dmcp-editor-actions">
+                                    <button
+                                      type="button"
+                                      className="dmcp-action dmcp-danger"
+                                      disabled={authBusy === row.view.serverName}
+                                      onClick={() => { runAuthorizationSignOut(row.view.serverName) }}
+                                    >
+                                      {t('confirmWrite')}
+                                    </button>
+                                    <button type="button" className="dmcp-action" onClick={() => { setSignOutArm(null) }}>{t('cancel')}</button>
+                                  </div>
+                                </div>
+                              ) : null}
+                            </div>
+                          ) : null}
+                          {authError?.serverName === row.view.serverName ? (
+                            <p className="dmcp-error-text" role="alert">{authError.message}</p>
+                          ) : null}
                           {row.view.source === 'loader' && row.view.config !== null ? (
                             <div className="dmcp-editor-actions">
                               <button type="button" className="dmcp-action" onClick={() => { setEditor({ entryId: row.view.entryId, view: row.view.config }) }}>
@@ -484,8 +792,17 @@ export function McpPanelTab({ status, probe, previewPatch, writePatch, openPatch
             >
               {t('openPatchFile')}
             </button>
-            <button type="button" className="dmcp-action" onClick={() => { setEditor({ entryId: '', view: null }) }}>
-              {t('addServer')}
+            {model.sources.manager === 'service' && model.sources.managerReadable ? (
+              <button
+                type="button"
+                className="dmcp-action"
+                onClick={() => { setEditor(null); setManagerEditor({ mode: 'add', view: null }) }}
+              >
+                {t('addManagerServer')}
+              </button>
+            ) : null}
+            <button type="button" className="dmcp-action" onClick={() => { setManagerEditor(null); setEditor({ entryId: '', view: null }) }}>
+              {model.sources.manager === 'service' ? t('addStandaloneServer') : t('addServer')}
             </button>
           </div>
           {openState?.kind === 'done' ? <p className="dmcp-notice">{t('openPatchDone').replace('{file}', openState.file)}</p> : null}
@@ -504,6 +821,17 @@ export function McpPanelTab({ status, probe, previewPatch, writePatch, openPatch
               writeEnabled={model.writeEnabled}
               actions={{ previewPatch, writePatch }}
               onClose={() => { setEditor(null); reload() }}
+              onWritten={() => { reload() }}
+            />
+          ) : null}
+          {managerEditor !== null ? (
+            <ManagerServerEditor
+              t={t}
+              mode={managerEditor.mode}
+              view={managerEditor.view}
+              writeEnabled={model.writeEnabled}
+              actions={{ previewManager, writeManager }}
+              onClose={() => { setManagerEditor(null); reload() }}
               onWritten={() => { reload() }}
             />
           ) : null}

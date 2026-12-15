@@ -75,10 +75,12 @@ function server(overrides: Partial<McpServerView> = {}): McpServerView {
   return {
     serverName: 'demo',
     source: 'loader',
+    managerEntrySource: null,
     entryId: 'mcp-demo',
     transport: 'stdio',
     target: 'npx demo',
     enabled: true,
+    configured: true,
     fiberPhase: 'active',
     configuredNote: null,
     toolCount: 2,
@@ -87,6 +89,9 @@ function server(overrides: Partial<McpServerView> = {}): McpServerView {
       { name: 'mcp__demo__time', description: 'current time' },
     ],
     phase: 'connected',
+    failure: null,
+    waitingReason: null,
+    authorization: null,
     attempt: 0,
     maxAttempts: 3,
     delayMs: null,
@@ -192,9 +197,14 @@ describe('ServerEditor map rows', () => {
     headerKeys: [],
     toolCallTimeoutMs: null,
     failOnStartupError: null,
+    startupTimeoutMs: null,
+    closeTimeoutMs: null,
     reconnectEnabled: null,
     reconnectMaxAttempts: null,
+    reconnectInitialDelayMs: null,
+    reconnectMaxDelayMs: null,
     toolLoading: null,
+    oauth: null,
   }
 
   function editor(): ReactElement {

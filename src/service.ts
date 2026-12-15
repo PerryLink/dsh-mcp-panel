@@ -36,7 +36,9 @@ import { existsSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { spawn } from 'node:child_process'
 import type { Context } from '@deepseek-ai/cordis'
-import { TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol'
+import type { McpManagedServerStatus } from '@deepseek-ai/dsh-mcp-manager/types'
+import type { SettingsForms, SettingsPathOp } from '@deepseek-ai/dsh-settings'
+import { principalOf, RemoteError, TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol'
 import type {} from '@deepseek-ai/cordis-plugin-loader'
 // Type-only: activates the `ctx.jobs` Context merge; JobHooks types the
 // manager-backed probe job built below.
@@ -61,7 +63,20 @@ import {
   type ResolvedPatchOp,
 } from './patch.ts'
 import { appendPatchFragment } from './write.ts'
-import { managerProbeOf, readMcpManager } from './manager-source.ts'
+import {
+  managerAuthorizationOf,
+  managerEntryOf,
+  managerProbeOf,
+  managerRestartOf,
+  mapManagerAuthorization,
+  readMcpManager,
+} from './manager-source.ts'
+import {
+  managerEntryForAdd,
+  managerEntryForEdit,
+  parseManagerOperation,
+  redactManagerEntry,
+} from './manager-config.ts'
 import { WriteTokenStore, WRITE_TOKEN_TTL_MS, type WriteTokenFailureReason } from './token.ts'
 import { createTrialCaller, validateTrialRequest, RESOURCE_TOOL_NAMES, RESOURCE_TOOL_SET, type McpAgentRegistryFace, type McpTrialRequest } from './trial.ts'
 import { probeJob, PROBE_KIND, type ProbeOutcome, type ProbeTarget } from './probe.ts'
@@ -70,6 +85,7 @@ import { exportMcpConfigs, parseMcpConfigsImport } from './config-io.ts'
 import type { McpServerStatus, McpStatusPhase } from './upstream.ts'
 import type {
   McpCatalogEntryView,
+  McpAuthorizationView,
   McpFiberPhase,
   McpPanelSnapshot,
   McpProbeView,
@@ -78,6 +94,10 @@ import type {
   PatchPreview,
   PatchWriteResult,
   ProbeStarted,
+  RestartResult,
+  ManagerPreview,
+  ManagerWriteResult,
+  ServerActionResult,
 } from './wire.ts'
 
 declare module '@deepseek-ai/cordis' {
@@ -446,6 +466,36 @@ export class McpPanelService extends TypertRemoteService {
   }
 
   /**
+   * Record one official manager status transition. Reconnect attempts are
+   * counted from the manager's attempt counters, and the event itself marks
+   * when the panel last observed a transition (the manager list is read live
+   * by {@link status}, so only the cumulative counters need their own cache).
+   *
+   * @param serverName - manager server key.
+   * @param payload - the manager status emitted after one transition.
+   */
+  observeManagerStatus(serverName: string, payload: McpManagedServerStatus): void {
+    if (typeof serverName !== 'string' || serverName === '') return
+    if (typeof payload !== 'object' || payload === null) return
+    const record = payload as Record<string, unknown>
+    const state = record['state']
+    if (typeof state !== 'string') return
+    this.observedAt.set(serverName, Date.now())
+    const attempt = typeof record['attempt'] === 'number' && Number.isFinite(record['attempt'])
+      ? Math.floor(record['attempt'])
+      : -1
+    if ((state === 'connecting' || state === 'reconnecting') && attempt > 0) {
+      const counted = this.countedAttempts.get(serverName) ?? 0
+      if (attempt > counted) {
+        this.countedAttempts.set(serverName, attempt)
+        this.reconnects.set(serverName, (this.reconnects.get(serverName) ?? 0) + 1)
+      }
+    } else if (state === 'connected' || state === 'closed' || state === 'disabled') {
+      this.countedAttempts.set(serverName, 0)
+    }
+  }
+
+  /**
    * Assemble the current snapshot. Read-only: touches no configuration file
    * and mutates no registry. Exported on the wire by the `mcpPanel/status`
    * invocation descriptor in `./wire.ts` (registered through the package's
@@ -522,30 +572,219 @@ export class McpPanelService extends TypertRemoteService {
    * @returns the started job id and where the result lands.
    */
   probe(serverName: string): ProbeStarted {
-    const target = this.probeSpec(serverName)
-    // Manager-owned servers have no standalone client row to launch, so the
-    // probe defers to the OFFICIAL manager's own probe (which resolves
-    // credentials and templates exactly as the live instance does).
-    const managerProbe = target === undefined ? this.managerProbeFor(serverName) : undefined
-    if (target === undefined && managerProbe === undefined) {
-      throw new Error(`dsh-mcp-panel: "${serverName}" is not a configured MCP server (manager-owned, streamable-http, or stdio)`)
-    }
+    this.requireOwner()
     const jobs = this.ctx.get('jobs')
     if (jobs === undefined) {
       throw new Error('dsh-mcp-panel: ctx.jobs is not composed — the panel probe action needs a background-job registry')
     }
-    const probeFn = managerProbe
+    // Resolve the source only after the job registry exists: creating hooks
+    // can start a probe timer, so a failed registration must not leak it.
+    const hooks = this.probeJobHooks(serverName, this.config.probeTimeoutMs)
     const jobId = jobs.start({
       kind: PROBE_KIND,
       label: `mcp_probe ${serverName}`,
       // Unowned: no model completion notice, readable by the panel only.
-      run: () => target !== undefined
-        ? probeJob(target, this.config.probeTimeoutMs)
-        : managerProbeJob(probeFn as ManagerProbeFace, serverName, this.config.probeTimeoutMs),
+      run: () => hooks,
     })
     return {
       jobId,
       note: 'Probe results are panel-only: Settings → Plugins → MCP.',
+    }
+  }
+
+  /**
+   * Resolve one server's probe implementation without starting a job. Manager
+   * ownership wins over a standalone Loader row of the same name, matching
+   * the snapshot's source priority; the manager probe uses the official host
+   * validation, template expansion, and OAuth handling.
+   *
+   * @param serverName - configured namespace.
+   * @param timeoutMs - panel-side probe budget.
+   * @returns background-job hooks that settle only sanitized display facts.
+   */
+  probeJobHooks(serverName: string, timeoutMs: number): JobHooks {
+    const managerProbe = this.managerProbeFor(serverName)
+    if (managerProbe !== undefined) return managerProbeJob(managerProbe, serverName, timeoutMs)
+    const target = this.probeSpec(serverName)
+    if (target !== undefined) return probeJob(target, timeoutMs)
+    throw new Error(`dsh-mcp-panel: "${serverName}" is not a configured MCP server (manager-owned, streamable-http, or stdio)`)
+  }
+
+  /**
+   * Rebuild one manager-owned server through the official manager. This is
+   * the recovery operation for a reconnect budget that ran out; it is not a
+   * configuration write and therefore does not require `writeEnabled`.
+   *
+   * @param serverName - manager server key.
+   * @returns the rebuilt server key.
+   * @throws when the manager or its restart operation is absent, or the name
+   *   is not a manager-owned server.
+   */
+  async restart(serverName: string): Promise<RestartResult> {
+    this.requireOwner()
+    const restart = managerRestartOf(this.ctx)
+    if (restart === undefined) {
+      throw new Error('dsh-mcp-panel: @deepseek-ai/dsh-mcp-manager restart is unavailable in this profile')
+    }
+    const read = readMcpManager(this.ctx)
+    if (read.mode === 'absent' || !read.readable || !read.servers.some(server => server.name === serverName)) {
+      throw new Error(`dsh-mcp-panel: "${serverName}" is not a manager-owned MCP server — restart only applies to @deepseek-ai/dsh-mcp-manager entries`)
+    }
+    await restart(serverName)
+    return { serverName }
+  }
+
+  /**
+   * Review one manager `config.servers` operation without writing. The
+   * resulting review is secret-redacted; the token binds the operation, the
+   * manager Settings namespace, and the exact Settings revision.
+   *
+   * @param opJson - manager operation JSON (add/edit/remove/enable/disable).
+   * @returns review text, Settings namespace/revision, and a one-time token.
+   */
+  previewManager(opJson: string): ManagerPreview {
+    this.requireOwner()
+    const op = parseManagerOperation(opJson)
+    const state = this.managerSettingsState()
+    const prepared = this.prepareManagerOperation(op, state.servers)
+    const token = this.writeTokens.issue(this.managerCanonical(state.namespace, state.revision, opJson))
+    return {
+      preview: prepared.preview,
+      namespace: state.namespace,
+      revision: state.revision,
+      token: token.token,
+      tokenExpiresAt: token.expiresAt,
+    }
+  }
+
+  /**
+   * Apply one reviewed manager operation through the official Settings
+   * service. The manager adds no write method; Settings path operations
+   * preserve other servers, retain inheritance, validate against the official
+   * manager schema, and serialize with the profile's other editors.
+   *
+   * @param opJson - the same operation JSON that was previewed.
+   * @param token - preview token bound to the operation and revision.
+   * @param revision - Settings revision returned by the preview.
+   * @param sessionId - optional current session for approval routing.
+   * @returns the mutated namespace, approval path, and post-write note.
+   */
+  async writeManager(
+    opJson: string,
+    token: string,
+    revision: number,
+    sessionId: string | undefined,
+  ): Promise<ManagerWriteResult> {
+    this.requireOwner()
+    if (!this.config.writeEnabled) {
+      throw new Error(
+        'dsh-mcp-panel: manager writes are disabled (config.writeEnabled: false) — '
+        + 'enable profile writes explicitly before changing MCP manager configuration',
+      )
+    }
+    const state = this.managerSettingsState()
+    const check = this.writeTokens.consume(token, () => this.managerCanonical(state.namespace, revision, opJson))
+    if (!check.ok) throw new Error(this.tokenErrorMessage(check.reason))
+    const op = parseManagerOperation(opJson)
+    const prepared = this.prepareManagerOperation(op, state.servers)
+    const approvalPath = await this.authorizeWrite(op.kind, sessionId, `compose the MCP manager config (${op.kind})`)
+    await state.settings.mutate(state.namespace, prepared.ops, revision)
+    return {
+      namespace: state.namespace,
+      approvalPath,
+      note: 'MCP manager configuration written through @deepseek-ai/dsh-settings; the official configuration editor owns validation, locking, and rollback.',
+    }
+  }
+
+  /** Canonical token payload shared by manager preview and write. */
+  private managerCanonical(namespace: string, revision: number, opJson: string): string {
+    return JSON.stringify({ surface: 'manager', namespace, revision, opJson })
+  }
+
+  /**
+   * Read the manager row's Settings descriptor and its current `servers`
+   * dictionary. The manager's volatile `servers` path is what Settings
+   * exposes; other manager fields are not editable here.
+   */
+  private managerSettingsState(): {
+    settings: SettingsForms
+    namespace: string
+    revision: number
+    servers: Record<string, unknown>
+  } {
+    const settings = this.ctx.get('settings') as SettingsForms | undefined
+    if (settings === undefined) {
+      throw new Error('dsh-mcp-panel: ctx.settings is not composed — manager config writes need @deepseek-ai/dsh-settings')
+    }
+    const manager = managerEntryOf(this.ctx)
+    if (manager === undefined) {
+      throw new Error('dsh-mcp-panel: no @deepseek-ai/dsh-mcp-manager row is composed in this profile')
+    }
+    const descriptor = settings.describe().find(entry => entry.ns === manager.entryId)
+    if (descriptor === undefined) {
+      throw new Error(`dsh-mcp-panel: the manager Settings namespace "${manager.entryId}" is not served by this profile`)
+    }
+    const value = typeof descriptor.value === 'object' && descriptor.value !== null && !Array.isArray(descriptor.value)
+      ? descriptor.value as Record<string, unknown>
+      : {}
+    const serversValue = value['servers']
+    const servers = typeof serversValue === 'object' && serversValue !== null && !Array.isArray(serversValue)
+      ? serversValue as Record<string, unknown>
+      : {}
+    return { settings, namespace: manager.entryId, revision: descriptor.revision, servers }
+  }
+
+  /**
+   * Validate one manager operation against the current Settings dictionary and
+   * turn it into `SettingsPathOp[]` plus a redacted review. Add refuses names
+   * already owned by a manager registration or standalone client row, so the
+   * console cannot create a shadowed server.
+   */
+  private prepareManagerOperation(
+    op: ReturnType<typeof parseManagerOperation>,
+    servers: Record<string, unknown>,
+  ): { preview: string; ops: SettingsPathOp[] } {
+    if (op.kind === 'add' || op.kind === 'edit') {
+      const config = op.config
+      if (op.kind === 'add') {
+        const collision = new Set<string>(Object.keys(servers))
+        for (const entry of readMcpManager(this.ctx).servers) collision.add(entry.name)
+        for (const entry of this.ctx.loader.entries()) {
+          if (entry.options.name !== MCP_CLIENT_MODULE) continue
+          collision.add(serverNameOf(entry.options.config, `entry:${entry.options.id}`))
+        }
+        if (collision.has(op.serverName)) {
+          throw new Error(`dsh-mcp-panel: "${op.serverName}" already names a manager or standalone server — choose another serverName`)
+        }
+      } else if (servers[op.serverName] === undefined) {
+        throw new Error(`dsh-mcp-panel: manager server "${op.serverName}" is not a config.servers entry`)
+      }
+      const entry = op.kind === 'add'
+        ? managerEntryForAdd(config)
+        : managerEntryForEdit(
+            servers[op.serverName],
+            config,
+            configViewOf(servers[op.serverName], op.serverName),
+            enabledOf(servers[op.serverName]),
+          )
+      return {
+        preview: JSON.stringify({ [op.serverName]: redactManagerEntry(entry) }, null, 2),
+        ops: [{ op: 'set', path: ['servers', op.serverName], value: entry }],
+      }
+    }
+    if (servers[op.serverName] === undefined) {
+      throw new Error(`dsh-mcp-panel: manager server "${op.serverName}" is not a config.servers entry`)
+    }
+    if (op.kind === 'remove') {
+      return {
+        preview: JSON.stringify({ remove: op.serverName, previous: redactManagerEntry(servers[op.serverName] as Record<string, unknown>) }, null, 2),
+        ops: [{ op: 'unset', path: ['servers', op.serverName] }],
+      }
+    }
+    const enabled = op.kind === 'enable'
+    return {
+      preview: JSON.stringify({ [op.serverName]: { enabled } }, null, 2),
+      ops: [{ op: 'set', path: ['servers', op.serverName, 'enabled'], value: enabled }],
     }
   }
 
@@ -555,6 +794,66 @@ export class McpPanelService extends TypertRemoteService {
     if (read.mode === 'absent' || !read.readable) return undefined
     if (!read.servers.some(server => server.name === serverName)) return undefined
     return managerProbeOf(this.ctx)
+  }
+
+  /**
+   * Start explicit OAuth authorization for one manager-owned entry. This is
+   * an owner-only action that writes a credential grant, so the panel's
+   * `writeEnabled` kill switch also applies.
+   *
+   * @param serverName - manager server key.
+   * @returns the current authorization attempt (with its browser URL), or null.
+   */
+  async startAuthorization(serverName: string): Promise<McpAuthorizationView | null> {
+    this.requireOwner()
+    if (!this.config.writeEnabled) {
+      throw new Error('dsh-mcp-panel: OAuth actions are disabled while config.writeEnabled is false')
+    }
+    const authorization = managerAuthorizationOf(this.ctx)
+    if (authorization === undefined) {
+      throw new Error('dsh-mcp-panel: @deepseek-ai/dsh-mcp-manager explicit OAuth operations are unavailable')
+    }
+    return authorizationViewOf(await authorization.start(serverName))
+  }
+
+  /**
+   * Cancel one in-flight authorization attempt. Cancellation is allowed even
+   * while writes are switched off, because it stops pending work rather than
+   * starting it.
+   *
+   * @param serverName - manager server key.
+   * @param attemptId - the attempt id from the current snapshot.
+   * @returns the target server.
+   */
+  async cancelAuthorization(serverName: string, attemptId: string): Promise<ServerActionResult> {
+    this.requireOwner()
+    if (attemptId === '') throw new Error('dsh-mcp-panel: attemptId is required')
+    const authorization = managerAuthorizationOf(this.ctx)
+    if (authorization === undefined) {
+      throw new Error('dsh-mcp-panel: @deepseek-ai/dsh-mcp-manager explicit OAuth operations are unavailable')
+    }
+    await authorization.cancel(serverName, attemptId)
+    return { serverName }
+  }
+
+  /**
+   * Drain authorization and delete the local OAuth grant. The grant can be
+   * re-authorized later; client registration is retained by the manager.
+   *
+   * @param serverName - manager server key.
+   * @returns the target server.
+   */
+  async signOut(serverName: string): Promise<ServerActionResult> {
+    this.requireOwner()
+    if (!this.config.writeEnabled) {
+      throw new Error('dsh-mcp-panel: OAuth actions are disabled while config.writeEnabled is false')
+    }
+    const authorization = managerAuthorizationOf(this.ctx)
+    if (authorization === undefined) {
+      throw new Error('dsh-mcp-panel: @deepseek-ai/dsh-mcp-manager explicit OAuth operations are unavailable')
+    }
+    await authorization.signOut(serverName)
+    return { serverName }
   }
 
   /**
@@ -571,6 +870,7 @@ export class McpPanelService extends TypertRemoteService {
    * @returns the redacted fragment, target file, operation count, and token.
    */
   previewPatch(opJson: string): PatchPreview {
+    this.requireOwner()
     const resolution = this.resolveOp(opJson)
     if (!resolution.ok) throw this.issueError(resolution)
     const now = new Date()
@@ -611,6 +911,7 @@ export class McpPanelService extends TypertRemoteService {
    * @returns the applied write with audit facts.
    */
   async writePatch(opJson: string, token: string, sessionId: string | undefined): Promise<PatchWriteResult> {
+    this.requireOwner()
     if (!this.config.writeEnabled) {
       throw new Error(
         'dsh-mcp-panel: profile writes are disabled (config.writeEnabled: false, the default) — '
@@ -680,7 +981,11 @@ export class McpPanelService extends TypertRemoteService {
    * @returns the authorizing path.
    * @throws when no consent channel allows the write.
    */
-  private async authorizeWrite(kind: ResolvedPatchOp['kind'], sessionId: string | undefined): Promise<PatchWriteResult['approvalPath']> {
+  private async authorizeWrite(
+    kind: ResolvedPatchOp['kind'] | ReturnType<typeof parseManagerOperation>['kind'],
+    sessionId: string | undefined,
+    reason = `append a dsh-mcp-panel operation (${kind}) to the profile patch layer`,
+  ): Promise<PatchWriteResult['approvalPath']> {
     const approval = this.ctx.get('approval') as ApprovalSeamFace | undefined
     const agents = this.ctx.get('agents') as McpAgentRegistryFace | undefined
     const agent = sessionId === undefined || sessionId === '' ? undefined : agents?.get(sessionId)
@@ -694,7 +999,7 @@ export class McpPanelService extends TypertRemoteService {
       const outcome = await approval.request({
         agent,
         toolName: 'mcp-panel/writePatch',
-        reason: `append a dsh-mcp-panel operation (${kind}) to the profile patch layer`,
+        reason,
       })
       if (outcome === ALLOWED_ONCE) return 'harness-approval'
       if (outcome === 'rejected') throw new Error('dsh-mcp-panel: the profile write was rejected')
@@ -710,6 +1015,18 @@ export class McpPanelService extends TypertRemoteService {
       )
     }
     return 'unattended-write'
+  }
+
+  /**
+   * Refuse a non-owner Remote caller. The settings page runs as the owner;
+   * Liveshare viewers receive a distinct owner-only refusal even when the
+   * owner grants this plugin's methods. In-process callers (commands, tools)
+   * have no invocation and pass through.
+   */
+  private requireOwner(): void {
+    if (principalOf(this.ctx.invocation) !== undefined) {
+      throw new RemoteError('mcpPanel/owner-only', 'dsh-mcp-panel host management is available only to the owner', {})
+    }
   }
 
   /** Human text for one token refusal (never echoes the token or its hash). */
@@ -765,6 +1082,7 @@ export class McpPanelService extends TypertRemoteService {
    * @returns the file that was opened.
    */
   openPatchFile(): PatchOpenResult {
+    this.requireOwner()
     const candidates: PatchOpenCandidate[] = []
     for (const file of [this.patchFile(), globalPatchFile()]) {
       if (file === null) continue
@@ -800,6 +1118,7 @@ export class McpPanelService extends TypertRemoteService {
    * @returns the capped trial result.
    */
   async callTool(requestJson: string, sessionId: string | undefined): Promise<McpTrialResultWire> {
+    this.requireOwner()
     if (!this.config.trialEnabled) {
       throw new Error('dsh-mcp-panel: the tool trial console is disabled (config.trialEnabled: false)')
     }
@@ -935,13 +1254,22 @@ export class McpPanelService extends TypertRemoteService {
     if (this.passiveRunning) return
     this.passiveRunning = true
     try {
-      for (const entry of this.ctx.loader.entries()) {
-        if (entry.options.name !== MCP_CLIENT_MODULE) continue
-        const serverName = serverNameOf(entry.options.config, `entry:${entry.options.id}`)
-        const target = this.probeSpec(serverName)
-        if (target === undefined) continue
-        const outcome = await probeJob(target, this.config.probeTimeoutMs).done
-        this.probeStates.set(serverName, { state: outcome.status === 'completed' ? 'reachable' : 'unreachable', checkedAt: Date.now() })
+      // Snapshot names cover both manager-owned entries and standalone rows;
+      // removed retained records (configured: false) and registry leftovers are
+      // not configured targets and are skipped.
+      for (const server of this.status().servers) {
+        if (server.source === 'registry' || !server.configured) continue
+        let hooks: JobHooks
+        try {
+          hooks = this.probeJobHooks(server.serverName, this.config.probeTimeoutMs)
+        } catch {
+          continue
+        }
+        const outcome = await hooks.done
+        this.probeStates.set(server.serverName, {
+          state: outcome.status === 'completed' ? 'reachable' : 'unreachable',
+          checkedAt: Date.now(),
+        })
       }
     } finally {
       this.passiveRunning = false
@@ -1056,7 +1384,10 @@ export class McpPanelService extends TypertRemoteService {
 }
 
 /** Structural face of the manager's public `probe` operation. */
-type ManagerProbeFace = (name: string, options: { signal?: AbortSignal }) => Promise<unknown>
+type ManagerProbeFace = (
+  name: string,
+  options: { signal?: AbortSignal; timeoutMs?: number; maxPages?: number; maxToolNames?: number },
+) => Promise<unknown>
 
 /** Read one plain field from an unvalidated probe payload. */
 function probeField(payload: unknown, key: string): unknown {
@@ -1099,7 +1430,7 @@ function managerProbeJob(probe: ManagerProbeFace, serverName: string, timeoutMs:
   const timer = setTimeout(() => { controller.abort() }, timeoutMs)
   timer.unref?.()
   const done = Promise.resolve()
-    .then(() => probe(serverName, { signal: controller.signal }))
+    .then(() => probe(serverName, { signal: controller.signal, timeoutMs }))
     .then(result => managerProbeOutcome(result, timeoutMs))
     .catch((error: unknown): ProbeOutcome => ({ status: 'failed', detail: sanitizeError(error) }))
     .finally(() => { clearTimeout(timer) })
@@ -1111,6 +1442,23 @@ function agentsOf(ctx: Context): McpAgentRegistryFace | undefined {
   const agents = ctx.get('agents')
   if (typeof agents !== 'object' || agents === null) return undefined
   return agents as McpAgentRegistryFace
+}
+
+/** Read the manager entry's durable enabled intent, defaulting to enabled. */
+function enabledOf(entry: unknown): boolean {
+  if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) return true
+  const enabled = (entry as Record<string, unknown>)['enabled']
+  return typeof enabled === 'boolean' ? enabled : true
+}
+
+/** Sanitize the manager's explicit-authorization result for the wire. */
+function authorizationViewOf(raw: unknown): McpAuthorizationView | null {
+  const view = mapManagerAuthorization(raw)
+  if (view === null) return null
+  return {
+    ...view,
+    lastError: view.lastError === null ? null : sanitizeError(view.lastError),
+  }
 }
 
 export default McpPanelService

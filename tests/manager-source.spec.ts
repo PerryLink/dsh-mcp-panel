@@ -85,13 +85,15 @@ describe('C2 data-source priority', () => {
     expect(web.toolCount).toBe(4)
     // The on-demand loading policy is a visible config fact (#65).
     expect(web.configuredNote).toContain('tools on demand')
-    // Secret VALUES never cross into the snapshot: only the key list of headers.
-    expect(web.config).toBeNull()
+    // Secret VALUES never cross into the snapshot: the config view carries
+    // header key names only, never their values.
+    expect(web.config?.headerKeys).toEqual(['Authorization'])
+    expect(web.config?.url).toBe('http://localhost:3000/mcp')
     expect(JSON.stringify(snapshot)).not.toContain('super-secret')
 
     const cli = byName.get('cli')!
     expect(cli.enabled).toBe(false)
-    expect(cli.phase).toBe('unknown')
+    expect(cli.phase).toBe('disabled')
 
     const plugin = byName.get('plugin-srv')!
     expect(plugin.transport).toBe('unknown')

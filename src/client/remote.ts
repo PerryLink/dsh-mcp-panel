@@ -13,10 +13,15 @@ import { MCP_PANEL_INVOCATIONS } from '../wire.ts'
 import type {
   McpPanelSnapshot,
   McpTrialResultWire,
+  ManagerPreview,
+  ManagerWriteResult,
+  McpAuthorizationView,
   PatchOpenResult,
   PatchPreview,
   PatchWriteResult,
   ProbeStarted,
+  RestartResult,
+  ServerActionResult,
 } from '../wire.ts'
 
 declare module '@deepseek-ai/dsh-typert-protocol' {
@@ -25,6 +30,18 @@ declare module '@deepseek-ai/dsh-typert-protocol' {
     status: () => Promise<RemoteResult<McpPanelSnapshot>>
     /** Start a one-shot connectivity probe of one streamable-http server. */
     probe: (serverName: string) => Promise<RemoteResult<ProbeStarted>>
+    /** Rebuild one manager-owned server with a fresh reconnect budget. */
+    restart: (serverName: string) => Promise<RemoteResult<RestartResult>>
+    /** Review one manager `config.servers` operation (no write). */
+    previewManager: (opJson: string) => Promise<RemoteResult<ManagerPreview>>
+    /** Apply one reviewed manager operation through Settings. */
+    writeManager: (opJson: string, token: string, revision: number, sessionId?: string) => Promise<RemoteResult<ManagerWriteResult>>
+    /** Start explicit manager OAuth authorization. */
+    startAuthorization: (serverName: string) => Promise<RemoteResult<McpAuthorizationView | null>>
+    /** Cancel one in-flight manager authorization attempt. */
+    cancelAuthorization: (serverName: string, attemptId: string) => Promise<RemoteResult<ServerActionResult>>
+    /** Sign out of a manager OAuth server. */
+    signOut: (serverName: string) => Promise<RemoteResult<ServerActionResult>>
     /** Render one CRUD operation as its patch fragment (no write). */
     previewPatch: (opJson: string) => Promise<RemoteResult<PatchPreview>>
     /** Token-bound, consent-gated append of one CRUD operation to the profile patch layer. */
@@ -37,6 +54,12 @@ declare module '@deepseek-ai/dsh-typert-protocol' {
   interface TypertRemoteMap {
     'mcpPanel/status': () => Promise<RemoteResult<McpPanelSnapshot>>
     'mcpPanel/probe': (serverName: string) => Promise<RemoteResult<ProbeStarted>>
+    'mcpPanel/restart': (serverName: string) => Promise<RemoteResult<RestartResult>>
+    'mcpPanel/previewManager': (opJson: string) => Promise<RemoteResult<ManagerPreview>>
+    'mcpPanel/writeManager': (opJson: string, token: string, revision: number, sessionId?: string) => Promise<RemoteResult<ManagerWriteResult>>
+    'mcpPanel/startAuthorization': (serverName: string) => Promise<RemoteResult<McpAuthorizationView | null>>
+    'mcpPanel/cancelAuthorization': (serverName: string, attemptId: string) => Promise<RemoteResult<ServerActionResult>>
+    'mcpPanel/signOut': (serverName: string) => Promise<RemoteResult<ServerActionResult>>
     'mcpPanel/previewPatch': (opJson: string) => Promise<RemoteResult<PatchPreview>>
     'mcpPanel/writePatch': (opJson: string, token: string, sessionId?: string) => Promise<RemoteResult<PatchWriteResult>>
     'mcpPanel/openPatchFile': () => Promise<RemoteResult<PatchOpenResult>>

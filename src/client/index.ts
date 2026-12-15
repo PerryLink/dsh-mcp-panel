@@ -39,10 +39,15 @@ import type { RemoteResult } from '@deepseek-ai/dsh-typert-protocol'
 import type {
   McpPanelSnapshot,
   McpTrialResultWire,
+  ManagerPreview,
+  ManagerWriteResult,
+  McpAuthorizationView,
   PatchOpenResult,
   PatchPreview,
   PatchWriteResult,
   ProbeStarted,
+  RestartResult,
+  ServerActionResult,
 } from '../wire.ts'
 
 export type { McpPanelTabInjected, McpPanelTabProps } from './McpPanelTab.tsx'
@@ -123,14 +128,65 @@ export async function apply(ctx: ClientContext): Promise<void> {
       unwrap<McpPanelSnapshot>(await scope.remote.mcpPanel.status(), 'status')
     const probe: McpPanelTabInjected['probe'] = async (serverName) =>
       unwrap<ProbeStarted>(await scope.remote.mcpPanel.probe(serverName), 'probe')
+    const restart: McpPanelTabInjected['restart'] = async (serverName) =>
+      unwrap<RestartResult>(await scope.remote.mcpPanel.restart(serverName), 'restart')
     const previewPatch: McpPanelTabInjected['previewPatch'] = async (opJson) =>
       unwrap<PatchPreview>(await scope.remote.mcpPanel.previewPatch(opJson), 'previewPatch')
     const writePatch: McpPanelTabInjected['writePatch'] = async (opJson, token) =>
       unwrap<PatchWriteResult>(await scope.remote.mcpPanel.writePatch(opJson, token, currentSessionId(scope.get('sessions'))), 'writePatch')
+    const previewManager: McpPanelTabInjected['previewManager'] = async (opJson) =>
+      unwrap<ManagerPreview>(await scope.remote.mcpPanel.previewManager(opJson), 'previewManager')
+    const writeManager: McpPanelTabInjected['writeManager'] = async (opJson, token, revision) =>
+      unwrap<ManagerWriteResult>(await scope.remote.mcpPanel.writeManager(opJson, token, revision, currentSessionId(scope.get('sessions'))), 'writeManager')
+    const startAuthorization: McpPanelTabInjected['startAuthorization'] = async (serverName) =>
+      unwrap<McpAuthorizationView | null>(await scope.remote.mcpPanel.startAuthorization(serverName), 'startAuthorization')
+    const cancelAuthorization: McpPanelTabInjected['cancelAuthorization'] = async (serverName, attemptId) =>
+      unwrap<ServerActionResult>(await scope.remote.mcpPanel.cancelAuthorization(serverName, attemptId), 'cancelAuthorization')
+    const signOut: McpPanelTabInjected['signOut'] = async (serverName) =>
+      unwrap<ServerActionResult>(await scope.remote.mcpPanel.signOut(serverName), 'signOut')
     const openPatchFile: McpPanelTabInjected['openPatchFile'] = async () =>
       unwrap<PatchOpenResult>(await scope.remote.mcpPanel.openPatchFile(), 'openPatchFile')
     const callTool: McpPanelTabInjected['callTool'] = async (requestJson) =>
       unwrap<McpTrialResultWire>(await scope.remote.mcpPanel.callTool(requestJson, currentSessionId(scope.get('sessions'))), 'callTool')
+
+    // Manager status is runtime state that official Connectors also follows
+    // through the manager Remote stream. Re-read this panel's snapshot on each
+    // list; connector-only fields (tool inventory, probes) still need the
+    // snapshot read, so streaming the whole snapshot would duplicate them.
+    const watchManager: McpPanelTabInjected['watchManager'] = (onChange) => {
+      const remote = scope.remote as typeof scope.remote & {
+        mcpManager?: { watch?: (signal?: AbortSignal) => AsyncIterable<unknown> }
+        $stream?: (options: {
+          name: string
+          open: (signal: AbortSignal) => AsyncIterable<unknown>
+          ended: () => Error
+        }) => { [Symbol.asyncIterator](): AsyncIterator<{ accept?: () => void }>; dispose?: () => Promise<void> }
+      }
+      const manager = remote.mcpManager
+      if (manager?.watch === undefined || remote.$stream === undefined) return () => undefined
+      const stream = remote.$stream({
+        name: 'MCP manager',
+        open: (signal: AbortSignal) => manager.watch!(signal),
+        ended: () => new Error('MCP manager stream ended'),
+      })
+      let disposed = false
+      void (async () => {
+        try {
+          for await (const item of stream) {
+            if (disposed) break
+            item.accept?.()
+            onChange()
+          }
+        } catch {
+          // The panel still has optional polling, and a later mount can reopen
+          // the stream; a carrier loss must not break the settings tab.
+        }
+      })()
+      return () => {
+        disposed = true
+        void stream.dispose?.()
+      }
+    }
 
     /**
      * Register the tab into one slot. Unknown or not-yet-declared slots throw
@@ -146,7 +202,12 @@ export async function apply(ctx: ClientContext): Promise<void> {
           order: 30,
           label: () => t('tab'),
           locale: NS,
-          inject: (): McpPanelTabInjected => ({ status, probe, previewPatch, writePatch, openPatchFile, callTool }),
+          inject: (): McpPanelTabInjected => ({
+            status, probe, restart, watchManager,
+            previewPatch, writePatch, previewManager, writeManager,
+            startAuthorization, cancelAuthorization, signOut,
+            openPatchFile, callTool,
+          }),
         }, McpPanelTab)
       } catch (error) {
         try {

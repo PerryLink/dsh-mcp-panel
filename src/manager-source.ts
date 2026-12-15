@@ -21,7 +21,12 @@
  */
 
 import type { Context } from '@deepseek-ai/cordis'
-import type { McpConnectionPhase } from './wire.ts'
+import type {
+  McpAuthorizationView,
+  McpConnectionFailure,
+  McpConnectionPhase,
+  McpConnectionWaitReason,
+} from './wire.ts'
 
 /** Exact Loader module name of the official MCP server manager. */
 export const MCP_MANAGER_MODULE = '@deepseek-ai/dsh-mcp-manager'
@@ -42,6 +47,10 @@ export interface McpManagerStatusFacts {
   readonly maxAttempts: number
   /** Backoff delay while reconnecting; null otherwise or unknown. */
   readonly delayMs: number | null
+  /** Terminal failure reason, or null when the state is not a terminal failure. */
+  readonly failure: McpConnectionFailure | null
+  /** Why an OAuth entry waits for explicit authorization, or null. */
+  readonly waitingReason: McpConnectionWaitReason | null
   /** Manager/client diagnostic text (unsanitized; display layers sanitize). */
   readonly lastError: string | null
   /** Epoch ms of the last successful connect; null when unknown. */
@@ -66,6 +75,8 @@ export interface McpManagerServerRow {
   readonly entry: unknown
   /** Current manager status facts; null when the manager reports none. */
   readonly status: McpManagerStatusFacts | null
+  /** Current explicit OAuth authorization attempt, when the manager reports one. */
+  readonly authorization: McpAuthorizationView | null
 }
 
 /** How this process reached manager-owned servers. */
@@ -99,6 +110,20 @@ interface ManagerServiceFace {
   list?: () => unknown
   config?: { servers?: unknown }
   probe?: unknown
+  restart?: unknown
+  startAuthorization?: unknown
+  cancelAuthorization?: unknown
+  signOut?: unknown
+}
+
+/** One manager-name namespace declaration from the Loader, used for Settings writes. */
+export interface McpManagerEntryInfo {
+  /** Settings namespace / Loader row id of the manager entry. */
+  readonly entryId: string
+  /** Whether the manager row itself is switched off. */
+  readonly disabled: boolean
+  /** Raw manager entry config as composed by the Loader. */
+  readonly config: unknown
 }
 
 /** Read one plain object field without trusting the value's type. */
@@ -150,6 +175,8 @@ function factsOf(overrides: Partial<McpManagerStatusFacts> & Pick<McpManagerStat
     attempt: -1,
     maxAttempts: -1,
     delayMs: null,
+    failure: null,
+    waitingReason: null,
     lastError: null,
     connectedAt: null,
     toolCount: null,
@@ -197,13 +224,18 @@ export function mapManagerStatus(raw: unknown, now: number, entry: unknown): Mcp
       })
     }
     case 'disabled':
-      return factsOf({ phase: 'unknown', enabled: false })
+      return factsOf({ phase: 'disabled', enabled: false })
     case 'closed':
       return factsOf({ phase: 'disposed', enabled })
     case 'waiting-credentials':
-      return factsOf({ phase: 'waiting', lastError: textField(raw, 'lastError'), enabled: enabled ?? true })
+      return factsOf({ phase: 'waiting-credentials', lastError: textField(raw, 'lastError'), enabled: enabled ?? true })
     case 'waiting-authorization':
-      return factsOf({ phase: 'waiting', lastError: textField(raw, 'lastError'), enabled: enabled ?? true })
+      return factsOf({
+        phase: 'waiting-authorization',
+        waitingReason: waitReasonOf(raw),
+        lastError: textField(raw, 'lastError'),
+        enabled: enabled ?? true,
+      })
     case 'failed': {
       const reason = textField(raw, 'reason')
       if (reason === 'load' || reason === 'cleanup') {
@@ -212,17 +244,64 @@ export function mapManagerStatus(raw: unknown, now: number, entry: unknown): Mcp
           ? textField(raw, 'lastError')
           : textField(result, 'cleanupError')
             ?? (field(result, 'closeConfirmed') === false ? 'transport closure was not confirmed' : 'cleanup did not complete')
-        return factsOf({ phase: 'unknown', mountFailed: true, lastError: detail, enabled: enabled ?? true })
+        return factsOf({
+          phase: 'failed',
+          failure: reason,
+          mountFailed: true,
+          lastError: detail,
+          enabled: enabled ?? true,
+        })
       }
       const lastError = textField(raw, 'lastError')
         ?? (reason === 'unclosed-generation'
           ? 'transport closure or local cleanup was not confirmed'
           : reason === 'reconnect-disabled' ? 'connection lost with reconnect disabled' : null)
-      return factsOf({ phase: 'exhausted', lastError, enabled: enabled ?? true })
+      if (reason === 'gave-up') {
+        return factsOf({ phase: 'exhausted', failure: 'gave-up', lastError, enabled: enabled ?? true })
+      }
+      if (reason === 'reconnect-disabled' || reason === 'unclosed-generation') {
+        return factsOf({ phase: 'failed', failure: reason, lastError, enabled: enabled ?? true })
+      }
+      return factsOf({ phase: 'failed', lastError, enabled: enabled ?? true })
     }
     default:
       return factsOf({ phase: 'unknown', enabled })
   }
+}
+
+/** Known explicit-authorization phases exposed by the manager list view. */
+const AUTH_PHASES: ReadonlySet<string> = new Set([
+  'starting', 'waiting-browser', 'exchanging', 'committing', 'authorized', 'cancelled', 'failed',
+])
+
+/**
+ * Project one manager `authorization` value onto the panel vocabulary. A
+ * malformed value is omitted rather than allowed to poison the strict wire
+ * codec; the authorization attempt is optional and temporary.
+ *
+ * @param raw - unvalidated `authorization` field from a manager list view.
+ * @returns the sanitized-shape attempt, or null.
+ */
+export function mapManagerAuthorization(raw: unknown): McpAuthorizationView | null {
+  if (!isRecord(raw)) return null
+  const id = textField(raw, 'id')
+  const phase = textField(raw, 'phase')
+  if (id === null || phase === null || !AUTH_PHASES.has(phase)) return null
+  return {
+    id,
+    phase: phase as McpAuthorizationView['phase'],
+    authorizationUrl: textField(raw, 'authorizationUrl'),
+    lastError: textField(raw, 'lastError'),
+  }
+}
+
+/** Map the official OAuth wait reason, or null when absent/unknown. */
+function waitReasonOf(raw: unknown): McpConnectionWaitReason | null {
+  const reason = textField(raw, 'reason')
+  return reason === 'missing' || reason === 'expired' || reason === 'binding'
+    || reason === 'rejected' || reason === 'scope'
+    ? reason
+    : null
 }
 
 /** Read the configured `servers` dictionary of a manager-shaped config. */
@@ -268,6 +347,7 @@ interface PendingRow {
   entrySource: McpManagerEntrySource
   entry: unknown
   status: McpManagerStatusFacts | null
+  authorization: McpAuthorizationView | null
 }
 
 /** Build rows from the manager service: configured entries, then listed registrations. */
@@ -295,7 +375,7 @@ function readServiceRows(
   }
   if (dictionary !== undefined) {
     for (const [name, entry] of Object.entries(dictionary)) {
-      byName.set(name, { name, configured: true, entrySource: 'config', entry, status: null })
+      byName.set(name, { name, configured: true, entrySource: 'config', entry, status: null, authorization: null })
     }
   }
   try {
@@ -312,6 +392,7 @@ function readServiceRows(
           entrySource: existing?.entrySource ?? 'registered',
           entry: existing?.entry,
           status: mapManagerStatus(field(view, 'status'), now, existing?.entry),
+          authorization: mapManagerAuthorization(field(view, 'authorization')),
         })
       }
     }
@@ -376,6 +457,7 @@ export function readMcpManager(ctx: Context): McpManagerRead {
           // A disabled manager row unmounts its whole fleet: that is a real
           // "disposed" fact, not a guess.
           status: entry.disabled ? factsOf({ phase: 'disposed', enabled: false }) : null,
+          authorization: null,
         })
       }
     } else if (entry.options.name === MCP_MANAGER_SERVER_MODULE) {
@@ -388,6 +470,7 @@ export function readMcpManager(ctx: Context): McpManagerRead {
         entrySource: 'server-row',
         entry: entry.disabled && isRecord(config) ? { ...config, enabled: false } : config,
         status: entry.disabled ? factsOf({ phase: 'disposed', enabled: false }) : null,
+        authorization: null,
       })
     }
   }
@@ -403,12 +486,29 @@ export function readMcpManager(ctx: Context): McpManagerRead {
   return { mode: 'loader', readable, servers: sortRows(readLoaderRows(managerRowEntries, serverRowEntries)) }
 }
 
+/**
+ * Locate the manager row that owns the `config.servers` dictionary.
+ * Settings exposes that row under its Loader id, which is also the settings
+ * namespace a manager write needs; rows can be disabled and absent from the
+ * live service, so the Loader remains the source for the namespace identity.
+ *
+ * @param ctx - host context carrying the Loader.
+ * @returns the manager row info, or undefined when no manager row is composed.
+ */
+export function managerEntryOf(ctx: Context): McpManagerEntryInfo | undefined {
+  for (const entry of loaderEntries(ctx)) {
+    if (entry.options.name !== MCP_MANAGER_MODULE) continue
+    return { entryId: entry.options.id, disabled: entry.disabled, config: entry.options.config }
+  }
+  return undefined
+}
+
 /** Sort rows by server name for deterministic snapshots. */
 function sortRows(rows: readonly PendingRow[]): McpManagerServerRow[] {
   return [...rows]
     .filter(row => row.name !== '')
     .sort((left, right) => left.name < right.name ? -1 : 1)
-    .map(({ name, configured, entrySource, entry, status }) => ({ name, configured, entrySource, entry, status }))
+    .map(({ name, configured, entrySource, entry, status, authorization }) => ({ name, configured, entrySource, entry, status, authorization }))
 }
 
 /**
@@ -418,10 +518,62 @@ function sortRows(rows: readonly PendingRow[]): McpManagerServerRow[] {
  * @param ctx - host context.
  * @returns a structural probe function, or undefined.
  */
-export function managerProbeOf(ctx: Context): ((name: string, options: { signal?: AbortSignal }) => Promise<unknown>) | undefined {
+export function managerProbeOf(
+  ctx: Context,
+): ((name: string, options: { signal?: AbortSignal; timeoutMs?: number; maxPages?: number; maxToolNames?: number }) => Promise<unknown>) | undefined {
   const service = serviceOf(ctx, 'mcpManager')
   if (service === null || (typeof service !== 'object' && typeof service !== 'function')) return undefined
   const probe = (service as ManagerServiceFace).probe
   if (typeof probe !== 'function') return undefined
-  return (name, options) => (probe as (name: string, options: { signal?: AbortSignal }) => Promise<unknown>).call(service, name, options)
+  return (name, options) => (probe as (
+    name: string,
+    options: { signal?: AbortSignal; timeoutMs?: number; maxPages?: number; maxToolNames?: number },
+  ) => Promise<unknown>).call(service, name, options)
+}
+
+/**
+ * The manager's public `restart` operation for one server, or undefined when
+ * the service is absent or does not expose it.
+ *
+ * @param ctx - host context.
+ * @returns the restart function, or undefined.
+ */
+export function managerRestartOf(ctx: Context): ((name: string) => Promise<void>) | undefined {
+  const service = serviceOf(ctx, 'mcpManager')
+  if (service === null || (typeof service !== 'object' && typeof service !== 'function')) return undefined
+  const restart = (service as ManagerServiceFace).restart
+  if (typeof restart !== 'function') return undefined
+  return (name) => (restart as (name: string) => Promise<void>).call(service, name)
+}
+
+/** Manager-owned explicit OAuth operations, feature-detected. */
+export interface ManagerAuthorizationFace {
+  /** Start explicit authorization for one configured/registered OAuth entry. */
+  readonly start: (name: string) => Promise<unknown>
+  /** Cancel one selected authorization attempt. */
+  readonly cancel: (name: string, attemptId: string) => Promise<void>
+  /** Drain authorization and delete the local grant; client registration remains. */
+  readonly signOut: (name: string) => Promise<void>
+}
+
+/**
+ * The manager's Host-only OAuth operations. The browser never names an
+ * arbitrary server directly to the manager; this panel currently exposes them
+ * behind its own owner-only Remote surface.
+ *
+ * @param ctx - host context.
+ * @returns the operations, or undefined when the manager lacks them.
+ */
+export function managerAuthorizationOf(ctx: Context): ManagerAuthorizationFace | undefined {
+  const service = serviceOf(ctx, 'mcpManager')
+  if (service === null || (typeof service !== 'object' && typeof service !== 'function')) return undefined
+  const face = service as ManagerServiceFace
+  if (typeof face.startAuthorization !== 'function'
+    || typeof face.cancelAuthorization !== 'function'
+    || typeof face.signOut !== 'function') return undefined
+  return {
+    start: (name) => (face.startAuthorization as (name: string) => Promise<unknown>).call(service, name),
+    cancel: (name, attemptId) => (face.cancelAuthorization as (name: string, attemptId: string) => Promise<void>).call(service, name, attemptId),
+    signOut: (name) => (face.signOut as (name: string) => Promise<void>).call(service, name),
+  }
 }

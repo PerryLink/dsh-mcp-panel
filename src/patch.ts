@@ -38,6 +38,20 @@ export const MCP_CLIENT_MODULE = '@deepseek-ai/dsh-mcp-client'
 /** The official client's `serverName` contract: `[A-Za-z0-9_-]{1,32}`. */
 const SERVER_NAME_PATTERN = /^[A-Za-z0-9_-]{1,32}$/u
 
+/** OAuth configuration accepted by the official MCP client (input form). */
+export interface McpServerOAuthInput {
+  /** Stable `mcp-client/<id>` grant address, unique per managed entry. */
+  credentialKey: string
+  /** Optional pre-registered public client. */
+  clientId?: string
+  /** Optional requested scope. */
+  scope?: string
+  /** Optional per-request authorization timeout. */
+  requestTimeoutMs?: number
+  /** Optional browser-interaction timeout. */
+  authorizationTimeoutMs?: number
+}
+
 /** Wire-shaped complete server config the editor submits (JSON only). */
 export interface McpServerConfigInput {
   /** Stable local namespace for model-facing tool names. */
@@ -56,12 +70,22 @@ export interface McpServerConfigInput {
   toolCallTimeoutMs?: number
   /** Fail plugin activation when initial connect/sync fails. */
   failOnStartupError?: boolean
+  /** Per-attempt startup budget in milliseconds. */
+  startupTimeoutMs?: number
+  /** Transport/local-cleanup budget in milliseconds. */
+  closeTimeoutMs?: number
   /** Whether automatic reconnect is enabled. */
   reconnectEnabled?: boolean
   /** Consecutive failed attempts per outage before giving up. */
   reconnectMaxAttempts?: number
+  /** Initial reconnect backoff in milliseconds. */
+  reconnectInitialDelayMs?: number
+  /** Ceiling for reconnect backoff in milliseconds. */
+  reconnectMaxDelayMs?: number
   /** Tool loading policy: `on-demand` keeps the server's tools out of lists until an agent loads them (0.3 host line). */
   toolLoading?: 'eager' | 'on-demand'
+  /** OAuth configuration, or null to remove it; omitted preserves the raw value on edit. */
+  oauth?: McpServerOAuthInput | null
   /** env entries to ADD or REPLACE (values are written literally). */
   env?: Record<string, string>
   /** env keys whose raw values must be preserved from the existing row. */
@@ -95,7 +119,7 @@ export interface PreservedValues {
 /** One validation error, code + human text (client localizes the code). */
 export interface McpConfigIssue {
   /** Stable error code (locale keys derive from it). */
-  code: 'serverName-required' | 'serverName-format' | 'transport-required' | 'transport-unknown' | 'command-required' | 'url-required' | 'url-invalid' | 'timeout-invalid' | 'reconnect-invalid' | 'toolLoading-invalid' | 'env-key-invalid' | 'header-key-invalid' | 'config-malformed'
+  code: 'serverName-required' | 'serverName-format' | 'transport-required' | 'transport-unknown' | 'command-required' | 'url-required' | 'url-invalid' | 'timeout-invalid' | 'startup-timeout-invalid' | 'close-timeout-invalid' | 'reconnect-invalid' | 'reconnect-delay-invalid' | 'toolLoading-invalid' | 'oauth-invalid' | 'oauth-transport' | 'oauth-authorization-header' | 'env-key-invalid' | 'header-key-invalid' | 'config-malformed'
   /** English explanation (fallback text on every surface). */
   text: string
 }
@@ -147,9 +171,25 @@ export function validateServerConfig(input: unknown): McpConfigValidation {
   if (timeout !== undefined && (!Number.isInteger(timeout) || (timeout as number) < 1)) {
     issues.push({ code: 'timeout-invalid', text: 'toolCallTimeoutMs must be a positive integer.' })
   }
+  const startupTimeout = value['startupTimeoutMs']
+  if (startupTimeout !== undefined && (!Number.isInteger(startupTimeout) || (startupTimeout as number) < 1)) {
+    issues.push({ code: 'startup-timeout-invalid', text: 'startupTimeoutMs must be a positive integer.' })
+  }
+  const closeTimeout = value['closeTimeoutMs']
+  if (closeTimeout !== undefined && (!Number.isInteger(closeTimeout) || (closeTimeout as number) < 1)) {
+    issues.push({ code: 'close-timeout-invalid', text: 'closeTimeoutMs must be a positive integer.' })
+  }
   const reconnectAttempts = value['reconnectMaxAttempts']
   if (reconnectAttempts !== undefined && (!Number.isInteger(reconnectAttempts) || (reconnectAttempts as number) < 1)) {
     issues.push({ code: 'reconnect-invalid', text: 'reconnectMaxAttempts must be a positive integer.' })
+  }
+  const reconnectInitialDelay = value['reconnectInitialDelayMs']
+  if (reconnectInitialDelay !== undefined && (!Number.isInteger(reconnectInitialDelay) || (reconnectInitialDelay as number) < 1)) {
+    issues.push({ code: 'reconnect-delay-invalid', text: 'reconnectInitialDelayMs must be a positive integer.' })
+  }
+  const reconnectMaxDelay = value['reconnectMaxDelayMs']
+  if (reconnectMaxDelay !== undefined && (!Number.isInteger(reconnectMaxDelay) || (reconnectMaxDelay as number) < 1)) {
+    issues.push({ code: 'reconnect-delay-invalid', text: 'reconnectMaxDelayMs must be a positive integer.' })
   }
   const toolLoading = value['toolLoading']
   if (toolLoading !== undefined && toolLoading !== 'eager' && toolLoading !== 'on-demand') {
@@ -170,6 +210,46 @@ export function validateServerConfig(input: unknown): McpConfigValidation {
   }
   checkMap(value['env'], 'env-key-invalid', 'env')
   checkMap(value['headers'], 'header-key-invalid', 'headers')
+  const oauthRaw = value['oauth']
+  let oauth: McpServerOAuthInput | null | undefined
+  if (oauthRaw === null) {
+    oauth = null
+  } else if (oauthRaw !== undefined) {
+    if (transport === 'stdio') {
+      issues.push({ code: 'oauth-transport', text: 'OAuth is available only on streamable-http servers.' })
+    }
+    if (typeof oauthRaw !== 'object' || Array.isArray(oauthRaw)) {
+      issues.push({ code: 'oauth-invalid', text: 'oauth must be an object or null.' })
+    } else {
+      const candidate = oauthRaw as Record<string, unknown>
+      const credentialKey = candidate['credentialKey']
+      if (typeof credentialKey !== 'string' || !credentialKey.startsWith('mcp-client/')) {
+        issues.push({ code: 'oauth-invalid', text: 'oauth.credentialKey must be a stable "mcp-client/<id>" key.' })
+      }
+      for (const field of ['clientId', 'scope'] as const) {
+        if (candidate[field] !== undefined && typeof candidate[field] !== 'string') {
+          issues.push({ code: 'oauth-invalid', text: `oauth.${field} must be a string.` })
+        }
+      }
+      for (const field of ['requestTimeoutMs', 'authorizationTimeoutMs'] as const) {
+        if (candidate[field] !== undefined && (!Number.isInteger(candidate[field]) || (candidate[field] as number) < 1)) {
+          issues.push({ code: 'oauth-invalid', text: `oauth.${field} must be a positive integer.` })
+        }
+      }
+      const headersValue = value['headers']
+      if (typeof headersValue === 'object' && headersValue !== null && !Array.isArray(headersValue)
+        && Object.keys(headersValue as Record<string, unknown>).some(name => name.toLowerCase() === 'authorization')) {
+        issues.push({ code: 'oauth-authorization-header', text: 'OAuth cannot be combined with an Authorization header.' })
+      }
+      oauth = {
+        credentialKey: String(credentialKey),
+        ...typeof candidate['clientId'] === 'string' && candidate['clientId'] !== '' ? { clientId: candidate['clientId'] } : {},
+        ...typeof candidate['scope'] === 'string' && candidate['scope'] !== '' ? { scope: candidate['scope'] } : {},
+        ...Number.isInteger(candidate['requestTimeoutMs']) ? { requestTimeoutMs: candidate['requestTimeoutMs'] as number } : {},
+        ...Number.isInteger(candidate['authorizationTimeoutMs']) ? { authorizationTimeoutMs: candidate['authorizationTimeoutMs'] as number } : {},
+      }
+    }
+  }
   if (issues.length > 0) return { ok: false, issues }
   const checkedTransport = transport as 'stdio' | 'streamable-http'
   return {
@@ -182,10 +262,15 @@ export function validateServerConfig(input: unknown): McpConfigValidation {
       ...typeof value['cwd'] === 'string' && value['cwd'] !== '' ? { cwd: value['cwd'] } : {},
       ...checkedTransport === 'streamable-http' && typeof value['url'] === 'string' ? { url: value['url'] } : {},
       ...Number.isInteger(timeout) && (timeout as number) > 0 ? { toolCallTimeoutMs: timeout as number } : {},
-      ...value['failOnStartupError'] === true ? { failOnStartupError: true } : {},
-      ...value['reconnectEnabled'] === false ? { reconnectEnabled: false } : {},
+      ...typeof value['failOnStartupError'] === 'boolean' ? { failOnStartupError: value['failOnStartupError'] } : {},
+      ...Number.isInteger(startupTimeout) && (startupTimeout as number) > 0 ? { startupTimeoutMs: startupTimeout as number } : {},
+      ...Number.isInteger(closeTimeout) && (closeTimeout as number) > 0 ? { closeTimeoutMs: closeTimeout as number } : {},
+      ...typeof value['reconnectEnabled'] === 'boolean' ? { reconnectEnabled: value['reconnectEnabled'] } : {},
       ...Number.isInteger(reconnectAttempts) && (reconnectAttempts as number) > 0 ? { reconnectMaxAttempts: reconnectAttempts as number } : {},
+      ...Number.isInteger(reconnectInitialDelay) && (reconnectInitialDelay as number) > 0 ? { reconnectInitialDelayMs: reconnectInitialDelay as number } : {},
+      ...Number.isInteger(reconnectMaxDelay) && (reconnectMaxDelay as number) > 0 ? { reconnectMaxDelayMs: reconnectMaxDelay as number } : {},
       ...toolLoading === 'eager' || toolLoading === 'on-demand' ? { toolLoading } : {},
+      ...(oauth === undefined ? {} : { oauth }),
       ...typeof value['env'] === 'object' && value['env'] !== null ? { env: value['env'] as Record<string, string> } : {},
       ...Array.isArray(value['keepEnv']) ? { keepEnv: value['keepEnv'].filter((entry): entry is string => typeof entry === 'string') } : {},
       ...typeof value['headers'] === 'object' && value['headers'] !== null ? { headers: value['headers'] as Record<string, string> } : {},
@@ -256,14 +341,36 @@ export function mergeServerConfig(raw: unknown, input: McpServerConfigInput, vie
   const failFast = unchanged(input.failOnStartupError, view.failOnStartupError)
     ? rawBoolean(raw, 'failOnStartupError') : input.failOnStartupError
   if (failFast === true) merged['failOnStartupError'] = true
+  const startupTimeout = unchanged(input.startupTimeoutMs, view.startupTimeoutMs)
+    ? rawNumber(raw, 'startupTimeoutMs') : input.startupTimeoutMs
+  if (startupTimeout !== undefined) merged['startupTimeoutMs'] = startupTimeout
+  const closeTimeout = unchanged(input.closeTimeoutMs, view.closeTimeoutMs)
+    ? rawNumber(raw, 'closeTimeoutMs') : input.closeTimeoutMs
+  if (closeTimeout !== undefined) merged['closeTimeoutMs'] = closeTimeout
   const reconnectEnabled = unchanged(input.reconnectEnabled, view.reconnectEnabled)
-    ? rawBoolean(raw, 'reconnectEnabled') : input.reconnectEnabled
+    ? rawNestedBoolean(raw, 'reconnect', 'enabled') : input.reconnectEnabled
   const reconnectAttempts = unchanged(input.reconnectMaxAttempts, view.reconnectMaxAttempts)
-    ? rawNumber(raw, 'reconnectMaxAttempts') : input.reconnectMaxAttempts
+    ? rawNestedNumber(raw, 'reconnect', 'maxAttempts') : input.reconnectMaxAttempts
+  const reconnectInitialDelay = unchanged(input.reconnectInitialDelayMs, view.reconnectInitialDelayMs)
+    ? rawNestedNumber(raw, 'reconnect', 'initialDelayMs') : input.reconnectInitialDelayMs
+  const reconnectMaxDelay = unchanged(input.reconnectMaxDelayMs, view.reconnectMaxDelayMs)
+    ? rawNestedNumber(raw, 'reconnect', 'maxDelayMs') : input.reconnectMaxDelayMs
   const reconnect: Record<string, unknown> = {}
   if (reconnectEnabled !== undefined) reconnect['enabled'] = reconnectEnabled
   if (reconnectAttempts !== undefined) reconnect['maxAttempts'] = reconnectAttempts
+  if (reconnectInitialDelay !== undefined) reconnect['initialDelayMs'] = reconnectInitialDelay
+  if (reconnectMaxDelay !== undefined) reconnect['maxDelayMs'] = reconnectMaxDelay
   if (Object.keys(reconnect).length > 0) merged['reconnect'] = reconnect
+  // OAuth: omitted means the editor did not model it (preserve raw); null means
+  // the user explicitly removed it; an object replaces it.
+  if (input.oauth === null) {
+    delete merged['oauth']
+  } else if (input.oauth === undefined) {
+    const preservedOAuth = rawRecord(raw, 'oauth')
+    if (preservedOAuth !== undefined) merged['oauth'] = preservedOAuth
+  } else {
+    merged['oauth'] = input.oauth
+  }
   // #65: toolLoading is a plain string policy shared by both transports; an
   // untouched selector keeps the raw value (including an absent default).
   const toolLoading = unchanged(input.toolLoading, view.toolLoading)
@@ -309,8 +416,27 @@ function rawBoolean(config: unknown, key: string): boolean | undefined {
   return typeof value === 'boolean' ? value : undefined
 }
 
+/** Read one nested number field from serialized loader config. */
+function rawNestedNumber(config: unknown, parent: string, key: string): number | undefined {
+  return rawNumber(rawRecord(config, parent), key)
+}
+
+/** Read one nested boolean field from serialized loader config. */
+function rawNestedBoolean(config: unknown, parent: string, key: string): boolean | undefined {
+  return rawBoolean(rawRecord(config, parent), key)
+}
+
+/** Read one raw object field; arrays and non-objects are omitted. */
+function rawRecord(config: unknown, key: string): Record<string, unknown> | undefined {
+  if (typeof config !== 'object' || config === null || Array.isArray(config)) return undefined
+  const value = (config as Record<string, unknown>)[key]
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : undefined
+}
+
 /** Assemble one validated config's serialized row config (for `add`). */
-function materializeConfig(input: McpServerConfigInput): Record<string, unknown> {
+export function materializeConfig(input: McpServerConfigInput): Record<string, unknown> {
   const config: Record<string, unknown> = {
     serverName: input.serverName,
     transport: input.transport,
@@ -326,10 +452,15 @@ function materializeConfig(input: McpServerConfigInput): Record<string, unknown>
   }
   if (input.toolCallTimeoutMs !== undefined) config['toolCallTimeoutMs'] = input.toolCallTimeoutMs
   if (input.failOnStartupError === true) config['failOnStartupError'] = true
+  if (input.startupTimeoutMs !== undefined) config['startupTimeoutMs'] = input.startupTimeoutMs
+  if (input.closeTimeoutMs !== undefined) config['closeTimeoutMs'] = input.closeTimeoutMs
   const reconnect: Record<string, unknown> = {}
   if (input.reconnectEnabled !== undefined) reconnect['enabled'] = input.reconnectEnabled
   if (input.reconnectMaxAttempts !== undefined) reconnect['maxAttempts'] = input.reconnectMaxAttempts
+  if (input.reconnectInitialDelayMs !== undefined) reconnect['initialDelayMs'] = input.reconnectInitialDelayMs
+  if (input.reconnectMaxDelayMs !== undefined) reconnect['maxDelayMs'] = input.reconnectMaxDelayMs
   if (Object.keys(reconnect).length > 0) config['reconnect'] = reconnect
+  if (input.oauth !== undefined && input.oauth !== null) config['oauth'] = input.oauth
   return config
 }
 

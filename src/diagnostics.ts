@@ -15,7 +15,13 @@
  * @module dsh-mcp-panel/diagnostics
  */
 
-import type { McpFiberPhase, McpTransport } from './wire.ts'
+import type {
+  McpConnectionFailure,
+  McpConnectionPhase,
+  McpConnectionWaitReason,
+  McpFiberPhase,
+  McpTransport,
+} from './wire.ts'
 
 /** Stable suggestion codes; every surface localizes them by key. */
 export type McpSuggestionCode =
@@ -32,6 +38,15 @@ export type McpSuggestionCode =
   | 'permission'
   | 'reconnect-exhausted'
   | 'reconnect-waiting'
+  | 'reconnect-disabled'
+  | 'waiting-credentials'
+  | 'oauth-missing'
+  | 'oauth-expired'
+  | 'oauth-binding'
+  | 'oauth-rejected'
+  | 'oauth-scope'
+  | 'cleanup-failed'
+  | 'generation-unclosed'
   | 'entry-failed'
 
 /** One derived health suggestion. */
@@ -47,7 +62,11 @@ export interface McpHealthFacts {
   /** Sanitized last upstream error, or null. */
   lastError: string | null
   /** Upstream connection phase. */
-  phase: 'connecting' | 'connected' | 'waiting' | 'exhausted' | 'disposed' | 'unknown'
+  phase: McpConnectionPhase
+  /** Terminal failure reason from the official manager, or null. */
+  failure: McpConnectionFailure | null
+  /** Why an OAuth server awaits authorization, or null. */
+  waitingReason: McpConnectionWaitReason | null
   /** Current outage attempt (-1 = unknown). */
   attempt: number
   /** Reconnect budget (-1 = unknown). */
@@ -99,28 +118,47 @@ export function diagnoseServer(facts: McpHealthFacts): McpDiagnostic[] {
       }
     }
   }
+  const seen = new Set(suggestions.map(suggestion => suggestion.code))
+  const push = (code: McpSuggestionCode, text: string): void => {
+    if (seen.has(code)) return
+    seen.add(code)
+    suggestions.push({ code, text })
+  }
+  if (facts.failure === 'reconnect-disabled') {
+    push('reconnect-disabled', 'The connection was lost and automatic reconnect is disabled — fix the cause, then restart the server.')
+  } else if (facts.failure === 'cleanup') {
+    push('cleanup-failed', 'Cleanup of the old connection did not complete — restart the Host before trying again.')
+  } else if (facts.failure === 'unclosed-generation') {
+    push('generation-unclosed', 'Transport closure or local cleanup was not confirmed — restart the Host before trying again.')
+  }
+  if (facts.waitingReason !== null) {
+    const waiting = {
+      missing: { code: 'oauth-missing', text: 'This server has no saved OAuth grant — authorize it in the MCP account flow.' },
+      expired: { code: 'oauth-expired', text: 'The saved OAuth grant expired and cannot refresh — authorize the server again.' },
+      binding: { code: 'oauth-binding', text: 'The saved OAuth grant no longer matches the server URL or OAuth settings — authorize it again.' },
+      rejected: { code: 'oauth-rejected', text: 'The authorization server or MCP server rejected the token — authorize it again.' },
+      scope: { code: 'oauth-scope', text: 'The server requires a scope the saved grant lacks — authorize it again with the requested scope.' },
+    } as const
+    push(waiting[facts.waitingReason].code, waiting[facts.waitingReason].text)
+  } else if (facts.phase === 'waiting-authorization') {
+    push('oauth-missing', 'This OAuth server is waiting for explicit authorization.')
+  }
+  if (facts.phase === 'waiting-credentials') {
+    push('waiting-credentials', 'A configured credential reference is missing — add the credential, then the server retries automatically.')
+  }
   if (facts.phase === 'exhausted' || (facts.attempt >= 0 && facts.maxAttempts > 0 && facts.attempt >= facts.maxAttempts)) {
     suggestions.push({
       code: 'reconnect-exhausted',
-      text: 'The reconnect budget is exhausted and the client has given up — fix the root cause, then reload the row (the web surface hot-reloads cordis.patch.yml edits) or restart.',
+      text: 'The reconnect budget is exhausted and the client has given up — fix the root cause, then restart the server or reload the row.',
     })
   } else if (facts.phase === 'waiting') {
-    suggestions.push({
-      code: 'reconnect-waiting',
-      text: 'The client is waiting in reconnect backoff — it will retry automatically; fix the root cause to stop the cycle.',
-    })
+    push('reconnect-waiting', 'The client is waiting in reconnect backoff — it will retry automatically; fix the root cause to stop the cycle.')
   }
   if (facts.fiberPhase === 'failed') {
-    suggestions.push({
-      code: 'entry-failed',
-      text: 'The cordis row failed to mount — read the loader diagnostics, then fix the row and reload.',
-    })
+    push('entry-failed', 'The cordis row failed to mount — read the loader diagnostics, then fix the row and reload.')
   }
   if (facts.probeState === 'unreachable') {
-    suggestions.push({
-      code: 'connection-refused',
-      text: 'The last connectivity probe could not reach the endpoint — the server may be down or the URL wrong.',
-    })
+    push('connection-refused', 'The last connectivity probe could not reach the endpoint — the server may be down or the URL wrong.')
   }
   return suggestions
 }

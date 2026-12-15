@@ -311,11 +311,6 @@ export function probeJob(target: ProbeTarget, timeoutMs: number): JobHooks {
   }
 }
 
-/** Resolve one configured server's probe spec (http endpoint or stdio launch). */
-function probeTarget(service: McpPanelService, server: string): ProbeTarget | undefined {
-  return service.probeSpec(server)
-}
-
 /**
  * Build the `mcp_probe` tool definition.
  *
@@ -351,17 +346,15 @@ export function mcpProbeTool(service: McpPanelService, jobs: JobRegistry, timeou
       }],
     },
     async execute(args) {
-      const target = probeTarget(service, args.server)
-      if (target === undefined) {
-        throw new Error(
-          `mcp_probe: "${args.server}" is not a configured MCP server (see /mcp).`,
-        )
-      }
+      // The service resolves both manager-owned entries (through the official
+      // manager probe) and standalone client rows, in the same priority the
+      // snapshot uses. The old tool-local lookup only understood Loader rows.
+      const hooks = service.probeJobHooks(args.server, timeoutMs)
       const jobId = jobs.start({
         kind: PROBE_KIND,
         label: `mcp_probe ${args.server}`,
         // Unowned: no model completion notice, readable by the panel only.
-        run: () => probeJob(target, timeoutMs),
+        run: () => hooks,
       })
       return {
         jobId,

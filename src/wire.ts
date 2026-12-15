@@ -15,14 +15,49 @@
 import { z } from 'zod'
 import type { InvocationDescriptor } from '@deepseek-ai/dsh-typert-protocol'
 
+declare module '@deepseek-ai/dsh-typert-protocol' {
+  interface RemoteErrorDetailsMap {
+    /** The panel's host-management surface is owner-only. */
+    'mcpPanel/owner-only': {}
+  }
+}
+
 /** Transport recorded for one configured mcp-client row. */
 export type McpTransport = 'stdio' | 'streamable-http' | 'unknown'
 
 /** Cordis Fiber phases projected for display; `null` = no fiber observed. */
 export type McpFiberPhase = 'pending' | 'loading' | 'active' | 'failed' | 'unloading' | null
 
-/** Connection phase from the upstream `mcp/status` seam, plus `unknown`. */
-export type McpConnectionPhase = 'connecting' | 'connected' | 'waiting' | 'exhausted' | 'disposed' | 'unknown'
+/** Connection phase from the official manager, the optional legacy `mcp/status` seam, or derived facts. */
+export type McpConnectionPhase =
+  | 'connecting'
+  | 'connected'
+  | 'waiting'
+  | 'waiting-credentials'
+  | 'waiting-authorization'
+  | 'failed'
+  | 'disabled'
+  | 'exhausted'
+  | 'disposed'
+  | 'unknown'
+
+/** Terminal failure reasons exposed by the official manager/client connection status. */
+export type McpConnectionFailure = 'gave-up' | 'reconnect-disabled' | 'unclosed-generation' | 'load' | 'cleanup'
+
+/** Why a configured OAuth server is waiting for explicit authorization. */
+export type McpConnectionWaitReason = 'missing' | 'expired' | 'binding' | 'rejected' | 'scope'
+
+/** One live OAuth authorization attempt projected from the manager list. */
+export interface McpAuthorizationView {
+  /** Attempt identity; cancelling supports only this attempt. */
+  readonly id: string
+  /** Current phase of the explicit authorization attempt. */
+  readonly phase: 'starting' | 'waiting-browser' | 'exchanging' | 'committing' | 'authorized' | 'cancelled' | 'failed'
+  /** Browser page for the Host-side authorization flow, when waiting for a browser. */
+  readonly authorizationUrl: string | null
+  /** Sanitized failure description, when failed. */
+  readonly lastError: string | null
+}
 
 /** Provenance of the connection fields: the MCP manager, upstream events, or derived facts. */
 export type McpStatusSource = 'manager' | 'upstream-event' | 'derived'
@@ -33,6 +68,9 @@ export type McpStatusSource = 'manager' | 'upstream-event' | 'derived'
  * `@deepseek-ai/dsh-mcp-client` row, or a leftover tool namespace.
  */
 export type McpServerSource = 'manager' | 'loader' | 'registry'
+
+/** How a manager-owned row was declared; null outside manager sources. */
+export type McpManagerEntrySourceView = 'config' | 'server-row' | 'registered'
 
 /** Data-source facts behind the honest empty state. */
 export interface McpPanelSources {
@@ -85,12 +123,28 @@ export interface McpServerConfigView {
   toolCallTimeoutMs: number | null
   /** failOnStartupError, or null when unset. */
   failOnStartupError: boolean | null
+  /** Per-attempt startup budget in ms, or null when unset. */
+  startupTimeoutMs: number | null
+  /** Transport/local-cleanup budget in ms, or null when unset. */
+  closeTimeoutMs: number | null
   /** reconnect.enabled, or null when unset. */
   reconnectEnabled: boolean | null
   /** reconnect.maxAttempts, or null when unset. */
   reconnectMaxAttempts: number | null
+  /** reconnect.initialDelayMs, or null when unset. */
+  reconnectInitialDelayMs: number | null
+  /** reconnect.maxDelayMs, or null when unset. */
+  reconnectMaxDelayMs: number | null
   /** toolLoading policy (`on-demand` keeps tools out of lists until loaded); null when unset. */
   toolLoading: 'eager' | 'on-demand' | null
+  /** OAuth configuration (never contains tokens), or null when not configured. */
+  oauth: {
+    credentialKey: string
+    clientId: string | null
+    scope: string | null
+    requestTimeoutMs: number | null
+    authorizationTimeoutMs: number | null
+  } | null
 }
 
 /** One derived health suggestion (code = locale key, text = English fallback). */
@@ -107,6 +161,8 @@ export interface McpServerView {
   serverName: string
   /** Which data source produced this row. */
   source: McpServerSource
+  /** Manager declaration source when this row is manager-owned; null otherwise. */
+  managerEntrySource: McpManagerEntrySourceView | null
   /** Loader entry id carrying the mcp-client row (`''` for manager-owned and leftover rows). */
   entryId: string
   /** Declared transport; `unknown` when the row is not an mcp-client row or is malformed. */
@@ -115,6 +171,8 @@ export interface McpServerView {
   target: string
   /** Effective loader disabled state (includes parent groups and `!!js` evaluation). */
   enabled: boolean
+  /** Whether a configured or registered declaration still exists (false = retained cleanup record). */
+  configured: boolean
   /** Cordis fiber phase of the row; `null` when no fiber exists. */
   fiberPhase: McpFiberPhase
   /** Config-declared policy facts (reconnect budget, fail-fast, tool timeout); `null` = defaults. */
@@ -125,6 +183,12 @@ export interface McpServerView {
   tools: readonly McpToolView[]
   /** Connection phase; `unknown` when no upstream status was observed. */
   phase: McpConnectionPhase
+  /** Terminal failure reason exposed by the official manager, or null. */
+  failure: McpConnectionFailure | null
+  /** Why an OAuth entry waits for explicit authorization, or null. */
+  waitingReason: McpConnectionWaitReason | null
+  /** Current OAuth authorization attempt for a manager-owned entry, or null. */
+  authorization: McpAuthorizationView | null
   /** Failed attempts in the current outage (upstream); `-1` when unknown. */
   attempt: number
   /** Resolved reconnect budget (upstream); `-1` when unknown. */
@@ -232,6 +296,14 @@ export interface McpPanelSnapshot {
   catalog: readonly McpCatalogEntryView[]
 }
 
+/** Strict wire schema for one manager OAuth authorization attempt. */
+export const MCP_AUTHORIZATION_VIEW_SCHEMA = z.object({
+  id: z.string(),
+  phase: z.union([z.literal('starting'), z.literal('waiting-browser'), z.literal('exchanging'), z.literal('committing'), z.literal('authorized'), z.literal('cancelled'), z.literal('failed')]),
+  authorizationUrl: z.string().nullable(),
+  lastError: z.string().nullable(),
+})
+
 /** Strict wire schema for {@link McpPanelSnapshot} (zod v4, both Typert faces). */
 export const MCP_PANEL_SNAPSHOT_SCHEMA = z.object({
   observed: z.boolean(),
@@ -246,10 +318,12 @@ export const MCP_PANEL_SNAPSHOT_SCHEMA = z.object({
   servers: z.array(z.object({
     serverName: z.string(),
     source: z.union([z.literal('manager'), z.literal('loader'), z.literal('registry')]),
+    managerEntrySource: z.union([z.literal('config'), z.literal('server-row'), z.literal('registered'), z.null()]),
     entryId: z.string(),
     transport: z.union([z.literal('stdio'), z.literal('streamable-http'), z.literal('unknown')]),
     target: z.string(),
     enabled: z.boolean(),
+    configured: z.boolean(),
     fiberPhase: z.union([z.literal('pending'), z.literal('loading'), z.literal('active'), z.literal('failed'), z.literal('unloading'), z.null()]),
     configuredNote: z.string().nullable(),
     toolCount: z.number().int(),
@@ -257,7 +331,14 @@ export const MCP_PANEL_SNAPSHOT_SCHEMA = z.object({
       name: z.string(),
       description: z.string(),
     })),
-    phase: z.union([z.literal('connecting'), z.literal('connected'), z.literal('waiting'), z.literal('exhausted'), z.literal('disposed'), z.literal('unknown')]),
+    phase: z.union([
+      z.literal('connecting'), z.literal('connected'), z.literal('waiting'),
+      z.literal('waiting-credentials'), z.literal('waiting-authorization'), z.literal('failed'),
+      z.literal('disabled'), z.literal('exhausted'), z.literal('disposed'), z.literal('unknown'),
+    ]),
+    failure: z.union([z.literal('gave-up'), z.literal('reconnect-disabled'), z.literal('unclosed-generation'), z.literal('load'), z.literal('cleanup'), z.null()]),
+    waitingReason: z.union([z.literal('missing'), z.literal('expired'), z.literal('binding'), z.literal('rejected'), z.literal('scope'), z.null()]),
+    authorization: MCP_AUTHORIZATION_VIEW_SCHEMA.nullable(),
     attempt: z.number().int(),
     maxAttempts: z.number().int(),
     delayMs: z.number().int().nullable(),
@@ -279,9 +360,20 @@ export const MCP_PANEL_SNAPSHOT_SCHEMA = z.object({
       headerKeys: z.array(z.string()),
       toolCallTimeoutMs: z.number().int().nullable(),
       failOnStartupError: z.boolean().nullable(),
+      startupTimeoutMs: z.number().int().nullable(),
+      closeTimeoutMs: z.number().int().nullable(),
       reconnectEnabled: z.boolean().nullable(),
       reconnectMaxAttempts: z.number().int().nullable(),
+      reconnectInitialDelayMs: z.number().int().nullable(),
+      reconnectMaxDelayMs: z.number().int().nullable(),
       toolLoading: z.union([z.literal('eager'), z.literal('on-demand'), z.null()]),
+      oauth: z.object({
+        credentialKey: z.string(),
+        clientId: z.string().nullable(),
+        scope: z.string().nullable(),
+        requestTimeoutMs: z.number().int().nullable(),
+        authorizationTimeoutMs: z.number().int().nullable(),
+      }).nullable(),
     }).nullable(),
     diagnostics: z.array(z.object({
       code: z.string(),
@@ -391,6 +483,203 @@ export const MCP_PANEL_PROBE_DESCRIPTOR = Object.freeze({
     codec: strictCodec('dsh-mcp-panel/types#ProbeRequestServerName', z.string()),
   } satisfies InvocationDescriptor['parameters'][number])]),
   result: strictCodec('dsh-mcp-panel/types#ProbeStarted', PROBE_STARTED_SCHEMA),
+  sourceLocation: Object.freeze({ file: 'src/wire.ts', line: 1, column: 1 }),
+} as const) satisfies InvocationDescriptor
+
+/** Result of `mcpPanel/restart`: the manager-owned server that was rebuilt. */
+export interface RestartResult {
+  /** Server key rebuilt with a fresh reconnect budget. */
+  serverName: string
+}
+
+/** Strict wire schema for {@link RestartResult}. */
+export const RESTART_RESULT_SCHEMA = z.object({
+  serverName: z.string(),
+})
+
+/** The `mcpPanel/restart` invocation descriptor: rebuild one manager-owned server. */
+export const MCP_PANEL_RESTART_DESCRIPTOR = Object.freeze({
+  id: 'dsh-mcp-panel#mcpPanel/restart',
+  service: 'mcpPanel',
+  namespace: 'mcpPanel',
+  method: 'restart',
+  invocation: Object.freeze({ kind: 'direct' }),
+  parameters: Object.freeze([Object.freeze({
+    name: 'serverName',
+    wire: 'serverName',
+    source: 'json',
+    codec: strictCodec('dsh-mcp-panel/types#RestartRequestServerName', z.string()),
+  } satisfies InvocationDescriptor['parameters'][number])]),
+  result: strictCodec('dsh-mcp-panel/types#RestartResult', RESTART_RESULT_SCHEMA),
+  sourceLocation: Object.freeze({ file: 'src/wire.ts', line: 1, column: 1 }),
+} as const) satisfies InvocationDescriptor
+
+/**
+ * Result of `mcpPanel/previewManager`: a reviewer-facing, secret-redacted
+ * projection of one manager `config.servers` operation. The token binds the
+ * exact operation and Settings revision; authorization happens on write.
+ */
+export interface ManagerPreview {
+  /** Pretty JSON review of the resulting entry or the row operation. */
+  preview: string
+  /** Settings namespace (the manager Loader entry id). */
+  namespace: string
+  /** Settings revision the preview was computed from. */
+  revision: number
+  /** Single-use write token bound to op + revision + namespace. */
+  token: string
+  /** Epoch ms after which the token is refused. */
+  tokenExpiresAt: number
+}
+
+/** Strict wire schema for {@link ManagerPreview}. */
+export const MANAGER_PREVIEW_SCHEMA = z.object({
+  preview: z.string(),
+  namespace: z.string(),
+  revision: z.number().int(),
+  token: z.string(),
+  tokenExpiresAt: z.number().int(),
+})
+
+/** Result of `mcpPanel/writeManager`: the Settings-backed manager operation. */
+export interface ManagerWriteResult {
+  /** Settings namespace that was mutated. */
+  namespace: string
+  /** Which approval path authorized the write. */
+  approvalPath: 'harness-approval' | 'unattended-write'
+  /** What the user should know after the atomic Settings write. */
+  note: string
+}
+
+/** Strict wire schema for {@link ManagerWriteResult}. */
+export const MANAGER_WRITE_RESULT_SCHEMA = z.object({
+  namespace: z.string(),
+  approvalPath: z.union([z.literal('harness-approval'), z.literal('unattended-write')]),
+  note: z.string(),
+})
+
+/** The `mcpPanel/previewManager` invocation descriptor: review one manager config operation. */
+export const MCP_PANEL_MANAGER_PREVIEW_DESCRIPTOR = Object.freeze({
+  id: 'dsh-mcp-panel#mcpPanel/previewManager',
+  service: 'mcpPanel',
+  namespace: 'mcpPanel',
+  method: 'previewManager',
+  invocation: Object.freeze({ kind: 'direct' }),
+  parameters: Object.freeze([Object.freeze({
+    name: 'opJson',
+    wire: 'opJson',
+    source: 'json',
+    codec: strictCodec('dsh-mcp-panel/types#ManagerOpJson', z.string()),
+  } satisfies InvocationDescriptor['parameters'][number])]),
+  result: strictCodec('dsh-mcp-panel/types#ManagerPreview', MANAGER_PREVIEW_SCHEMA),
+  sourceLocation: Object.freeze({ file: 'src/wire.ts', line: 1, column: 1 }),
+} as const) satisfies InvocationDescriptor
+
+/** The `mcpPanel/writeManager` invocation descriptor: apply one reviewed manager config operation. */
+export const MCP_PANEL_MANAGER_WRITE_DESCRIPTOR = Object.freeze({
+  id: 'dsh-mcp-panel#mcpPanel/writeManager',
+  service: 'mcpPanel',
+  namespace: 'mcpPanel',
+  method: 'writeManager',
+  invocation: Object.freeze({ kind: 'direct' }),
+  parameters: Object.freeze([
+    Object.freeze({
+      name: 'opJson',
+      wire: 'opJson',
+      source: 'json',
+      codec: strictCodec('dsh-mcp-panel/types#ManagerOpJson', z.string()),
+    } satisfies InvocationDescriptor['parameters'][number]),
+    Object.freeze({
+      name: 'token',
+      wire: 'token',
+      source: 'json',
+      codec: strictCodec('dsh-mcp-panel/types#ManagerToken', z.string()),
+    } satisfies InvocationDescriptor['parameters'][number]),
+    Object.freeze({
+      name: 'revision',
+      wire: 'revision',
+      source: 'json',
+      codec: strictCodec('dsh-mcp-panel/types#ManagerRevision', z.number().int()),
+    } satisfies InvocationDescriptor['parameters'][number]),
+    Object.freeze({
+      name: 'sessionId',
+      wire: 'sessionId',
+      source: 'json',
+      codec: strictCodec('dsh-mcp-panel/types#ManagerSessionId', z.string()),
+      acceptsUndefined: true,
+    } satisfies InvocationDescriptor['parameters'][number]),
+  ]),
+  result: strictCodec('dsh-mcp-panel/types#ManagerWriteResult', MANAGER_WRITE_RESULT_SCHEMA),
+  sourceLocation: Object.freeze({ file: 'src/wire.ts', line: 1, column: 1 }),
+} as const) satisfies InvocationDescriptor
+
+/** Result of a manager operation that only confirms its target server. */
+export interface ServerActionResult {
+  /** Server that the manager acted on. */
+  serverName: string
+}
+
+/** Strict wire schema for {@link ServerActionResult}. */
+export const SERVER_ACTION_RESULT_SCHEMA = z.object({
+  serverName: z.string(),
+})
+
+/** The `mcpPanel/startAuthorization` invocation descriptor. */
+export const MCP_PANEL_AUTH_START_DESCRIPTOR = Object.freeze({
+  id: 'dsh-mcp-panel#mcpPanel/startAuthorization',
+  service: 'mcpPanel',
+  namespace: 'mcpPanel',
+  method: 'startAuthorization',
+  invocation: Object.freeze({ kind: 'direct' }),
+  parameters: Object.freeze([Object.freeze({
+    name: 'serverName',
+    wire: 'serverName',
+    source: 'json',
+    codec: strictCodec('dsh-mcp-panel/types#AuthServerName', z.string()),
+  } satisfies InvocationDescriptor['parameters'][number])]),
+  result: strictCodec('dsh-mcp-panel/types#AuthorizationStartResult', MCP_AUTHORIZATION_VIEW_SCHEMA.nullable()),
+  sourceLocation: Object.freeze({ file: 'src/wire.ts', line: 1, column: 1 }),
+} as const) satisfies InvocationDescriptor
+
+/** The `mcpPanel/cancelAuthorization` invocation descriptor. */
+export const MCP_PANEL_AUTH_CANCEL_DESCRIPTOR = Object.freeze({
+  id: 'dsh-mcp-panel#mcpPanel/cancelAuthorization',
+  service: 'mcpPanel',
+  namespace: 'mcpPanel',
+  method: 'cancelAuthorization',
+  invocation: Object.freeze({ kind: 'direct' }),
+  parameters: Object.freeze([
+    Object.freeze({
+      name: 'serverName',
+      wire: 'serverName',
+      source: 'json',
+      codec: strictCodec('dsh-mcp-panel/types#AuthCancelServerName', z.string()),
+    } satisfies InvocationDescriptor['parameters'][number]),
+    Object.freeze({
+      name: 'attemptId',
+      wire: 'attemptId',
+      source: 'json',
+      codec: strictCodec('dsh-mcp-panel/types#AuthAttemptId', z.string()),
+    } satisfies InvocationDescriptor['parameters'][number]),
+  ]),
+  result: strictCodec('dsh-mcp-panel/types#AuthCancelResult', SERVER_ACTION_RESULT_SCHEMA),
+  sourceLocation: Object.freeze({ file: 'src/wire.ts', line: 1, column: 1 }),
+} as const) satisfies InvocationDescriptor
+
+/** The `mcpPanel/signOut` invocation descriptor. */
+export const MCP_PANEL_AUTH_SIGNOUT_DESCRIPTOR = Object.freeze({
+  id: 'dsh-mcp-panel#mcpPanel/signOut',
+  service: 'mcpPanel',
+  namespace: 'mcpPanel',
+  method: 'signOut',
+  invocation: Object.freeze({ kind: 'direct' }),
+  parameters: Object.freeze([Object.freeze({
+    name: 'serverName',
+    wire: 'serverName',
+    source: 'json',
+    codec: strictCodec('dsh-mcp-panel/types#AuthSignOutServerName', z.string()),
+  } satisfies InvocationDescriptor['parameters'][number])]),
+  result: strictCodec('dsh-mcp-panel/types#AuthSignOutResult', SERVER_ACTION_RESULT_SCHEMA),
   sourceLocation: Object.freeze({ file: 'src/wire.ts', line: 1, column: 1 }),
 } as const) satisfies InvocationDescriptor
 
@@ -584,6 +873,12 @@ export const MCP_PANEL_CALLTOOL_DESCRIPTOR = Object.freeze({
 export const MCP_PANEL_INVOCATIONS = Object.freeze([
   MCP_PANEL_STATUS_DESCRIPTOR,
   MCP_PANEL_PROBE_DESCRIPTOR,
+  MCP_PANEL_RESTART_DESCRIPTOR,
+  MCP_PANEL_MANAGER_PREVIEW_DESCRIPTOR,
+  MCP_PANEL_MANAGER_WRITE_DESCRIPTOR,
+  MCP_PANEL_AUTH_START_DESCRIPTOR,
+  MCP_PANEL_AUTH_CANCEL_DESCRIPTOR,
+  MCP_PANEL_AUTH_SIGNOUT_DESCRIPTOR,
   MCP_PANEL_PREVIEW_DESCRIPTOR,
   MCP_PANEL_WRITE_DESCRIPTOR,
   MCP_PANEL_OPEN_DESCRIPTOR,

@@ -34,6 +34,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-commands'
 import type {} from '@deepseek-ai/dsh-tools'
 import type {} from '@deepseek-ai/dsh-jobs'
+import type {} from '@deepseek-ai/dsh-mcp-manager/types'
 import { Config, resolveConfig } from './config.ts'
 import { mcpCommand } from './command.ts'
 import { mcpProbeTool } from './probe.ts'
@@ -121,6 +122,10 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
   // Consume the shipped upstream seam: live events plus a one-shot query
   // seed from the (optional) status service when it is already mounted.
   ctx.on(MCP_STATUS_EVENT, (payload) => { service.observe(payload) })
+  // The manager publishes status transitions while it is live. Its event is
+  // not forwarded to browsers; the panel's client watches the manager Remote
+  // stream and re-reads this snapshot, while the Host counts transitions here.
+  ctx.on('mcp-manager/status', (serverName, status) => { service.observeManagerStatus(serverName, status) })
   const query = ctx.get('mcpStatus') as McpStatusQuery | undefined
   if (query !== undefined) {
     for (const status of query.list()) service.observe(status)

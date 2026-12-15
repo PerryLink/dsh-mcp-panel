@@ -13,6 +13,8 @@ function facts(overrides: Partial<McpHealthFacts> = {}): McpHealthFacts {
   return {
     lastError: null,
     phase: 'unknown',
+    failure: null,
+    waitingReason: null,
     attempt: -1,
     maxAttempts: -1,
     fiberPhase: 'active',

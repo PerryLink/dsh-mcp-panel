@@ -20,7 +20,17 @@ export interface PresentedServerRow {
   /** Badge tone for the connection state. */
   readonly tone: BadgeTone
   /** Badge code: `disabled` | `failed` | a connection phase | `unknown`. */
-  readonly badge: 'disabled' | 'failed' | 'connecting' | 'connected' | 'waiting' | 'exhausted' | 'disposed' | 'unknown'
+  readonly badge:
+    | 'disabled'
+    | 'failed'
+    | 'connecting'
+    | 'connected'
+    | 'waiting'
+    | 'waiting-credentials'
+    | 'waiting-authorization'
+    | 'exhausted'
+    | 'disposed'
+    | 'unknown'
   /** Whether the row shows an error badge (sanitized `lastError` present). */
   readonly hasError: boolean
   /** Display form of the reconnect count (`-1` → null = dash). */
@@ -88,12 +98,15 @@ export function connectionBadge(view: McpServerView): { badge: PresentedServerRo
   // unconfigured, not disabled: its config facts do not exist, so it reads
   // "unknown". Manager rows DO carry authoritative status despite `entryId: ''`.
   if (view.source === 'registry') return { badge: 'unknown', tone: 'muted' }
-  if (!view.enabled) return { badge: 'disabled', tone: 'muted' }
+  if (!view.enabled || view.phase === 'disabled') return { badge: 'disabled', tone: 'muted' }
   if (view.fiberPhase === 'failed') return { badge: 'failed', tone: 'error' }
   switch (view.phase) {
     case 'connected': return { badge: 'connected', tone: 'ok' }
     case 'connecting':
     case 'waiting': return { badge: view.phase, tone: 'warn' }
+    case 'waiting-credentials': return { badge: 'waiting-credentials', tone: 'warn' }
+    case 'waiting-authorization': return { badge: 'waiting-authorization', tone: 'warn' }
+    case 'failed': return { badge: 'failed', tone: 'error' }
     case 'exhausted': return { badge: 'exhausted', tone: 'error' }
     case 'disposed': return { badge: 'disposed', tone: 'muted' }
     default: return { badge: 'unknown', tone: 'muted' }

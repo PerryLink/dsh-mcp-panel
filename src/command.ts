@@ -75,6 +75,8 @@ export interface CommandMessages {
   callUsage: string
   /** One-line trial-call summary (tool, callId, duration, outcome). */
   callResult: (tool: string, callId: string, ms: number, outcome: string) => string
+  /** Confirmation after rebuilding a manager-owned server. */
+  restartDone: (server: string) => string
 }
 
 /** English output dictionary (default). */
@@ -104,8 +106,8 @@ export const EN_MESSAGES: CommandMessages = {
     `"${server}" is not a configured server — its tools come from another plugin's mcp__ namespace, so there is no row to disable or enable.`,
   noPatchForManager: server =>
     `"${server}" is owned by @deepseek-ai/dsh-mcp-manager, so this command has no profile patch for it — edit it in the host MCP settings.`,
-  usage: 'Usage: /mcp | /mcp <server> | /mcp <server> tools | /mcp <server> call <tool> [json-arguments] | /mcp <server> health | /mcp <server> disable | /mcp <server> enable | /mcp <server> probe',
-  hint: '[server] [tools|call|health|disable|enable|probe]',
+  usage: 'Usage: /mcp | /mcp <server> | /mcp <server> tools | /mcp <server> call <tool> [json-arguments] | /mcp <server> health | /mcp <server> disable | /mcp <server> enable | /mcp <server> probe | /mcp <server> restart',
+  hint: '[server] [tools|call|health|disable|enable|probe|restart]',
   probeStarted: (server, jobId) =>
     `Probe started for "${server}" (background job ${jobId}). Read the result in the MCP panel: Settings → Plugins → MCP.`,
   unknownServer: (server, known) =>
@@ -117,6 +119,7 @@ export const EN_MESSAGES: CommandMessages = {
   callUsage: 'Usage: /mcp <server> call <tool> [json-arguments]',
   callResult: (tool, callId, ms, outcome) =>
     `Trial call ${tool} through the official tool pipeline (${callId}, ${ms}ms): ${outcome}.`,
+  restartDone: server => `Restarted "${server}" through @deepseek-ai/dsh-mcp-manager.`,
 }
 
 /** Simplified Chinese output dictionary. */
@@ -148,8 +151,8 @@ export const ZH_MESSAGES: CommandMessages = {
     `"${server}" 不是已配置的服务器——其工具来自其他插件的 mcp__ 命名空间，没有可停用/启用的条目。`,
   noPatchForManager: server =>
     `"${server}" 由 @deepseek-ai/dsh-mcp-manager 管理，本命令无法为它生成 profile patch——请在宿主的 MCP 设置中修改。`,
-  usage: '用法：/mcp | /mcp <server> | /mcp <server> tools | /mcp <server> call <tool> [json-参数] | /mcp <server> health | /mcp <server> disable | /mcp <server> enable | /mcp <server> probe',
-  hint: '[server] [tools|call|health|disable|enable|probe]',
+  usage: '用法：/mcp | /mcp <server> | /mcp <server> tools | /mcp <server> call <tool> [json-参数] | /mcp <server> health | /mcp <server> disable | /mcp <server> enable | /mcp <server> probe | /mcp <server> restart',
+  hint: '[server] [tools|call|health|disable|enable|probe|restart]',
   probeStarted: (server, jobId) =>
     `已对 "${server}" 启动探测（后台任务 ${jobId}）。结果仅面板可见：设置 → 插件 → MCP。`,
   unknownServer: (server, known) =>
@@ -161,6 +164,7 @@ export const ZH_MESSAGES: CommandMessages = {
   callUsage: '用法：/mcp <server> call <tool> [json-参数]',
   callResult: (tool, callId, ms, outcome) =>
     `试用调用 ${tool}（官方工具管线，${callId}，${ms}ms）：${outcome}。`,
+  restartDone: server => `已通过 @deepseek-ai/dsh-mcp-manager 重启 "${server}"。`,
 }
 
 /** Spanish output dictionary. */
@@ -192,8 +196,8 @@ export const ES_MESSAGES: CommandMessages = {
     `"${server}" no es un servidor configurado — sus herramientas provienen del espacio mcp__ de otro plugin, así que no hay fila que deshabilitar o habilitar.`,
   noPatchForManager: server =>
     `"${server}" pertenece a @deepseek-ai/dsh-mcp-manager, así que este comando no puede generar un parche de perfil para él — edítalo en los ajustes MCP del host.`,
-  usage: 'Uso: /mcp | /mcp <server> | /mcp <server> tools | /mcp <server> call <tool> [json-argumentos] | /mcp <server> health | /mcp <server> disable | /mcp <server> enable | /mcp <server> probe',
-  hint: '[server] [tools|call|health|disable|enable|probe]',
+  usage: 'Uso: /mcp | /mcp <server> | /mcp <server> tools | /mcp <server> call <tool> [json-argumentos] | /mcp <server> health | /mcp <server> disable | /mcp <server> enable | /mcp <server> probe | /mcp <server> restart',
+  hint: '[server] [tools|call|health|disable|enable|probe|restart]',
   probeStarted: (server, jobId) =>
     `Sonda iniciada para "${server}" (tarea en segundo plano ${jobId}). Lee el resultado en el panel MCP: Ajustes → Plugins → MCP.`,
   unknownServer: (server, known) =>
@@ -205,6 +209,7 @@ export const ES_MESSAGES: CommandMessages = {
   callUsage: 'Uso: /mcp <server> call <tool> [json-argumentos]',
   callResult: (tool, callId, ms, outcome) =>
     `Llamada de prueba ${tool} por el pipeline oficial de herramientas (${callId}, ${ms}ms): ${outcome}.`,
+  restartDone: server => `"${server}" se reinició mediante @deepseek-ai/dsh-mcp-manager.`,
 }
 
 /** Portuguese output dictionary. */
@@ -236,8 +241,8 @@ export const PT_MESSAGES: CommandMessages = {
     `"${server}" não é um servidor configurado — suas ferramentas vêm do namespace mcp__ de outro plugin, então não há linha para desabilitar ou habilitar.`,
   noPatchForManager: server =>
     `"${server}" pertence ao @deepseek-ai/dsh-mcp-manager, então este comando não gera patch de perfil para ele — edite-o nas configurações MCP do host.`,
-  usage: 'Uso: /mcp | /mcp <server> | /mcp <server> tools | /mcp <server> call <tool> [json-argumentos] | /mcp <server> health | /mcp <server> disable | /mcp <server> enable | /mcp <server> probe',
-  hint: '[server] [tools|call|health|disable|enable|probe]',
+  usage: 'Uso: /mcp | /mcp <server> | /mcp <server> tools | /mcp <server> call <tool> [json-argumentos] | /mcp <server> health | /mcp <server> disable | /mcp <server> enable | /mcp <server> probe | /mcp <server> restart',
+  hint: '[server] [tools|call|health|disable|enable|probe|restart]',
   probeStarted: (server, jobId) =>
     `Sonda iniciada para "${server}" (tarefa em segundo plano ${jobId}). Leia o resultado no painel MCP: Configurações → Plugins → MCP.`,
   unknownServer: (server, known) =>
@@ -249,6 +254,7 @@ export const PT_MESSAGES: CommandMessages = {
   callUsage: 'Uso: /mcp <server> call <tool> [json-argumentos]',
   callResult: (tool, callId, ms, outcome) =>
     `Chamada de teste ${tool} pelo pipeline oficial de ferramentas (${callId}, ${ms}ms): ${outcome}.`,
+  restartDone: server => `"${server}" foi reiniciado via @deepseek-ai/dsh-mcp-manager.`,
 }
 
 /** Hindi output dictionary. */
@@ -280,8 +286,8 @@ export const HI_MESSAGES: CommandMessages = {
     `"${server}" कॉन्फ़िगर किया गया सर्वर नहीं है — इसके टूल दूसरे प्लगइन के mcp__ नेमस्पेस से आते हैं, इसलिए अक्षम/सक्षम करने के लिए कोई पंक्ति नहीं है।`,
   noPatchForManager: server =>
     `"${server}" @deepseek-ai/dsh-mcp-manager के स्वामित्व में है, इसलिए यह कमांड इसके लिए profile patch नहीं बना सकता — इसे host की MCP settings में बदलें।`,
-  usage: 'उपयोग: /mcp | /mcp <server> | /mcp <server> tools | /mcp <server> call <tool> [json-तर्क] | /mcp <server> health | /mcp <server> disable | /mcp <server> enable | /mcp <server> probe',
-  hint: '[server] [tools|call|health|disable|enable|probe]',
+  usage: 'उपयोग: /mcp | /mcp <server> | /mcp <server> tools | /mcp <server> call <tool> [json-तर्क] | /mcp <server> health | /mcp <server> disable | /mcp <server> enable | /mcp <server> probe | /mcp <server> restart',
+  hint: '[server] [tools|call|health|disable|enable|probe|restart]',
   probeStarted: (server, jobId) =>
     `"${server}" के लिए प्रोब शुरू (बैकग्राउंड जॉब ${jobId})। परिणाम MCP पैनल में पढ़ें: सेटिंग्स → प्लगइन्स → MCP।`,
   unknownServer: (server, known) =>
@@ -293,6 +299,7 @@ export const HI_MESSAGES: CommandMessages = {
   callUsage: 'उपयोग: /mcp <server> call <tool> [json-तर्क]',
   callResult: (tool, callId, ms, outcome) =>
     `आधिकारिक टूल पाइपलाइन से परीक्षण कॉल ${tool} (${callId}, ${ms}ms): ${outcome}।`,
+  restartDone: server => `"${server}" को @deepseek-ai/dsh-mcp-manager के माध्यम से पुनः आरंभ किया गया।`,
 }
 
 /** Every output dictionary indexed by the configured language. */
@@ -419,7 +426,7 @@ export function renderPatchSuggestion(
 /** Parsed `/mcp` arguments. */
 export type McpCommandArgs =
   | { readonly kind: 'list' }
-  | { readonly kind: 'server'; readonly server: string; readonly action: 'detail' | 'tools' | 'disable' | 'enable' | 'probe' | 'health' }
+  | { readonly kind: 'server'; readonly server: string; readonly action: 'detail' | 'tools' | 'disable' | 'enable' | 'probe' | 'health' | 'restart' }
   | { readonly kind: 'server'; readonly server: string; readonly action: 'call'; readonly tool: string; readonly argsJson: string }
   | { readonly kind: 'usage' }
 
@@ -447,7 +454,7 @@ export function parseMcpArgs(rawInput: string): McpCommandArgs {
     }
     return { kind: 'usage' }
   }
-  if (action === 'tools' || action === 'disable' || action === 'enable' || action === 'probe' || action === 'health') {
+  if (action === 'tools' || action === 'disable' || action === 'enable' || action === 'probe' || action === 'health' || action === 'restart') {
     return { kind: 'server', server: server ?? '', action }
   }
   return { kind: 'usage' }
@@ -561,6 +568,15 @@ export function mcpCommand(service: McpPanelService, language: CommandLanguage =
           } catch (error) {
             return { kind: 'error', text: error instanceof Error ? error.message : String(error) }
           }
+        }
+        case 'restart': {
+          return service.restart(parsed.server).then(
+            () => ({ kind: 'success' as const, text: messages.restartDone(parsed.server) }),
+            (error: unknown) => ({
+              kind: 'error' as const,
+              text: error instanceof Error ? error.message : String(error),
+            }),
+          )
         }
         default: return { kind: 'success', text: renderServer(view, messages) }
       }
