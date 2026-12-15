@@ -65,6 +65,8 @@ export interface McpStatusFacts {
   probeStates: ReadonlyMap<string, { state: 'reachable' | 'unreachable'; checkedAt: number }>
   /** Bounded connection-transition history per server, when observed. */
   history?: ReadonlyMap<string, readonly McpStatusHistoryEntry[]>
+  /** Advertised raw tool names from the latest manager probe per server. */
+  probeToolNames?: ReadonlyMap<string, readonly string[]>
 }
 
 /**
@@ -296,6 +298,7 @@ export function aggregateServerView(
     waitingReason: null,
     authorization: null,
     history: facts.history?.get(serverName) ?? [],
+    advertisedTools: facts.probeToolNames?.get(serverName) ?? [],
     attempt,
     maxAttempts,
     delayMs,
@@ -384,6 +387,7 @@ export function aggregateManagerView(
     waitingReason: status?.waitingReason ?? null,
     authorization,
     history: facts.history?.get(manager.name) ?? [],
+    advertisedTools: facts.probeToolNames?.get(manager.name) ?? [],
     attempt,
     maxAttempts,
     delayMs: status?.delayMs ?? null,

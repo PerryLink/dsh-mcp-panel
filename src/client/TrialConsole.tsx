@@ -23,6 +23,13 @@ export function TrialConsole({ t, servers, policy, callTool }: TrialConsoleProps
   const [argsText, setArgsText] = useState('{}')
   const [running, setRunning] = useState(false)
   const [result, setResult] = useState<McpTrialResultWire | null>(null)
+  const [history, setHistory] = useState<readonly {
+    readonly callId: string
+    readonly serverName: string
+    readonly toolName: string
+    readonly isError: boolean
+    readonly durationMs: number
+  }[]>([])
   const [error, setError] = useState<string | null>(null)
 
   // Keep the selection pointing at a real server/tool when the snapshot changes.
@@ -56,7 +63,17 @@ export function TrialConsole({ t, servers, policy, callTool }: TrialConsoleProps
       toolName,
       argsJson: argsText.trim() === '' ? '{}' : argsText,
     }))).then(
-      (outcome) => { setResult(outcome); setRunning(false) },
+      (outcome) => {
+        setResult(outcome)
+        setRunning(false)
+        setHistory(current => [{
+          callId: outcome.callId,
+          serverName: selectedServer.serverName,
+          toolName,
+          isError: outcome.isError,
+          durationMs: outcome.durationMs,
+        }, ...current].slice(0, 10))
+      },
       (failure: unknown) => { setError(failure instanceof Error ? failure.message : String(failure)); setRunning(false) },
     )
   }
@@ -118,6 +135,12 @@ export function TrialConsole({ t, servers, policy, callTool }: TrialConsoleProps
               </button>
             </details>
           ) : null}
+          {selectedTool?.outputSchema !== null && selectedTool?.outputSchema !== undefined ? (
+            <details className="dmcp-tool-schema">
+              <summary>{t('trialOutputSchema')}</summary>
+              <pre className="dmcp-fragment">{JSON.stringify(selectedTool.outputSchema, null, 2)}</pre>
+            </details>
+          ) : null}
           <label className="dmcp-field">
             <span>{t('trialArgs')}</span>
             <textarea
@@ -140,6 +163,21 @@ export function TrialConsole({ t, servers, policy, callTool }: TrialConsoleProps
           </p>
           <pre className="dmcp-fragment dmcp-trial-json">{pretty}</pre>
         </div>
+      ) : null}
+      {history.length > 0 ? (
+        <details className="dmcp-tool-schema">
+          <summary>{t('trialHistory').replace('{count}', String(history.length))}</summary>
+          <ol className="dmcp-history">
+            {history.map(entry => (
+              <li key={entry.callId}>
+                <BadgeTone ok={!entry.isError} label={entry.isError ? 'error' : 'ok'} />
+                {' '}<code>{entry.serverName}</code> / <code>{entry.toolName}</code>
+                {' '}<span>{t('trialDuration').replace('{ms}', String(entry.durationMs))}</span>
+                {' '}<span className="dmcp-trial-call">{entry.callId}</span>
+              </li>
+            ))}
+          </ol>
+        </details>
       ) : null}
       <p className="dmcp-status">{t('trialApprovalNote')}</p>
     </div>

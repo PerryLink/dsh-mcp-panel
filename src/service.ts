@@ -350,6 +350,7 @@ interface LegacyToolSchema {
   readonly name?: unknown
   readonly description?: unknown
   readonly parameters?: unknown
+  readonly output?: unknown
 }
 
 /**
@@ -379,12 +380,13 @@ export function registeredToolSchemas(tools: unknown): readonly ToolSchemaFace[]
   const faces: ToolSchemaFace[] = []
   for (const schema of schemas) {
     if (typeof schema !== 'object' || schema === null) continue
-    const { name, description, parameters } = schema
+    const { name, description, parameters, output } = schema
     if (typeof name !== 'string' || name === '') continue
     faces.push({
       name,
       description: typeof description === 'string' ? description : '',
       ...(parameters === undefined ? {} : { parameters }),
+      ...(output === undefined ? {} : { output }),
     })
   }
   return faces
@@ -410,6 +412,8 @@ export class McpPanelService extends TypertRemoteService {
   private readonly statusHistory = new Map<string, McpStatusHistoryEntry[]>()
   /** Latest passive-probe reachability per server namespace. */
   private readonly probeStates = new Map<string, { state: 'reachable' | 'unreachable'; checkedAt: number }>()
+  /** Advertised raw tool names returned by the latest manager probe per server. */
+  private readonly probeToolNames = new Map<string, readonly string[]>()
 
   /** The trial caller with this instance's own callId sequence. */
   private readonly trialCaller = createTrialCaller()
@@ -567,6 +571,7 @@ export class McpPanelService extends TypertRemoteService {
         reconnects: this.reconnects,
         observedAt: this.observedAt,
         probeStates: this.probeStates,
+        probeToolNames: this.probeToolNames,
         history: this.statusHistory,
       },
       probes: this.probeViews(),
@@ -628,7 +633,13 @@ export class McpPanelService extends TypertRemoteService {
    */
   probeJobHooks(serverName: string, timeoutMs: number): JobHooks {
     const managerProbe = this.managerProbeFor(serverName)
-    if (managerProbe !== undefined) return managerProbeJob(managerProbe, serverName, timeoutMs)
+    if (managerProbe !== undefined) {
+      return managerProbeJob((name, options) => managerProbe(name, options).then((raw) => {
+        const toolNames = managerProbeToolNames(raw)
+        if (toolNames !== undefined) this.probeToolNames.set(serverName, toolNames)
+        return raw
+      }), serverName, timeoutMs)
+    }
     const target = this.probeSpec(serverName)
     if (target !== undefined) return probeJob(target, timeoutMs)
     throw new Error(`dsh-mcp-panel: "${serverName}" is not a configured MCP server (manager-owned, streamable-http, or stdio)`)
@@ -655,6 +666,7 @@ export class McpPanelService extends TypertRemoteService {
       throw new Error(`dsh-mcp-panel: "${serverName}" is not a manager-owned MCP server — restart only applies to @deepseek-ai/dsh-mcp-manager entries`)
     }
     await restart(serverName)
+    this.probeToolNames.delete(serverName)
     return { serverName }
   }
 
@@ -713,6 +725,7 @@ export class McpPanelService extends TypertRemoteService {
     const prepared = this.prepareManagerOperation(op, state.servers)
     const approvalPath = await this.authorizeWrite(op.kind, sessionId, `compose the MCP manager config (${op.kind})`)
     await state.settings.mutate(state.namespace, prepared.ops, revision)
+    this.probeToolNames.delete(op.serverName)
     return {
       namespace: state.namespace,
       approvalPath,
@@ -1502,6 +1515,16 @@ function managerProbeOutcome(raw: unknown, timeoutMs: number): ProbeOutcome {
   const messageRaw = probeField(raw, 'message')
   const message = typeof messageRaw === 'string' && messageRaw !== '' ? sanitizeText(messageRaw) : `probe failed or timed out after ${timeoutMs}ms`
   return { status: 'failed', detail: `${message} (stage ${stage}, ${durationMs}ms)${cleanup}` }
+}
+
+/** Extract bounded, sanitized advertised tool names from a manager probe payload. */
+function managerProbeToolNames(raw: unknown): readonly string[] | undefined {
+  const toolNames = probeField(raw, 'toolNames')
+  if (!Array.isArray(toolNames)) return undefined
+  return toolNames
+    .filter((entry): entry is string => typeof entry === 'string' && entry !== '')
+    .map(entry => sanitizeText(entry).slice(0, 128))
+    .slice(0, 256)
 }
 
 /**

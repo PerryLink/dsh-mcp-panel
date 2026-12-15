@@ -220,6 +220,22 @@ describe('McpPanelTab manager data source', () => {
     expect(buttons).toContain('restart')
   })
 
+  it('lists manager-advertised tool names when on-demand tools are not loaded', async () => {
+    const container = await renderTab(snapshot({
+      servers: [server({
+        toolCount: 2,
+        tools: [],
+        advertisedTools: ['alpha', 'beta'],
+      })],
+    }))
+    const card = container.querySelector<HTMLButtonElement>('.dmcp-card-content')
+    await act(async () => { card!.click() })
+    expect(container.textContent).toContain('noLoadedTools')
+    expect(container.textContent).toContain('advertisedTools')
+    expect(container.textContent).toContain('alpha')
+    expect(container.textContent).toContain('beta')
+  })
+
   it('keeps loader rows editable (fallback path unchanged)', async () => {
     const container = await renderTab(snapshot({
       sources: { manager: 'absent', managerReadable: false, managerServerCount: 0, loaderServerCount: 1 },

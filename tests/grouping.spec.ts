@@ -70,14 +70,17 @@ describe('groupMcpTools', () => {
 
   it('projects input schemas and a context-cost estimate, with null for absent schemas', () => {
     const parameters = { type: 'object', properties: { q: { type: 'string' } } }
+    const outputSchema = { type: 'object', properties: { result: { type: 'string' } } }
     const groups = groupMcpTools([
-      { name: 'mcp__s__with_schema', description: 'search', parameters },
+      { name: 'mcp__s__with_schema', description: 'search', parameters, output: { schema: outputSchema } },
       { name: 'mcp__s__plain', description: 'plain' },
     ], ['s'])
     const withSchema = groups[0]!.tools.find(entry => entry.name === 'mcp__s__with_schema')!
     expect(withSchema.inputSchema).toEqual(parameters)
+    expect(withSchema.outputSchema).toEqual(outputSchema)
     expect(withSchema.schemaChars).toBe('mcp__s__with_schema'.length + 'search'.length + JSON.stringify(parameters).length)
     expect(groups[0]!.tools.find(entry => entry.name === 'mcp__s__plain')?.inputSchema).toBeNull()
+    expect(groups[0]!.tools.find(entry => entry.name === 'mcp__s__plain')?.outputSchema).toBeNull()
   })
 })
 

@@ -41,6 +41,8 @@ export interface ToolSchemaFace {
   readonly description?: string
   /** JSON Schema for the tool arguments, when the registry projects it. */
   readonly parameters?: unknown
+  /** Official tool definition output envelope (`{ schema }`), when exposed. */
+  readonly output?: unknown
 }
 
 /** Return a plain JSON-schema object, or null for absent/hostile input. */
@@ -61,6 +63,12 @@ function schemaCharsOf(name: string, description: string, inputSchema: Record<st
     }
   }
   return name.length + description.length + schema.length
+}
+
+/** Return the nested output schema of a tool definition, or null. */
+function outputSchemaOf(value: unknown): Record<string, unknown> | null {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return null
+  return inputSchemaOf((value as Record<string, unknown>)['schema'])
 }
 
 /**
@@ -92,9 +100,16 @@ export function groupMcpTools(
     if (key === '') continue
     const description = typeof schema.description === 'string' ? schema.description : ''
     const inputSchema = inputSchemaOf(schema.parameters)
+    const outputSchema = outputSchemaOf(schema.output)
     const group = groups.get(key)
       ?? { serverName: key, configured: server !== undefined, tools: [] as McpToolView[] }
-    group.tools.push({ name, description, inputSchema, schemaChars: schemaCharsOf(name, description, inputSchema) })
+    group.tools.push({
+      name,
+      description,
+      inputSchema,
+      outputSchema,
+      schemaChars: schemaCharsOf(name, description, inputSchema),
+    })
     groups.set(key, group)
   }
   return [...groups.values()]

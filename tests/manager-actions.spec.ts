@@ -375,6 +375,7 @@ describe('manager probes and exports', () => {
     const outcome = await (jobs.started[0]!.run() as { done: Promise<{ status: string }> }).done
     expect(outcome.status).toBe('completed')
     expect(probe).toHaveBeenCalledWith('web', expect.objectContaining({ timeoutMs: expect.any(Number) }))
+    expect(harness.service.status().servers.find(server => server.serverName === 'web')?.advertisedTools).toEqual(['echo'])
   })
 
   it('keeps the manager read face independent of the OAuth operation surface', async () => {

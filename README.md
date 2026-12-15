@@ -110,6 +110,7 @@ dsh plugin --profile <name> add dsh-mcp-panel
 - **`/mcp <server> call <tool> [json]`** —— 经**官方工具管线**（`ctx.tools.execute()`）试用调用；pre-execute 权限策略、审批、guard、post-execute 全部生效。
 - **插件 → MCP 页** —— 状态卡片（徽章、诊断、OAuth、探测），加 server CRUD、工具试用台、状态历史、批量探测/重启与诊断摘要复制。
 - **Manager 原生 CRUD** —— 对 `config.servers` 的 add/edit/enable/disable/remove 走官方 Settings，支持 OAuth、startup/close/reconnect 延迟、preview token 与 revision 冲突检测；manager 注册的 server 行保持只读。
+- **on-demand 可见性** —— manager probe 报告但当前未加载的工具名会列在服务器卡片上；试用台还显示输出 schema 并保留最近调用历史。
 - **旧 client 行 CRUD** —— 增删改表单 → 添加用 `insert`，编辑/删除用 id 定向覆盖（`- id:` + `name:` + `disabled:`/`config:`）→ 剪贴板复制，或显式开启写入后走 token 绑定 + consent gate 的写入（自动备份、loader 复验、失败回滚）。
 - **OAuth 与凭据** —— manager OAuth server 可打开授权页、取消授权、退出授权；env/header 支持 `${credential:REF}`，面板可经官方 credentials 服务保存引用值（只显示引用名，不显示值）。
 - **Resources 浏览** —— 经官方 `list_mcp_resources` / `list_mcp_resource_templates` / `read_mcp_resource` 工具只读列出资源、模板与 URI 读取（由上游 `@deepseek-ai/dsh-mcp-resources` 服务桥接）；结果只显示在本页、绝不进入模型上下文。

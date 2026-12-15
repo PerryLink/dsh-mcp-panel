@@ -9,7 +9,7 @@
 - **OAuth controls.** Manager-owned OAuth servers expose start/cancel/sign-out actions with backend-sourced authorization URLs and sanitized status; start/sign-out need `writeEnabled`, cancel is always available.
 - **Credential helper.** Store `${credential:REF}` values through `ctx.credentials` from the manager editor; reveal only the reference. The snapshot and preview still mask raw values.
 - **Restart and batch operations.** Restart a manager server, probe every visible server, restart every visible manager config entry after confirmation, and copy a secret-free diagnostics summary.
-- **Richer trial and visibility.** Tool cards expose input schemas with an example-argument helper and estimated context cost; on-demand servers explain that the manager advertises tools that are not loaded yet.
+- **Richer trial and visibility.** Tool cards expose input/output schemas with an example-argument helper and estimated context cost; on-demand servers list the tool names reported by the latest manager probe, and the trial console keeps the recent call history.
 - **Manager-aware export/import APIs.** `exportConfigs()` includes manager entries; `importManagerPreview()` turns them into manager add operations while preserving enabled intent.
 - **UI languages.** The settings tab now ships dictionaries for all host languages (ja, es, fr, de, ru, pt) in addition to zh/en.
 
@@ -37,7 +37,7 @@
 ### Verification
 
 - Packed `dsh-mcp-panel-0.7.0` and installed it into a fresh DSH 0.3.0-rc.2 web profile: the row mounted, the `mcpPanel/status` Typert descriptor registered, `/mcp` returned the honest empty state, and the optional manager smoke previewed an add against Settings namespace `mcp-manager` without leaking env values.
-- Local gate: 264 tests, 0 lint warnings, local and registry typechecks, build, self-contained/artifact checks, README/version sync, and coverage all pass.
+- Local gate: 266 tests, 0 lint warnings, local and registry typechecks, build, self-contained/artifact checks, README/version sync, and coverage all pass.
 
 ## [0.6.46] - 2026-12-15
 

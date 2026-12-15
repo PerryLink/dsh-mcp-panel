@@ -473,6 +473,7 @@ export function McpPanelTab({
                     probeRow => probeRow.view.status === 'running' && probeRow.view.serverName === row.view.serverName,
                   )
                   const contextChars = row.view.tools.reduce((total, tool) => total + tool.schemaChars, 0)
+                  const advertisedTools = row.view.advertisedTools ?? []
                   return (
                     <li className="dmcp-card" key={row.view.serverName} data-mcp-server={row.view.serverName} data-open={open ? 'true' : undefined}>
                       <button
@@ -807,11 +808,21 @@ export function McpPanelTab({
                             </button>
                           ) : null}
                           {row.view.tools.length === 0 ? (
-                            <p className="dmcp-status">
-                              {row.view.toolCount > 0
-                                ? t('noLoadedTools').replace('{count}', String(row.view.toolCount))
-                                : t('noTools')}
-                            </p>
+                            <>
+                              <p className="dmcp-status">
+                                {row.view.toolCount > 0
+                                  ? t('noLoadedTools').replace('{count}', String(row.view.toolCount))
+                                  : t('noTools')}
+                              </p>
+                              {advertisedTools.length > 0 ? (
+                                <details className="dmcp-tool-schema">
+                                  <summary>{t('advertisedTools').replace('{count}', String(advertisedTools.length))}</summary>
+                                  <ul className="dmcp-tools">
+                                    {advertisedTools.map(name => <li key={name}><code>{name}</code></li>)}
+                                  </ul>
+                                </details>
+                              ) : null}
+                            </>
                           ) : (
                             <>
                               <input

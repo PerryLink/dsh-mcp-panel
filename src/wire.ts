@@ -105,6 +105,8 @@ export interface McpToolView {
   description: string
   /** The tool's input JSON Schema, when the registry exposes it. */
   inputSchema: Record<string, unknown> | null
+  /** The tool's output JSON Schema, when the official definition exposes it. */
+  outputSchema?: Record<string, unknown> | null
   /** Approximate characters this tool definition contributes to a prompt (name + description + schema). */
   schemaChars: number
 }
@@ -205,6 +207,8 @@ export interface McpServerView {
   authorization: McpAuthorizationView | null
   /** Most recent observed transitions, oldest first (bounded by the Host). */
   history: readonly McpStatusHistoryEntry[]
+  /** Raw tool names advertised by the latest manager probe, when available. */
+  advertisedTools?: readonly string[]
   /** Failed attempts in the current outage (upstream); `-1` when unknown. */
   attempt: number
   /** Resolved reconnect budget (upstream); `-1` when unknown. */
@@ -347,6 +351,7 @@ export const MCP_PANEL_SNAPSHOT_SCHEMA = z.object({
       name: z.string(),
       description: z.string(),
       inputSchema: z.record(z.string(), z.unknown()).nullable(),
+      outputSchema: z.record(z.string(), z.unknown()).nullable().optional(),
       schemaChars: z.number().int(),
     })),
     phase: z.union([
@@ -366,6 +371,7 @@ export const MCP_PANEL_SNAPSHOT_SCHEMA = z.object({
       ]),
       detail: z.string().nullable(),
     })),
+    advertisedTools: z.array(z.string()).optional(),
     attempt: z.number().int(),
     maxAttempts: z.number().int(),
     delayMs: z.number().int().nullable(),
