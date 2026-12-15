@@ -62,6 +62,7 @@ function server(overrides: Partial<McpServerView> = {}): McpServerView {
     failure: null,
     waitingReason: null,
     authorization: null,
+    history: [],
     attempt: 0,
     maxAttempts: -1,
     delayMs: null,
@@ -101,8 +102,14 @@ async function renderTab(value: McpPanelSnapshot): Promise<HTMLDivElement> {
   const injected = {
     status: vi.fn(async () => value),
     probe: vi.fn(),
+    restart: vi.fn(async (serverName: string) => ({ serverName })),
     previewPatch: vi.fn(),
     writePatch: vi.fn(),
+    previewManager: vi.fn(),
+    writeManager: vi.fn(),
+    startAuthorization: vi.fn(),
+    cancelAuthorization: vi.fn(),
+    signOut: vi.fn(),
     openPatchFile: vi.fn(),
     callTool: vi.fn(),
   }
@@ -162,7 +169,8 @@ describe('McpPanelTab manager data source', () => {
     // Badge labels are locale keys in this test harness.
     expect(card!.textContent).toContain('statusConnected')
     expect(card!.textContent).toContain('4 tools')
-    // No CRUD for a manager-owned row: the host's own MCP settings own it.
+    // This fixture is a registered manager server (no config view), so there
+    // is no manager-config edit target; the registration itself is read-only.
     expect(container.querySelector('.dmcp-action')).not.toBeNull()
     const buttons = [...container.querySelectorAll('.dmcp-card button')].map(button => button.textContent)
     expect(buttons).not.toContain('editServer')
@@ -175,6 +183,40 @@ describe('McpPanelTab manager data source', () => {
     await act(async () => { card!.click() })
     expect(container.textContent).toContain('managerManaged')
     expect(container.textContent).toContain('sourceManager')
+  })
+
+  it('offers Settings-backed edit, enable/disable, remove and restart on manager config entries', async () => {
+    const config = {
+      serverName: 'web',
+      transport: 'streamable-http' as const,
+      command: null,
+      args: [],
+      cwd: null,
+      url: 'https://example.test/mcp',
+      envKeys: [],
+      headerKeys: [],
+      toolCallTimeoutMs: null,
+      failOnStartupError: null,
+      startupTimeoutMs: null,
+      closeTimeoutMs: null,
+      reconnectEnabled: null,
+      reconnectMaxAttempts: null,
+      reconnectInitialDelayMs: null,
+      reconnectMaxDelayMs: null,
+      toolLoading: null,
+      oauth: null,
+    }
+    const container = await renderTab(snapshot({
+      writeEnabled: true,
+      servers: [server({ config })],
+    }))
+    const card = container.querySelector<HTMLButtonElement>('.dmcp-card-content')
+    await act(async () => { card!.click() })
+    const buttons = [...container.querySelectorAll<HTMLButtonElement>('.dmcp-card button')].map(button => button.textContent)
+    expect(buttons).toContain('editServer')
+    expect(buttons).toContain('disableServer')
+    expect(buttons).toContain('removeServer')
+    expect(buttons).toContain('restart')
   })
 
   it('keeps loader rows editable (fallback path unchanged)', async () => {
@@ -209,5 +251,49 @@ describe('McpPanelTab empty states', () => {
       servers: [],
     }))
     expect(container.textContent).toContain('emptyManagerUnreadable')
+  })
+})
+
+describe('McpPanelTab live manager stream', () => {
+  it('re-reads the snapshot when the manager watch reports a change', async () => {
+    let notify: (() => void) | undefined
+    const dispose = vi.fn()
+    const watchManager = vi.fn((callback: () => void) => {
+      notify = callback
+      return dispose
+    })
+    const status = vi.fn(async () => snapshot())
+    const injected = {
+      status,
+      probe: vi.fn(),
+      restart: vi.fn(async (serverName: string) => ({ serverName })),
+      previewPatch: vi.fn(),
+      writePatch: vi.fn(),
+      previewManager: vi.fn(),
+      writeManager: vi.fn(),
+      startAuthorization: vi.fn(),
+      cancelAuthorization: vi.fn(),
+      signOut: vi.fn(),
+      openPatchFile: vi.fn(),
+      callTool: vi.fn(),
+      watchManager,
+    }
+    await mount(<McpPanelTab {...(injected as unknown as McpPanelTabProps)} t={t} />)
+    expect(watchManager).toHaveBeenCalledTimes(1)
+    expect(status).toHaveBeenCalledTimes(1)
+    await act(async () => {
+      notify?.()
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect(status).toHaveBeenCalledTimes(2)
+
+    if (mounted !== null) {
+      const current = mounted
+      await act(async () => { current.root.unmount() })
+      current.container.remove()
+      mounted = null
+    }
+    expect(dispose).toHaveBeenCalledTimes(1)
   })
 })

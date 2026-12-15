@@ -26,6 +26,25 @@ describe('exportMcpConfigs', () => {
     expect(document.servers[0]!.config).toBeNull()
     expect(document.servers[0]!.reason).toContain('!!js')
   })
+
+  it('exports and imports manager entries with their enabled intent', () => {
+    const json = exportMcpConfigs([{
+      source: 'manager',
+      entryId: '',
+      serverName: 'managed',
+      config: { transport: 'stdio', command: 'node', enabled: false },
+    }])
+    const document = JSON.parse(json) as { servers: Array<{ source: string; serverName: string; config: Record<string, unknown> }> }
+    expect(document.servers[0]).toMatchObject({ source: 'manager', serverName: 'managed', config: { enabled: false } })
+    const rows = parseMcpConfigsImport(json)
+    expect(rows[0]).toMatchObject({
+      source: 'manager',
+      serverName: 'managed',
+      enabled: false,
+      config: { transport: 'stdio', command: 'node' },
+      entryId: '',
+    })
+  })
 })
 
 describe('parseMcpConfigsImport', () => {

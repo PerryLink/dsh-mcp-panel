@@ -234,6 +234,7 @@ export function ManagerServerEditor({
               <input type="text" value={cwd} onChange={(event) => { setCwd(event.currentTarget.value) }} />
             </label>
             <MapEditor label={t('fieldEnv')} rows={envRows} setRows={setEnvRows} t={t} />
+            <p className="dmcp-patch-hint">{t('credentialTemplateHint')}</p>
           </>
         ) : (
           <>
@@ -242,6 +243,7 @@ export function ManagerServerEditor({
               <input type="text" value={url} onChange={(event) => { setUrl(event.currentTarget.value) }} />
             </label>
             <MapEditor label={t('fieldHeaders')} rows={headerRows} setRows={setHeaderRows} t={t} />
+            <p className="dmcp-patch-hint">{t('credentialTemplateHint')}</p>
             <fieldset className="dmcp-map">
               <legend>{t('fieldOAuth')}</legend>
               <label className="dmcp-field">

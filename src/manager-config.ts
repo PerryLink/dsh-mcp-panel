@@ -21,8 +21,8 @@ import type { McpServerConfigView } from './wire.ts'
 
 /** One manager `config.servers` operation the console can render or write. */
 export type McpManagerOperation =
-  | { readonly kind: 'add'; readonly serverName: string; readonly config: McpServerConfigInput }
-  | { readonly kind: 'edit'; readonly serverName: string; readonly config: McpServerConfigInput }
+  | { readonly kind: 'add'; readonly serverName: string; readonly config: McpServerConfigInput; readonly enabled?: boolean }
+  | { readonly kind: 'edit'; readonly serverName: string; readonly config: McpServerConfigInput; readonly enabled?: boolean }
   | { readonly kind: 'remove'; readonly serverName: string }
   | { readonly kind: 'enable'; readonly serverName: string }
   | { readonly kind: 'disable'; readonly serverName: string }
@@ -70,7 +70,16 @@ export function parseManagerOperation(opJson: string): McpManagerOperation {
     if (kind === 'edit' && record['serverName'] === undefined) {
       throw new Error('dsh-mcp-panel: editing a manager server cannot rename it — remove and add it under the new name instead')
     }
-    return { kind, serverName, config: validated.config }
+    const enabled = record['enabled']
+    if (enabled !== undefined && typeof enabled !== 'boolean') {
+      throw new Error('dsh-mcp-panel: manager operation enabled must be a boolean')
+    }
+    return {
+      kind,
+      serverName,
+      config: validated.config,
+      ...(typeof enabled === 'boolean' ? { enabled } : {}),
+    }
   }
   const serverName = stringField(record, 'serverName')
   if (serverName === undefined || serverName === '') {
@@ -124,8 +133,8 @@ export function toManagerEntry(config: Record<string, unknown>, enabled: boolean
  * @param config - validated input.
  * @returns the manager entry.
  */
-export function managerEntryForAdd(config: McpServerConfigInput): Record<string, unknown> {
-  return toManagerEntry(materializeConfig(config), true)
+export function managerEntryForAdd(config: McpServerConfigInput, enabled = true): Record<string, unknown> {
+  return toManagerEntry(materializeConfig(config), enabled)
 }
 
 /**

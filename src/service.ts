@@ -68,6 +68,7 @@ import {
   managerEntryOf,
   managerProbeOf,
   managerRestartOf,
+  mapManagerStatus,
   mapManagerAuthorization,
   readMcpManager,
 } from './manager-source.ts'
@@ -86,9 +87,11 @@ import type { McpServerStatus, McpStatusPhase } from './upstream.ts'
 import type {
   McpCatalogEntryView,
   McpAuthorizationView,
+  McpConnectionPhase,
   McpFiberPhase,
   McpPanelSnapshot,
   McpProbeView,
+  McpStatusHistoryEntry,
   McpTrialResultWire,
   PatchOpenResult,
   PatchPreview,
@@ -223,6 +226,8 @@ const ALLOWED_ONCE = 'allowed-once'
 /** Upstream `mcp/status` is untrusted runtime data from any plugin; bound its free-text fields. */
 const MAX_STATUS_ERROR_CHARS = 2_048
 const MAX_STATUS_STDERR_CHARS = 8_192
+/** Most recent manager/legacy status transitions retained per server. */
+const MAX_STATUS_HISTORY = 12
 
 /** Truncate one upstream status string to its display bound, marking cuts with an ellipsis. */
 function boundedStatusText(text: string, maxChars: number): string {
@@ -343,6 +348,7 @@ interface LegacyToolSchemaSource {
 interface LegacyToolSchema {
   readonly name?: unknown
   readonly description?: unknown
+  readonly parameters?: unknown
 }
 
 /**
@@ -372,9 +378,13 @@ export function registeredToolSchemas(tools: unknown): readonly ToolSchemaFace[]
   const faces: ToolSchemaFace[] = []
   for (const schema of schemas) {
     if (typeof schema !== 'object' || schema === null) continue
-    const { name, description } = schema
+    const { name, description, parameters } = schema
     if (typeof name !== 'string' || name === '') continue
-    faces.push({ name, description: typeof description === 'string' ? description : '' })
+    faces.push({
+      name,
+      description: typeof description === 'string' ? description : '',
+      ...(parameters === undefined ? {} : { parameters }),
+    })
   }
   return faces
 }
@@ -395,6 +405,8 @@ export class McpPanelService extends TypertRemoteService {
   private readonly countedAttempts = new Map<string, number>()
   /** Epoch ms of the latest upstream event receipt per server namespace. */
   private readonly observedAt = new Map<string, number>()
+  /** Bounded connection-transition history per server namespace. */
+  private readonly statusHistory = new Map<string, McpStatusHistoryEntry[]>()
   /** Latest passive-probe reachability per server namespace. */
   private readonly probeStates = new Map<string, { state: 'reachable' | 'unreachable'; checkedAt: number }>()
 
@@ -463,6 +475,7 @@ export class McpPanelService extends TypertRemoteService {
       // carry the ongoing outage's attempt and must not re-arm counting.
       this.countedAttempts.set(serverName, 0)
     }
+    this.rememberStatus(serverName, clean.phase, null)
   }
 
   /**
@@ -493,6 +506,15 @@ export class McpPanelService extends TypertRemoteService {
     } else if (state === 'connected' || state === 'closed' || state === 'disabled') {
       this.countedAttempts.set(serverName, 0)
     }
+    const facts = mapManagerStatus(payload, Date.now(), undefined)
+    if (facts !== null) this.rememberStatus(serverName, facts.phase, facts.failure ?? facts.waitingReason)
+  }
+
+  /** Append one bounded, secret-free transition to a server's in-memory history. */
+  private rememberStatus(serverName: string, phase: McpConnectionPhase, detail: string | null): void {
+    const current = this.statusHistory.get(serverName) ?? []
+    const next = [...current, { at: Date.now(), phase, detail }]
+    this.statusHistory.set(serverName, next.slice(-MAX_STATUS_HISTORY))
   }
 
   /**
@@ -544,6 +566,7 @@ export class McpPanelService extends TypertRemoteService {
         reconnects: this.reconnects,
         observedAt: this.observedAt,
         probeStates: this.probeStates,
+        history: this.statusHistory,
       },
       probes: this.probeViews(),
       patchFile: this.patchFile(),
@@ -760,12 +783,12 @@ export class McpPanelService extends TypertRemoteService {
         throw new Error(`dsh-mcp-panel: manager server "${op.serverName}" is not a config.servers entry`)
       }
       const entry = op.kind === 'add'
-        ? managerEntryForAdd(config)
+        ? managerEntryForAdd(config, op.enabled ?? true)
         : managerEntryForEdit(
             servers[op.serverName],
             config,
             configViewOf(servers[op.serverName], op.serverName),
-            enabledOf(servers[op.serverName]),
+            op.enabled ?? enabledOf(servers[op.serverName]),
           )
       return {
         preview: JSON.stringify({ [op.serverName]: redactManagerEntry(entry) }, null, 2),
@@ -1146,10 +1169,19 @@ export class McpPanelService extends TypertRemoteService {
    * @returns the pretty-printed JSON export.
    */
   exportConfigs(): string {
-    const servers: Array<{ entryId: string; config: unknown }> = []
+    const servers: Array<{ entryId: string; config: unknown; source?: 'loader' | 'manager'; serverName?: string }> = []
     for (const entry of this.ctx.loader.entries()) {
       if (entry.options.name !== MCP_CLIENT_MODULE) continue
       servers.push({ entryId: entry.options.id, config: entry.options.config })
+    }
+    for (const manager of readMcpManager(this.ctx).servers) {
+      if (manager.entrySource !== 'config' || manager.entry === undefined) continue
+      servers.push({
+        source: 'manager',
+        entryId: '',
+        serverName: manager.name,
+        config: manager.entry,
+      })
     }
     return exportMcpConfigs(servers)
   }
@@ -1162,12 +1194,34 @@ export class McpPanelService extends TypertRemoteService {
    * @returns `{ entryId, fragment }` per imported server, in document order.
    */
   importPreview(json: string): Array<{ entryId: string; fragment: string }> {
-    const rows = parseMcpConfigsImport(json)
+    const rows = parseMcpConfigsImport(json).filter(row => row.source === 'loader')
     return rows.map(({ entryId, config }) => {
       const resolution = this.resolveOp(JSON.stringify({ kind: 'add', config }))
       if (!resolution.ok) throw this.issueError(resolution)
       return { entryId, fragment: renderPatchFragment(resolution.op) }
     })
+  }
+
+  /**
+   * Parse a configuration document into manager add operations without
+   * touching Settings. Each operation is ready for the normal
+   * `previewManager`/`writeManager` review flow; a disabled exported entry
+   * carries its `enabled: false` intent into the operation.
+   *
+   * @param json - the export JSON text (untrusted).
+   * @returns `{ serverName, opJson }` per manager entry, in document order.
+   */
+  importManagerPreview(json: string): Array<{ serverName: string; opJson: string }> {
+    return parseMcpConfigsImport(json)
+      .filter(row => row.source === 'manager')
+      .map(row => ({
+        serverName: row.serverName,
+        opJson: JSON.stringify({
+          kind: 'add',
+          config: row.config,
+          ...(row.enabled === undefined ? {} : { enabled: row.enabled }),
+        }),
+      }))
   }
 
   /** Resolve one wire op against the live loader facts. */

@@ -39,6 +39,28 @@ export interface ToolSchemaFace {
   readonly name: string
   /** One-line model-facing description; may be absent on hostile or partial input. */
   readonly description?: string
+  /** JSON Schema for the tool arguments, when the registry projects it. */
+  readonly parameters?: unknown
+}
+
+/** Return a plain JSON-schema object, or null for absent/hostile input. */
+function inputSchemaOf(value: unknown): Record<string, unknown> | null {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : null
+}
+
+/** Count the characters of one tool definition's model-visible surface. */
+function schemaCharsOf(name: string, description: string, inputSchema: Record<string, unknown> | null): number {
+  let schema = ''
+  if (inputSchema !== null) {
+    try {
+      schema = JSON.stringify(inputSchema)
+    } catch {
+      schema = ''
+    }
+  }
+  return name.length + description.length + schema.length
 }
 
 /**
@@ -69,9 +91,10 @@ export function groupMcpTools(
     // A bare `mcp__` name has no server segment — not a bridge registration.
     if (key === '') continue
     const description = typeof schema.description === 'string' ? schema.description : ''
+    const inputSchema = inputSchemaOf(schema.parameters)
     const group = groups.get(key)
       ?? { serverName: key, configured: server !== undefined, tools: [] as McpToolView[] }
-    group.tools.push({ name, description })
+    group.tools.push({ name, description, inputSchema, schemaChars: schemaCharsOf(name, description, inputSchema) })
     groups.set(key, group)
   }
   return [...groups.values()]

@@ -186,6 +186,9 @@ export function McpPanelTab({
   const [authBusy, setAuthBusy] = useState<string | null>(null)
   const [authError, setAuthError] = useState<{ readonly serverName: string; readonly message: string } | null>(null)
   const [signOutArm, setSignOutArm] = useState<string | null>(null)
+  const [restartAllArm, setRestartAllArm] = useState(false)
+  const [restartAllError, setRestartAllError] = useState<string | null>(null)
+  const [diagnosticsNotice, setDiagnosticsNotice] = useState<string | null>(null)
   const [managerActionError, setManagerActionError] = useState<{ readonly serverName: string; readonly message: string } | null>(null)
   // Resources browser state: per-server URI input + last browse outcome.
   const [resourceUri, setResourceUri] = useState<Record<string, string>>({})
@@ -276,6 +279,83 @@ export function McpPanelTab({
         setAuthBusy(null)
         setAuthError({ serverName, message: error instanceof Error ? error.message : String(error) })
       },
+    )
+  }
+
+  /** Probe every visible configured server (manager and standalone). */
+  const runProbeAll = (): void => {
+    const targets = visibleServers
+      .map(row => row.view)
+      .filter(view => view.source !== 'registry' && view.transport !== 'unknown')
+    if (targets.length === 0) return
+    setProbeError(null)
+    void Promise.allSettled(targets.map(view => probe(view.serverName))).then((settled) => {
+      const failure = settled.find(result => result.status === 'rejected')
+      if (failure?.status === 'rejected') {
+        const reason = failure.reason
+        setProbeError(reason instanceof Error ? reason.message : String(reason))
+      }
+      reload()
+    })
+  }
+
+  /** Restart every visible manager config.servers entry after confirmation. */
+  const runRestartAll = (): void => {
+    const targets = visibleServers
+      .map(row => row.view)
+      .filter(view => view.source === 'manager' && view.managerEntrySource === 'config')
+    if (targets.length === 0) {
+      setRestartAllArm(false)
+      return
+    }
+    setRestartAllError(null)
+    void Promise.allSettled(targets.map(view => restart(view.serverName))).then((settled) => {
+      const failure = settled.find(result => result.status === 'rejected')
+      if (failure?.status === 'rejected') {
+        const reason = failure.reason
+        setRestartAllError(reason instanceof Error ? reason.message : String(reason))
+        reload()
+        return
+      }
+      setRestartAllArm(false)
+      reload()
+    })
+  }
+
+  /** Copy a secret-free diagnostic summary; config values never enter the snapshot. */
+  const copyDiagnostics = (): void => {
+    setDiagnosticsNotice(null)
+    const summary = {
+      schema: 'dsh-mcp-panel/diagnostics@v1',
+      generatedAt: new Date().toISOString(),
+      observed: model?.observed ?? false,
+      sources: model?.sources,
+      servers: model?.servers.map(row => ({
+        serverName: row.view.serverName,
+        source: row.view.source,
+        managerEntrySource: row.view.managerEntrySource,
+        transport: row.view.transport,
+        enabled: row.view.enabled,
+        configured: row.view.configured,
+        phase: row.view.phase,
+        failure: row.view.failure,
+        waitingReason: row.view.waitingReason,
+        authorizationPhase: row.view.authorization?.phase ?? null,
+        authorizationError: row.view.authorization?.lastError ?? null,
+        reconnectCount: row.view.reconnectCount,
+        lastError: row.view.lastError,
+        diagnostics: row.view.diagnostics,
+      })) ?? [],
+    }
+    const text = JSON.stringify(summary, null, 2)
+    const clipboard = navigator.clipboard
+    if (clipboard === undefined) {
+      setDiagnosticsNotice(t('copyFailed').replace('{message}', 'clipboard unavailable'))
+      return
+    }
+    void clipboard.writeText(text).then(
+      () => { setDiagnosticsNotice(t('diagnosticsCopied')) },
+      (failure: unknown) => { setDiagnosticsNotice(t('copyFailed').replace('{message}', failure instanceof Error ? failure.message : String(failure))) },
     )
   }
 
@@ -388,6 +468,7 @@ export function McpPanelTab({
                   const rowProbeRunning = model.probes.some(
                     probeRow => probeRow.view.status === 'running' && probeRow.view.serverName === row.view.serverName,
                   )
+                  const contextChars = row.view.tools.reduce((total, tool) => total + tool.schemaChars, 0)
                   return (
                     <li className="dmcp-card" key={row.view.serverName} data-mcp-server={row.view.serverName} data-open={open ? 'true' : undefined}>
                       <button
@@ -451,7 +532,34 @@ export function McpPanelTab({
                               </div>
                             ) : null}
                             {row.view.configuredNote !== null ? <div><dt>{t('configured')}</dt><dd>{row.view.configuredNote}</dd></div> : null}
+                            {row.view.tools.length > 0 ? (
+                              <div>
+                                <dt>{t('contextCost')}</dt>
+                                <dd>{t('contextCostValue')
+                                  .replace('{chars}', String(contextChars))
+                                  .replace('{tokens}', String(Math.ceil(contextChars / 4)))}</dd>
+                              </div>
+                            ) : null}
                             {row.ageSeconds !== null ? <div><dt>{t('lastEvent')}</dt><dd>{row.ageSeconds}s</dd></div> : null}
+                            {row.view.history.length > 0 ? (
+                              <div>
+                                <dt>{t('history')}</dt>
+                                <dd>
+                                  <details>
+                                    <summary>{t('historyCount').replace('{count}', String(row.view.history.length))}</summary>
+                                    <ol className="dmcp-history">
+                                      {row.view.history.map((entry, index) => (
+                                        <li key={`${entry.at}-${index}`}>
+                                          <time dateTime={new Date(entry.at).toISOString()}>{new Date(entry.at).toLocaleTimeString(undefined, { hour12: false })}</time>
+                                          {' '}<code>{entry.phase}</code>
+                                          {entry.detail !== null ? <span> — {entry.detail}</span> : null}
+                                        </li>
+                                      ))}
+                                    </ol>
+                                  </details>
+                                </dd>
+                              </div>
+                            ) : null}
                             {row.view.delayMs !== null ? <div><dt>{t('retryIn')}</dt><dd>{row.view.delayMs} {t('ms')}</dd></div> : null}
                             {row.view.exitCode !== null ? <div><dt>{t('exitCode')}</dt><dd>{row.view.exitCode}</dd></div> : null}
                             {row.view.stderrTail !== null ? <div><dt>{t('stderrTail')}</dt><dd>{row.view.stderrTail}</dd></div> : null}
@@ -678,7 +786,7 @@ export function McpPanelTab({
                               </div>
                             </div>
                           ) : null}
-                          {row.view.transport === 'streamable-http' ? (
+                          {row.view.transport !== 'unknown' ? (
                             <button
                               type="button"
                               className="dmcp-probe-now"
@@ -695,7 +803,11 @@ export function McpPanelTab({
                             </button>
                           ) : null}
                           {row.view.tools.length === 0 ? (
-                            <p className="dmcp-status">{t('noTools')}</p>
+                            <p className="dmcp-status">
+                              {row.view.toolCount > 0
+                                ? t('noLoadedTools').replace('{count}', String(row.view.toolCount))
+                                : t('noTools')}
+                            </p>
                           ) : (
                             <>
                               <input
@@ -804,7 +916,33 @@ export function McpPanelTab({
             <button type="button" className="dmcp-action" onClick={() => { setManagerEditor(null); setEditor({ entryId: '', view: null }) }}>
               {model.sources.manager === 'service' ? t('addStandaloneServer') : t('addServer')}
             </button>
+            <button type="button" className="dmcp-action" onClick={runProbeAll} disabled={probeRunning}>
+              {t('probeAll')}
+            </button>
+            {model.sources.manager === 'service' ? (
+              <button
+                type="button"
+                className="dmcp-action"
+                onClick={() => { setRestartAllError(null); setRestartAllArm(true) }}
+              >
+                {t('restartAll')}
+              </button>
+            ) : null}
+            <button type="button" className="dmcp-action" onClick={copyDiagnostics}>
+              {t('copyDiagnostics')}
+            </button>
           </div>
+          {restartAllArm ? (
+            <div className="dmcp-remove">
+              <p className="dmcp-status">{t('restartAllConfirm')}</p>
+              {restartAllError !== null ? <p className="dmcp-error-text" role="alert">{restartAllError}</p> : null}
+              <div className="dmcp-editor-actions">
+                <button type="button" className="dmcp-action dmcp-confirm" onClick={runRestartAll}>{t('confirmWrite')}</button>
+                <button type="button" className="dmcp-action" onClick={() => { setRestartAllArm(false) }}>{t('cancel')}</button>
+              </div>
+            </div>
+          ) : null}
+          {diagnosticsNotice !== null ? <p className="dmcp-notice">{diagnosticsNotice}</p> : null}
           {openState?.kind === 'done' ? <p className="dmcp-notice">{t('openPatchDone').replace('{file}', openState.file)}</p> : null}
           {openState?.kind === 'error' ? (
             <p className="dmcp-error-text" role="alert">

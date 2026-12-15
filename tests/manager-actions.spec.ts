@@ -9,6 +9,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { mountHarness, moduleRow } from './harness.ts'
 import { MCP_MANAGER_MODULE, readMcpManager } from '../src/manager-source.ts'
+import type { McpPanelService } from '../src/service.ts'
 
 type ServerMap = Record<string, Record<string, unknown>>
 
@@ -309,6 +310,17 @@ describe('manager OAuth actions', () => {
     await expect(off.service.signOut('web')).rejects.toThrow(/writeEnabled is false/u)
     expect(await off.service.cancelAuthorization('web', 'att-1')).toEqual({ serverName: 'web' })
   })
+
+  it('refuses non-owner Remote invocations while keeping the read snapshot available', async () => {
+    const { harness } = await world({ web: { ...SECRET_ENTRY } })
+    const viewer = harness.ctx.extend({
+      invocation: { peer: { principal: { kind: 'share-viewer' } } },
+    } as never).mcpPanel as McpPanelService
+    expect(() => viewer.previewManager(JSON.stringify({ kind: 'remove', serverName: 'web' })))
+      .toThrow(expect.objectContaining({ code: 'mcpPanel/owner-only' }))
+    await expect(viewer.restart('web')).rejects.toThrow(expect.objectContaining({ code: 'mcpPanel/owner-only' }))
+    expect(viewer.status().servers.map(server => server.serverName)).toEqual(['web'])
+  })
 })
 
 describe('manager probes and exports', () => {
@@ -352,5 +364,28 @@ describe('manager probes and exports', () => {
       { settings: settings.settings, mcpManager: fakeManager(entries) },
     )
     expect(readMcpManager(harness.ctx).servers.map(server => server.name)).toEqual(['web'])
+  })
+
+  it('exports manager entries and turns a manager import into add operations', async () => {
+    const entries: ServerMap = { web: { ...SECRET_ENTRY } }
+    const { harness } = await world(entries)
+    const exported = harness.service.exportConfigs()
+    const document = JSON.parse(exported) as { servers: Array<{ source: string; serverName: string }> }
+    expect(document.servers).toContainEqual(expect.objectContaining({ source: 'manager', serverName: 'web' }))
+
+    const ops = harness.service.importManagerPreview(JSON.stringify({
+      schema: 'dsh-mcp-panel/mcp-config@v1',
+      servers: [{
+        source: 'manager',
+        serverName: 'imported',
+        config: { transport: 'stdio', command: 'node', enabled: false },
+      }],
+    }))
+    expect(ops).toHaveLength(1)
+    expect(JSON.parse(ops[0]!.opJson)).toMatchObject({
+      kind: 'add',
+      enabled: false,
+      config: { serverName: 'imported', transport: 'stdio', command: 'node' },
+    })
   })
 })

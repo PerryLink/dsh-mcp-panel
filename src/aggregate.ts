@@ -28,6 +28,7 @@ import type {
   McpPanelSnapshot,
   McpServerConfigView,
   McpServerView,
+  McpStatusHistoryEntry,
   McpTransport,
 } from './wire.ts'
 
@@ -62,6 +63,8 @@ export interface McpStatusFacts {
   observedAt: ReadonlyMap<string, number>
   /** Passive-probe reachability facts per server (empty when probing is off). */
   probeStates: ReadonlyMap<string, { state: 'reachable' | 'unreachable'; checkedAt: number }>
+  /** Bounded connection-transition history per server, when observed. */
+  history?: ReadonlyMap<string, readonly McpStatusHistoryEntry[]>
 }
 
 /**
@@ -292,6 +295,7 @@ export function aggregateServerView(
     failure: null,
     waitingReason: null,
     authorization: null,
+    history: facts.history?.get(serverName) ?? [],
     attempt,
     maxAttempts,
     delayMs,
@@ -379,6 +383,7 @@ export function aggregateManagerView(
     failure: status?.failure ?? null,
     waitingReason: status?.waitingReason ?? null,
     authorization,
+    history: facts.history?.get(manager.name) ?? [],
     attempt,
     maxAttempts,
     delayMs: status?.delayMs ?? null,

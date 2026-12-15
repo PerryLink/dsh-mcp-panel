@@ -16,8 +16,12 @@ export const MCP_CONFIG_EXPORT_SCHEMA = 'dsh-mcp-panel/mcp-config@v1' as const
 
 /** One exported server row. */
 export interface McpConfigExportRow {
-  /** Loader entry id (the patch row id). */
-  entryId: string
+  /** Loader entry id (the patch row id), absent for manager entries. */
+  entryId?: string
+  /** Manager key, present for manager entries. */
+  serverName?: string
+  /** Which control plane owns this server. Defaults to `loader` for v1 rows. */
+  source?: 'loader' | 'manager'
   /** Raw config, or null when the row was not plain JSON (`!!js` present). */
   config: Record<string, unknown> | null
   /** Present only when `config` is null. */
@@ -26,8 +30,14 @@ export interface McpConfigExportRow {
 
 /** One parsed import row: an entry id plus a validated config input. */
 export interface McpConfigImportRow {
-  /** Loader entry id (imported, or the default from the serverName). */
+  /** Which control plane should receive the imported server. */
+  source: 'loader' | 'manager'
+  /** Loader entry id (imported, or the default from the serverName); empty for manager rows. */
   entryId: string
+  /** Server namespace; for manager rows this is the dictionary key. */
+  serverName: string
+  /** Manager entry enabled intent, when exported. */
+  enabled?: boolean
   /** Validated editor config ready for an `add` patch. */
   config: McpServerConfigInput
 }
@@ -49,12 +59,28 @@ function isPlainJson(value: unknown): boolean {
  * @param servers - `{ entryId, config }` per mcp-client loader row.
  * @returns the pretty-printed JSON export.
  */
-export function exportMcpConfigs(servers: ReadonlyArray<{ entryId: string; config: unknown }>): string {
-  const rows: McpConfigExportRow[] = servers.map(({ entryId, config }) => {
+export function exportMcpConfigs(servers: ReadonlyArray<{
+  entryId: string
+  config: unknown
+  source?: 'loader' | 'manager'
+  serverName?: string
+}>): string {
+  const rows: McpConfigExportRow[] = servers.map(({ entryId, config, source, serverName }) => {
     if (!isPlainJson(config) || typeof config !== 'object' || config === null || Array.isArray(config)) {
-      return { entryId, config: null, reason: 'config carries a !!js expression or is not a plain object; re-create it in the editor' }
+      return {
+        ...source === 'manager'
+          ? { source, ...(serverName === undefined ? {} : { serverName }) }
+          : { entryId },
+        config: null,
+        reason: 'config carries a !!js expression or is not a plain object; re-create it in the editor',
+      }
     }
-    return { entryId, config: config as Record<string, unknown> }
+    return {
+      ...source === 'manager'
+        ? { source, ...(serverName === undefined ? {} : { serverName }) }
+        : { entryId },
+      config: config as Record<string, unknown>,
+    }
   })
   return `${JSON.stringify({ schema: MCP_CONFIG_EXPORT_SCHEMA, servers: rows }, null, 2)}\n`
 }
@@ -89,18 +115,41 @@ export function parseMcpConfigsImport(text: string): McpConfigImportRow[] {
       throw new Error(`dsh-mcp-panel: import servers[${index}] must be an object`)
     }
     const record = entry as Record<string, unknown>
+    const source = record['source'] === 'manager' ? 'manager' : 'loader'
     const config = record['config']
     if (config === null) {
       throw new Error(`dsh-mcp-panel: import servers[${index}] has no config (exported as null)`)
     }
-    const validated = validateServerConfig(config)
+    const serverName = source === 'manager' ? record['serverName'] : undefined
+    if (source === 'manager' && (typeof serverName !== 'string' || serverName === '')) {
+      throw new Error(`dsh-mcp-panel: import servers[${index}] manager entry needs a serverName`)
+    }
+    const rawRecord = typeof config === 'object' && config !== null && !Array.isArray(config)
+      ? config as Record<string, unknown>
+      : {}
+    const enabled = source === 'manager' && typeof rawRecord['enabled'] === 'boolean' ? rawRecord['enabled'] : undefined
+    const clientConfig = { ...rawRecord }
+    delete clientConfig['enabled']
+    const validated = validateServerConfig(source === 'manager'
+      ? { ...clientConfig, serverName }
+      : config)
     if (!validated.ok) {
       throw new Error(`dsh-mcp-panel: import servers[${index}] invalid — ${validated.issues.map(issue => issue.text).join(' ')}`)
     }
-    const entryId = typeof record['entryId'] === 'string' && record['entryId'] !== ''
-      ? record['entryId']
-      : defaultEntryId(validated.config.serverName)
-    out.push({ entryId, config: validated.config })
+    if (source === 'manager') {
+      out.push({
+        source,
+        entryId: '',
+        serverName: serverName as string,
+        config: validated.config,
+        ...enabled === undefined ? {} : { enabled },
+      })
+    } else {
+      const entryId = typeof record['entryId'] === 'string' && record['entryId'] !== ''
+        ? record['entryId']
+        : defaultEntryId(validated.config.serverName)
+      out.push({ source, entryId, serverName: validated.config.serverName, config: validated.config })
+    }
   }
   return out
 }

@@ -59,6 +59,16 @@ export interface McpAuthorizationView {
   readonly lastError: string | null
 }
 
+/** One observed connection transition retained for the per-server history. */
+export interface McpStatusHistoryEntry {
+  /** Epoch ms of the observation. */
+  readonly at: number
+  /** Connection phase reported at that transition. */
+  readonly phase: McpConnectionPhase
+  /** Waiting reason or terminal failure code, when one was reported. */
+  readonly detail: string | null
+}
+
 /** Provenance of the connection fields: the MCP manager, upstream events, or derived facts. */
 export type McpStatusSource = 'manager' | 'upstream-event' | 'derived'
 
@@ -93,6 +103,10 @@ export interface McpToolView {
   name: string
   /** Server-provided description; empty when absent. */
   description: string
+  /** The tool's input JSON Schema, when the registry exposes it. */
+  inputSchema: Record<string, unknown> | null
+  /** Approximate characters this tool definition contributes to a prompt (name + description + schema). */
+  schemaChars: number
 }
 
 /**
@@ -189,6 +203,8 @@ export interface McpServerView {
   waitingReason: McpConnectionWaitReason | null
   /** Current OAuth authorization attempt for a manager-owned entry, or null. */
   authorization: McpAuthorizationView | null
+  /** Most recent observed transitions, oldest first (bounded by the Host). */
+  history: readonly McpStatusHistoryEntry[]
   /** Failed attempts in the current outage (upstream); `-1` when unknown. */
   attempt: number
   /** Resolved reconnect budget (upstream); `-1` when unknown. */
@@ -330,6 +346,8 @@ export const MCP_PANEL_SNAPSHOT_SCHEMA = z.object({
     tools: z.array(z.object({
       name: z.string(),
       description: z.string(),
+      inputSchema: z.record(z.string(), z.unknown()).nullable(),
+      schemaChars: z.number().int(),
     })),
     phase: z.union([
       z.literal('connecting'), z.literal('connected'), z.literal('waiting'),
@@ -339,6 +357,15 @@ export const MCP_PANEL_SNAPSHOT_SCHEMA = z.object({
     failure: z.union([z.literal('gave-up'), z.literal('reconnect-disabled'), z.literal('unclosed-generation'), z.literal('load'), z.literal('cleanup'), z.null()]),
     waitingReason: z.union([z.literal('missing'), z.literal('expired'), z.literal('binding'), z.literal('rejected'), z.literal('scope'), z.null()]),
     authorization: MCP_AUTHORIZATION_VIEW_SCHEMA.nullable(),
+    history: z.array(z.object({
+      at: z.number().int(),
+      phase: z.union([
+        z.literal('connecting'), z.literal('connected'), z.literal('waiting'),
+        z.literal('waiting-credentials'), z.literal('waiting-authorization'), z.literal('failed'),
+        z.literal('disabled'), z.literal('exhausted'), z.literal('disposed'), z.literal('unknown'),
+      ]),
+      detail: z.string().nullable(),
+    })),
     attempt: z.number().int(),
     maxAttempts: z.number().int(),
     delayMs: z.number().int().nullable(),

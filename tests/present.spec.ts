@@ -29,6 +29,7 @@ function server(overrides: Partial<McpServerView> = {}): McpServerView {
     failure: null,
     waitingReason: null,
     authorization: null,
+    history: [],
     attempt: -1,
     maxAttempts: -1,
     delayMs: null,

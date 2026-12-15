@@ -3,6 +3,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
 import type { McpServerView, McpTrialResultWire } from '../wire.ts'
+import { exampleFromSchema } from './schema-example.ts'
 
 /** Trial console props supplied by the tab. */
 export interface TrialConsoleProps {
@@ -30,6 +31,7 @@ export function TrialConsole({ t, servers, policy, callTool }: TrialConsoleProps
     if (configured.length > 0 && serverName === '') setServerName(configured[0]?.serverName ?? '')
   }, [configured, serverName])
   const tools = server?.tools ?? []
+  const selectedTool = tools.find(tool => tool.name === toolName)
   useEffect(() => {
     if (tools.length > 0 && !tools.some(tool => tool.name === toolName)) setToolName(tools[0]?.name ?? '')
     if (tools.length === 0 && toolName !== '') setToolName('')
@@ -89,7 +91,13 @@ export function TrialConsole({ t, servers, policy, callTool }: TrialConsoleProps
             <label className="dmcp-field">
               <span>{t('trialTool')}</span>
               <select value={toolName} onChange={(event) => { setToolName(event.currentTarget.value) }}>
-                {tools.length === 0 ? <option value="">{t('trialNoTools')}</option> : null}
+                {tools.length === 0 ? (
+                  <option value="">
+                    {server !== undefined && server.toolCount > 0
+                      ? t('trialNotLoaded').replace('{count}', String(server.toolCount))
+                      : t('trialNoTools')}
+                  </option>
+                ) : null}
                 {tools.map(tool => <option key={tool.name} value={tool.name}>{tool.name}</option>)}
               </select>
             </label>
@@ -97,6 +105,19 @@ export function TrialConsole({ t, servers, policy, callTool }: TrialConsoleProps
               {running ? t('trialRunning') : t('trialRun')}
             </button>
           </div>
+          {selectedTool?.inputSchema !== null && selectedTool?.inputSchema !== undefined ? (
+            <details className="dmcp-tool-schema">
+              <summary>{t('trialSchema')} <span className="dmcp-tool-description">{t('trialSchemaHint')}</span></summary>
+              <pre className="dmcp-fragment">{JSON.stringify(selectedTool.inputSchema, null, 2)}</pre>
+              <button
+                type="button"
+                className="dmcp-action"
+                onClick={() => { setArgsText(JSON.stringify(exampleFromSchema(selectedTool.inputSchema), null, 2)) }}
+              >
+                {t('trialExample')}
+              </button>
+            </details>
+          ) : null}
           <label className="dmcp-field">
             <span>{t('trialArgs')}</span>
             <textarea
