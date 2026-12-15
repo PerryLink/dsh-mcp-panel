@@ -106,6 +106,19 @@ describe('upstream observation', () => {
     expect(view.phase).toBe('unknown')
   })
 
+  it('bounds untrusted error and stderrTail strings before exposing them', async () => {
+    const harness = await mountHarness([mcpRow('mcp-web', HTTP_CONFIG)])
+    harness.service.observe({
+      ...CONNECTING_2,
+      phase: 'waiting',
+      error: 'E'.repeat(50_000),
+      stderrTail: 'S'.repeat(50_000),
+    } as never)
+    const view = harness.service.status().servers[0]!
+    expect(view.lastError?.length).toBeLessThanOrEqual(2_048)
+    expect(view.stderrTail?.length).toBeLessThanOrEqual(8_192)
+  })
+
   it('counts each reconnect attempt once, ignoring re-observations of the same payload', async () => {
     const harness = await mountHarness([mcpRow('mcp-web', HTTP_CONFIG)])
     harness.service.observe({ ...CONNECTING_2 })

@@ -90,6 +90,26 @@ describe('probeEndpoint', () => {
     expect(outcome.detail).toContain(`${'s'.repeat(79)}…`)
   })
 
+  it('does not read an oversized probe response body into memory', async () => {
+    const huge = 'x'.repeat(300 * 1024)
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode(huge))
+        controller.close()
+      },
+    })
+    vi.stubGlobal('fetch', vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      statusText: 'OK',
+      body,
+      json: async () => { throw new Error('json() must not be used for a real body') },
+    }) as unknown as Response))
+    const outcome = await probeEndpoint('https://example.com/mcp', {}, 1000, NEVER_ABORTED)
+    expect(outcome.status).toBe('completed')
+    expect(outcome.detail).toContain('server unnamed')
+  })
+
   it('uses configured headers for the request without exposing them', async () => {
     const fetchMock = vi.fn<(input: string, init?: RequestInit) => Promise<Response>>(async () => fakeResponse(200, 'OK', { result: {} }))
     vi.stubGlobal('fetch', fetchMock)

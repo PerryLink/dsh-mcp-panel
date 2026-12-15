@@ -56,7 +56,7 @@ const INITIALIZE_PROTOCOL_VERSION = '2024-11-05'
 /** MCP clientInfo facts; protocol constants, not configuration. Exported so the
  * version-consistency tripwire (`tests/version.spec.ts`) can assert the
  * advertised version tracks the package version. */
-export const PROBE_CLIENT_INFO = { name: 'dsh-mcp-panel', version: '0.6.45' }
+export const PROBE_CLIENT_INFO = { name: 'dsh-mcp-panel', version: '0.6.46' }
 
 /** One settled probe: outcome status plus a sanitized one-line detail. */
 export interface ProbeOutcome {
@@ -80,9 +80,52 @@ export type ProbeTarget =
 /** Display cap for server-reported name/version fields in probe details. */
 const DISPLAY_LIMIT = 80
 
+/** Bound on one MCP probe response body read into memory (initialize responses are small). */
+export const MAX_PROBE_RESPONSE_BYTES = 256 * 1024
+
 /** Bound one display string so hostile server metadata cannot blow up layouts. */
 function boundedDisplay(value: string): string {
   return value.length <= DISPLAY_LIMIT ? value : `${value.slice(0, DISPLAY_LIMIT - 1)}…`
+}
+
+/**
+ * Read at most maxBytes of a JSON response body. Uses the streaming body when
+ * the Response exposes one (real fetch); test doubles that only expose
+ * `json()` keep their existing path. Returns undefined when the body is too
+ * large or is not JSON.
+ */
+async function readBoundedJson(response: Response, maxBytes: number): Promise<unknown> {
+  const body = response.body
+  if (body === undefined || body === null) return await response.json()
+  const reader = body.getReader()
+  const chunks: Uint8Array[] = []
+  let total = 0
+  try {
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) break
+      if (value === undefined) continue
+      total += value.byteLength
+      if (total > maxBytes) {
+        await reader.cancel().catch(() => {})
+        return undefined
+      }
+      chunks.push(value)
+    }
+  } catch {
+    await reader.cancel().catch(() => {})
+    return undefined
+  }
+  if (chunks.length === 0) return undefined
+  const merged = new Uint8Array(total)
+  let offset = 0
+  for (const chunk of chunks) {
+    merged.set(chunk, offset)
+    offset += chunk.byteLength
+  }
+  const text = new TextDecoder().decode(merged)
+  if (text.trim() === '') return undefined
+  return JSON.parse(text) as unknown
 }
 
 /**
@@ -129,7 +172,7 @@ export async function probeEndpoint(
     }
     let serverInfo: { name?: unknown; version?: unknown } = {}
     try {
-      const body = (await response.json()) as { result?: { serverInfo?: { name?: unknown; version?: unknown } } }
+      const body = (await readBoundedJson(response, MAX_PROBE_RESPONSE_BYTES)) as { result?: { serverInfo?: { name?: unknown; version?: unknown } } } | undefined
       serverInfo = body?.result?.serverInfo ?? {}
     } catch {
       // A 2xx without a JSON body: connectivity itself succeeded.

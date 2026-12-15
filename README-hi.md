@@ -6,7 +6,7 @@
 
 # dsh-mcp-panel
 
-वर्तमान संस्करण `0.6.45`।
+वर्तमान संस्करण `0.6.46`।
 
 **MCP सर्वर जोड़ें, बदलें, हटाएँ और टूल आज़माएँ — एक ही सेटिंग्स पेज से; ईमानदार स्थिति, वापस लेने योग्य लिखावट।**
 
@@ -17,7 +17,7 @@
 [इंस्टॉल](#तीन-चरणों-में-शुरुआत) · [कॉन्फ़िगरेशन](#कॉन्फ़िगरेशन) · [FAQ](#faq) · [简体中文](README.md) · [English](README-en.md) · [Español](README-es.md) · [Português](README-pt.md) · [हिन्दी](README-hi.md)
 
 [![License](https://img.shields.io/badge/license-Apache--2.0-3366CC?style=flat-square&labelColor=2B3245)](LICENSE)
-[![DSH](https://img.shields.io/badge/DSH-%E2%89%A50.2.2%20%3C0.3.0-4B67B4?style=flat-square&labelColor=2B3245)](#संगतता)
+[![DSH](https://img.shields.io/badge/DSH-%E2%89%A50.2.2%20%3C0.4.0-4B67B4?style=flat-square&labelColor=2B3245)](#संगतता)
 [![npm](https://img.shields.io/npm/v/dsh-mcp-panel?style=flat-square&labelColor=2B3245&color=CB3837)](https://www.npmjs.com/package/dsh-mcp-panel)
 [![CI](https://img.shields.io/github/actions/workflow/status/PerryLink/dsh-mcp-panel/ci.yml?branch=main&label=CI&style=flat-square&labelColor=2B3245)](https://github.com/PerryLink/dsh-mcp-panel/actions/workflows/ci.yml)
 [![Node](https://img.shields.io/badge/node-%5E24.22%20%7C%7C%20%3E%3D26.13-339933?style=flat-square&labelColor=2B3245)](#संगतता)
@@ -305,7 +305,7 @@ profile patch में ओवरराइड उदाहरण:
 
 | सतह | स्थिति |
 |---|---|
-| Harness | DeepSeek Harness `dsh-v0.2.3-alpha.4` (2026-12-05 को सत्यापित): `engines.dsh >=0.2.2-0 <0.3.0`; P0 संगतता पथों के लिए रिग्रेशन टेस्ट हैं। |
+| Harness | DeepSeek Harness `dsh-v0.3.0-rc.1` (2026-12-12 को सत्यापित): `engines.dsh >=0.2.2-0 <0.4.0-0`; P0 संगतता पथों के लिए रिग्रेशन टेस्ट हैं। |
 | Node | `^24.22.3 \|\| >=26.13.1` |
 | प्लेटफ़ॉर्म | Web GUI (दोहरी सतह: host + ब्राउज़र) |
 | मॉडल | कोई भी (पैनल केवल-पढ़ने वाला है; केवल `/mcp` आउटपुट मॉडल-पठनीय है) |

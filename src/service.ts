@@ -200,6 +200,15 @@ interface ApprovalSeamFace {
 /** The one approval outcome that authorizes a write. */
 const ALLOWED_ONCE = 'allowed-once'
 
+/** Upstream `mcp/status` is untrusted runtime data from any plugin; bound its free-text fields. */
+const MAX_STATUS_ERROR_CHARS = 2_048
+const MAX_STATUS_STDERR_CHARS = 8_192
+
+/** Truncate one upstream status string to its display bound, marking cuts with an ellipsis. */
+function boundedStatusText(text: string, maxChars: number): string {
+  return text.length <= maxChars ? text : `${text.slice(0, maxChars - 1)}…`
+}
+
 /** Structured audit record emitted immediately before a profile fragment lands. */
 export interface ProfileWriteAudit {
   /** Stable event tag for host log filters. */
@@ -414,11 +423,11 @@ export class McpPanelService extends TypertRemoteService {
       maxAttempts: Math.floor(maxAttempts),
       toolCount: Math.floor(toolCount),
       ...(Number.isFinite(payload.delayMs) ? { delayMs: Math.floor(payload.delayMs as number) } : {}),
-      ...(typeof payload.error === 'string' ? { error: payload.error } : {}),
+      ...(typeof payload.error === 'string' ? { error: boundedStatusText(payload.error, MAX_STATUS_ERROR_CHARS) } : {}),
       ...(Number.isFinite(payload.connectedAt) ? { connectedAt: Math.floor(payload.connectedAt as number) } : {}),
       // Proposed upstream diagnostics extension: kept only when shaped.
       ...(Number.isFinite(payload.exitCode) ? { exitCode: Math.floor(payload.exitCode as number) } : {}),
-      ...(typeof payload.stderrTail === 'string' ? { stderrTail: payload.stderrTail } : {}),
+      ...(typeof payload.stderrTail === 'string' ? { stderrTail: boundedStatusText(payload.stderrTail, MAX_STATUS_STDERR_CHARS) } : {}),
     }
     this.statuses.set(serverName, clean)
     this.observedAt.set(serverName, Date.now())
