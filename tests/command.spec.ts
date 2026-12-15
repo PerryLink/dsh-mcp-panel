@@ -8,9 +8,10 @@
  * @module dsh-mcp-panel/test/command.spec
  */
 
-import { describe, expect, it } from 'vitest'
-import { mcpRow, mountHarness, nestedMcpRow, runCommand } from './harness.ts'
+import { describe, expect, it, vi } from 'vitest'
+import { mcpRow, moduleRow, mountHarness, nestedMcpRow, runCommand } from './harness.ts'
 import { parseMcpArgs } from '../src/command.ts'
+import { MCP_MANAGER_MODULE } from '../src/manager-source.ts'
 
 function text(result: unknown): string {
   return (result as { result?: { text?: string }; text?: string }).result?.text ?? (result as { text?: string }).text ?? ''
@@ -238,7 +239,7 @@ describe('mcp_probe tool (optional)', () => {
     } as never)
     expect(value).toEqual({
       jobId: 'mcp-probe-1',
-      note: 'Probe results are panel-only: Settings → Plugins → MCP.',
+      note: 'Probe results are panel-only: Plugins → MCP.',
     })
     expect(jobs.started).toHaveLength(1)
     expect(jobs.started[0]).toMatchObject({ kind: 'mcp-probe', label: 'mcp_probe web' })
@@ -268,7 +269,7 @@ describe('/mcp <server> probe command action', () => {
     const result = await runCommand(harness, '/mcp web probe')
     expect(result?.result.kind).toBe('success')
     expect(text(result)).toContain('Probe started for "web" (background job mcp-probe-1)')
-    expect(text(result)).toContain('Settings → Plugins → MCP')
+    expect(text(result)).toContain('Plugins → MCP')
     expect(jobs.started).toEqual([{ kind: 'mcp-probe', label: 'mcp_probe web', owner: undefined }])
   })
 
@@ -284,6 +285,28 @@ describe('/mcp <server> probe command action', () => {
     const result = await runCommand(harness, '/mcp web probe')
     expect(result?.result.kind).toBe('error')
     expect(text(result)).toContain('ctx.jobs is not composed')
+  })
+})
+
+describe('/mcp <server> restart command action', () => {
+  it('restarts a manager-owned server through the official manager', async () => {
+    const restart = vi.fn(async () => undefined)
+    const entries = { web: { transport: 'streamable-http', url: 'https://example.test/mcp' } }
+    const harness = await mountHarness(
+      [moduleRow('mcp', MCP_MANAGER_MODULE, { servers: entries })],
+      {},
+      undefined,
+      {
+        mcpManager: {
+          config: { servers: { get: () => entries } },
+          list: () => [{ name: 'web', configured: true, status: { state: 'connected', toolCount: 1 } }],
+          restart,
+        },
+      },
+    )
+    const result = await runCommand(harness, '/mcp web restart')
+    expect(result?.result.kind).toBe('success')
+    expect(restart).toHaveBeenCalledWith('web')
   })
 })
 

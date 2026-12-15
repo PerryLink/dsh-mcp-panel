@@ -133,13 +133,13 @@ describe('mcp_probe three interfaces', () => {
       const value = await definition.execute({ server: 'web' }, { signal: new AbortController().signal } as never)
       expect(value).toEqual({
         jobId: 'mcp-probe-1',
-        note: 'Probe results are panel-only: Settings → Plugins → MCP.',
+        note: 'Probe results are panel-only: Plugins → MCP.',
       })
 
       const content = definition.output.render({ server: 'web' } as never, value as never)
       expect(content).toEqual([{
         type: 'text',
-        text: 'Probe started (background job mcp-probe-1). Read the result in the MCP panel: Settings → Plugins → MCP.',
+        text: 'Probe started (background job mcp-probe-1). Read the result in the MCP panel: Plugins → MCP.',
       }])
     } finally {
       await harness.ctx.fiber.dispose()

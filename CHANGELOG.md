@@ -1,6 +1,43 @@
 # Changelog
 
-## [Unreleased]
+## [0.7.0] - 2026-12-15
+
+### Added
+
+- **Manager-native configuration.** Manager `config.servers` entries are now editable through the official Settings service: add, edit, enable/disable, and true removal (`unset` paths), with revision-bound one-shot preview tokens, the existing write switch, consent gate, and owner-only Remote checks. Legacy `@deepseek-ai/dsh-mcp-client` rows keep the append-only patch workflow.
+- **Live manager status.** `mcp-manager/status` transitions are observed on the Host and streamed to the client through `mcpManager.watch`, so the panel follows reconnects, waiting-for-credentials/authorization, failures, and cleanup states without a manual refresh. Server cards show a bounded transition history.
+- **OAuth controls.** Manager-owned OAuth servers expose start/cancel/sign-out actions with backend-sourced authorization URLs and sanitized status; start/sign-out need `writeEnabled`, cancel is always available.
+- **Credential helper.** Store `${credential:REF}` values through `ctx.credentials` from the manager editor; reveal only the reference. The snapshot and preview still mask raw values.
+- **Restart and batch operations.** Restart a manager server, probe every visible server, restart every visible manager config entry after confirmation, and copy a secret-free diagnostics summary.
+- **Richer trial and visibility.** Tool cards expose input schemas with an example-argument helper and estimated context cost; on-demand servers explain that the manager advertises tools that are not loaded yet.
+- **Manager-aware export/import APIs.** `exportConfigs()` includes manager entries; `importManagerPreview()` turns them into manager add operations while preserving enabled intent.
+- **UI languages.** The settings tab now ships dictionaries for all host languages (ja, es, fr, de, ru, pt) in addition to zh/en.
+
+### Changed
+
+- `/mcp` status comes from the manager's typed lifecycle first; legacy standalone rows use the feature-detected `mcp/status` event/query seam when present. Unobserved fields remain `unknown`/`—`.
+- Manager status and OAuth fields are surfaced through the aggregate with explicit waiting reasons, terminal failures, `configured` cleanup records, reconnect counters, and observed timestamps.
+- The `mcp_probe` tool and panel probe share one manager-first path and support manager-owned, streamable-http, and stdio servers.
+- `writeEnabled` now gates manager Settings writes, the legacy patch writes, OAuth start/sign-out, and credential storage; `allowUnattendedWrites` applies to manager Settings writes as it did to patches. OAuth cancel and read-only snapshot access do not require writes.
+- The Plugins-page path and compatibility verification were refreshed for DSH 0.3.0-rc.2; the compat matrix now exercises 0.3.0-rc.2 alongside the 0.2 lines.
+
+### Fixed
+
+- New-server forms no longer initialize untouched optional numeric fields with the string `undefined`; add operations now preview cleanly for both manager and legacy rows.
+- Legacy row validation now carries explicit `failOnStartupError: false` and `reconnectEnabled` booleans, so the editor can turn reconnection on and fail-fast off.
+- Nested `reconnect.*` merge fields are read from the correct layer when editing a row.
+- `diag_<hyphenated-code>` diagnostic labels now resolve against camelCase locale keys.
+- Manager Settings previews never round-trip raw env/header values; preserved values stay Host-side and render as `***`.
+
+### Security
+
+- Manager config writes, OAuth start/sign-out, credential storage, restarts, probes, and legacy writes are owner-only; read-only status remains available to viewers.
+- Credential values cross the owner-only Remote only toward the Host and are never returned in snapshots, previews, errors, or diagnostics.
+
+### Verification
+
+- Packed `dsh-mcp-panel-0.7.0` and installed it into a fresh DSH 0.3.0-rc.2 web profile: the row mounted, the `mcpPanel/status` Typert descriptor registered, `/mcp` returned the honest empty state, and the optional manager smoke previewed an add against Settings namespace `mcp-manager` without leaking env values.
+- Local gate: 264 tests, 0 lint warnings, local and registry typechecks, build, self-contained/artifact checks, README/version sync, and coverage all pass.
 
 ## [0.6.46] - 2026-12-15
 

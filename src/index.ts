@@ -15,7 +15,7 @@
  * - the `/mcp` command where a command registry exists (status, tools,
  *   health diagnostics, patch suggestions, and pipeline trial calls);
  * - the optional `mcp_probe` background-job tool where a job registry exists;
- * - the browser half: an "MCP" tab in Settings → Plugins with server CRUD,
+ * - the browser half: an "MCP" tab in Plugins with server CRUD,
  *   the tool trial console, health diagnostics, and probes.
  *
  * Hard boundaries kept intact: configured env/header VALUES never enter a

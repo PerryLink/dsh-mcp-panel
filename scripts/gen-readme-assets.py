@@ -4,7 +4,7 @@
 Two figures, both read off the shipped code rather than a generic template:
 
   hero 1440×576 (Pillow, 4 files: zh/en × light/dark)
-      The console's two true surfaces.  Top: the Settings → Plugins → MCP
+      The console's two true surfaces.  Top: the Plugins → MCP
       server list from the `mcpPanel/status` snapshot — mono server name,
       declared transport, tool count, reconnect count, connection badge.  One
       row reads `unknown` on purpose (no upstream observation; the panel never
@@ -283,7 +283,7 @@ HERO = {
              "写入只追加片段：审批 → 备份 → loader 复验。"],
         meta="15 个配置键 · writeEnabled 总开关 · unknown 不伪造",
         foot="Apache-2.0 · PerryLink DSH plugin family",
-        tab_title="设置 → 插件 → MCP",
+        tab_title="插件 → MCP",
         tab_chip="只读视图",
         summary="3 个 server · 1 已连接 · 1 未观测",
         col_headers=["服务器", "传输", "工具", "重连", "状态"],
@@ -302,7 +302,7 @@ HERO = {
              "writes append-only: approval, backup, loader verify."],
         meta="15 config keys · writeEnabled kill switch · unknown never faked",
         foot="Apache-2.0 · PerryLink DSH plugin family",
-        tab_title="Settings → Plugins → MCP",
+        tab_title="Plugins → MCP",
         tab_chip="read-only view",
         summary="3 servers · 1 connected · 1 unobserved",
         col_headers=["server", "transport", "tools", "reconnect", "state"],
@@ -655,7 +655,7 @@ def flow_svg(skin: str) -> str:
          ["server[] · tools[] · probes[] · zod 严格 codec"], []),
         (450, 74, "4", "输出面", [
             "/mcp 命令 — 模型可见、日志可重建",
-            "设置 → 插件 → MCP — 仅面板，永不进模型上下文",
+            "插件 → MCP — 仅面板，永不进模型上下文",
             "试用台 · Resources — 走官方 ctx.tools.execute",
         ], []),
     ]

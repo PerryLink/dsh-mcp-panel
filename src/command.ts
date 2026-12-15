@@ -109,7 +109,7 @@ export const EN_MESSAGES: CommandMessages = {
   usage: 'Usage: /mcp | /mcp <server> | /mcp <server> tools | /mcp <server> call <tool> [json-arguments] | /mcp <server> health | /mcp <server> disable | /mcp <server> enable | /mcp <server> probe | /mcp <server> restart',
   hint: '[server] [tools|call|health|disable|enable|probe|restart]',
   probeStarted: (server, jobId) =>
-    `Probe started for "${server}" (background job ${jobId}). Read the result in the MCP panel: Settings → Plugins → MCP.`,
+    `Probe started for "${server}" (background job ${jobId}). Read the result in the MCP panel: Plugins → MCP.`,
   unknownServer: (server, known) =>
     `Unknown MCP server "${server}" (configured: ${known === '' ? 'none' : known})`,
   healthHeader: server => `Health of "${server}":`,
@@ -154,7 +154,7 @@ export const ZH_MESSAGES: CommandMessages = {
   usage: '用法：/mcp | /mcp <server> | /mcp <server> tools | /mcp <server> call <tool> [json-参数] | /mcp <server> health | /mcp <server> disable | /mcp <server> enable | /mcp <server> probe | /mcp <server> restart',
   hint: '[server] [tools|call|health|disable|enable|probe|restart]',
   probeStarted: (server, jobId) =>
-    `已对 "${server}" 启动探测（后台任务 ${jobId}）。结果仅面板可见：设置 → 插件 → MCP。`,
+    `已对 "${server}" 启动探测（后台任务 ${jobId}）。结果仅面板可见：插件 → MCP。`,
   unknownServer: (server, known) =>
     `未知 MCP 服务器 "${server}"（已配置：${known === '' ? '无' : known}）`,
   healthHeader: server => `"${server}" 健康检查：`,
@@ -199,7 +199,7 @@ export const ES_MESSAGES: CommandMessages = {
   usage: 'Uso: /mcp | /mcp <server> | /mcp <server> tools | /mcp <server> call <tool> [json-argumentos] | /mcp <server> health | /mcp <server> disable | /mcp <server> enable | /mcp <server> probe | /mcp <server> restart',
   hint: '[server] [tools|call|health|disable|enable|probe|restart]',
   probeStarted: (server, jobId) =>
-    `Sonda iniciada para "${server}" (tarea en segundo plano ${jobId}). Lee el resultado en el panel MCP: Ajustes → Plugins → MCP.`,
+    `Sonda iniciada para "${server}" (tarea en segundo plano ${jobId}). Lee el resultado en el panel MCP: Plugins → MCP.`,
   unknownServer: (server, known) =>
     `Servidor MCP desconocido "${server}" (configurados: ${known === '' ? 'ninguno' : known})`,
   healthHeader: server => `Salud de "${server}":`,
@@ -244,7 +244,7 @@ export const PT_MESSAGES: CommandMessages = {
   usage: 'Uso: /mcp | /mcp <server> | /mcp <server> tools | /mcp <server> call <tool> [json-argumentos] | /mcp <server> health | /mcp <server> disable | /mcp <server> enable | /mcp <server> probe | /mcp <server> restart',
   hint: '[server] [tools|call|health|disable|enable|probe|restart]',
   probeStarted: (server, jobId) =>
-    `Sonda iniciada para "${server}" (tarefa em segundo plano ${jobId}). Leia o resultado no painel MCP: Configurações → Plugins → MCP.`,
+    `Sonda iniciada para "${server}" (tarefa em segundo plano ${jobId}). Leia o resultado no painel MCP: Plugins → MCP.`,
   unknownServer: (server, known) =>
     `Servidor MCP desconhecido "${server}" (configurados: ${known === '' ? 'nenhum' : known})`,
   healthHeader: server => `Saúde de "${server}":`,
@@ -289,7 +289,7 @@ export const HI_MESSAGES: CommandMessages = {
   usage: 'उपयोग: /mcp | /mcp <server> | /mcp <server> tools | /mcp <server> call <tool> [json-तर्क] | /mcp <server> health | /mcp <server> disable | /mcp <server> enable | /mcp <server> probe | /mcp <server> restart',
   hint: '[server] [tools|call|health|disable|enable|probe|restart]',
   probeStarted: (server, jobId) =>
-    `"${server}" के लिए प्रोब शुरू (बैकग्राउंड जॉब ${jobId})। परिणाम MCP पैनल में पढ़ें: सेटिंग्स → प्लगइन्स → MCP।`,
+    `"${server}" के लिए प्रोब शुरू (बैकग्राउंड जॉब ${jobId})। परिणाम MCP पैनल में पढ़ें: प्लगइन्स → MCP।`,
   unknownServer: (server, known) =>
     `अज्ञात MCP सर्वर "${server}" (कॉन्फ़िगर: ${known === '' ? 'कोई नहीं' : known})`,
   healthHeader: server => `"${server}" की सेहत:`,

@@ -15,6 +15,7 @@ import type {
   McpTrialResultWire,
   ManagerPreview,
   ManagerWriteResult,
+  CredentialStoreResult,
   McpAuthorizationView,
   PatchOpenResult,
   PatchPreview,
@@ -42,6 +43,8 @@ declare module '@deepseek-ai/dsh-typert-protocol' {
     cancelAuthorization: (serverName: string, attemptId: string) => Promise<RemoteResult<ServerActionResult>>
     /** Sign out of a manager OAuth server. */
     signOut: (serverName: string) => Promise<RemoteResult<ServerActionResult>>
+    /** Store one credential for manager env/header templates. */
+    storeCredential: (ref: string, value: string) => Promise<RemoteResult<CredentialStoreResult>>
     /** Render one CRUD operation as its patch fragment (no write). */
     previewPatch: (opJson: string) => Promise<RemoteResult<PatchPreview>>
     /** Token-bound, consent-gated append of one CRUD operation to the profile patch layer. */
@@ -60,6 +63,7 @@ declare module '@deepseek-ai/dsh-typert-protocol' {
     'mcpPanel/startAuthorization': (serverName: string) => Promise<RemoteResult<McpAuthorizationView | null>>
     'mcpPanel/cancelAuthorization': (serverName: string, attemptId: string) => Promise<RemoteResult<ServerActionResult>>
     'mcpPanel/signOut': (serverName: string) => Promise<RemoteResult<ServerActionResult>>
+    'mcpPanel/storeCredential': (ref: string, value: string) => Promise<RemoteResult<CredentialStoreResult>>
     'mcpPanel/previewPatch': (opJson: string) => Promise<RemoteResult<PatchPreview>>
     'mcpPanel/writePatch': (opJson: string, token: string, sessionId?: string) => Promise<RemoteResult<PatchWriteResult>>
     'mcpPanel/openPatchFile': () => Promise<RemoteResult<PatchOpenResult>>

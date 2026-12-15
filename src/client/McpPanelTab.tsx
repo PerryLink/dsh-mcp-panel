@@ -10,6 +10,7 @@ import type {
   McpPanelSnapshot,
   ManagerPreview,
   ManagerWriteResult,
+  CredentialStoreResult,
   McpAuthorizationView,
   McpProbeView,
   McpServerView,
@@ -46,6 +47,8 @@ export interface McpPanelTabInjected {
   cancelAuthorization: (serverName: string, attemptId: string) => Promise<ServerActionResult>
   /** Sign out of a manager OAuth server. */
   signOut: (serverName: string) => Promise<ServerActionResult>
+  /** Store one credential for manager env/header templates. */
+  storeCredential: (ref: string, value: string) => Promise<CredentialStoreResult>
   /** Open the MCP config file (profile layer, else the global layer) in the platform opener. */
   openPatchFile: () => Promise<PatchOpenResult>
   /** Trial-call one tool through the official pipeline. */
@@ -159,6 +162,7 @@ export function McpPanelTab({
   status, probe, restart, watchManager,
   previewPatch, writePatch, previewManager, writeManager,
   startAuthorization, cancelAuthorization, signOut,
+  storeCredential,
   openPatchFile, callTool, t,
 }: McpPanelTabProps): ReactNode {
   const listId = useId()
@@ -968,7 +972,7 @@ export function McpPanelTab({
               mode={managerEditor.mode}
               view={managerEditor.view}
               writeEnabled={model.writeEnabled}
-              actions={{ previewManager, writeManager }}
+              actions={{ previewManager, writeManager, storeCredential }}
               onClose={() => { setManagerEditor(null); reload() }}
               onWritten={() => { reload() }}
             />

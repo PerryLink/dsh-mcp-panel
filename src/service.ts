@@ -100,6 +100,7 @@ import type {
   RestartResult,
   ManagerPreview,
   ManagerWriteResult,
+  CredentialStoreResult,
   ServerActionResult,
 } from './wire.ts'
 
@@ -611,7 +612,7 @@ export class McpPanelService extends TypertRemoteService {
     })
     return {
       jobId,
-      note: 'Probe results are panel-only: Settings → Plugins → MCP.',
+      note: 'Probe results are panel-only: Plugins → MCP.',
     }
   }
 
@@ -877,6 +878,34 @@ export class McpPanelService extends TypertRemoteService {
     }
     await authorization.signOut(serverName)
     return { serverName }
+  }
+
+  /**
+   * Store one credential value for use in manager env/header templates
+   * (`${credential:REF}`). The value crosses the owner-only Remote in this
+   * direction and is never returned; the official credentials provider owns
+   * durable storage.
+   *
+   * @param ref - environment-variable-shaped credential reference.
+   * @param value - secret value; empty values are refused.
+   * @returns the stored reference name.
+   */
+  async storeCredential(ref: string, value: string): Promise<CredentialStoreResult> {
+    this.requireOwner()
+    if (!this.config.writeEnabled) {
+      throw new Error('dsh-mcp-panel: credential writes are disabled while config.writeEnabled is false')
+    }
+    if (!/^[A-Za-z_][A-Za-z0-9_]*$/u.test(ref)) {
+      throw new Error('dsh-mcp-panel: credential reference must be a POSIX identifier (letters, digits, underscore)')
+    }
+    if (value === '') throw new Error('dsh-mcp-panel: credential value must not be empty')
+    if (value.length > 65_536) throw new Error('dsh-mcp-panel: credential value is too large')
+    const credentials = this.ctx.get('credentials') as { set?: (ref: string, value: string) => Promise<void> } | undefined
+    if (credentials === undefined || typeof credentials.set !== 'function') {
+      throw new Error('dsh-mcp-panel: ctx.credentials is not composed — storing credentials needs a credentials provider')
+    }
+    await credentials.set(ref, value)
+    return { ref }
   }
 
   /**

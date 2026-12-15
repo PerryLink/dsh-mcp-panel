@@ -1,18 +1,18 @@
 <div align="center">
 
-<a href="https://raw.githubusercontent.com/PerryLink/dsh-mcp-panel/main/docs/assets/dsh-mcp-panel-hero-real.png"><img src="https://raw.githubusercontent.com/PerryLink/dsh-mcp-panel/main/docs/assets/dsh-mcp-panel-hero-real.png" width="100%" alt="dsh-mcp-panel real screenshot: Settings -> Plugins -> MCP in the DSH Web GUI — the c2-demo server Connected with 2 Tools; expanded it shows Source: MCP manager, status fields, the stdio target, the read-only manager notice and the tool inventory"></a>
+<a href="https://raw.githubusercontent.com/PerryLink/dsh-mcp-panel/main/docs/assets/dsh-mcp-panel-hero-real.png"><img src="https://raw.githubusercontent.com/PerryLink/dsh-mcp-panel/main/docs/assets/dsh-mcp-panel-hero-real.png" width="100%" alt="dsh-mcp-panel real screenshot: Plugins -> MCP in the DSH Web GUI — the c2-demo server Connected with 2 Tools; expanded it shows Source: MCP manager, status fields, the stdio target and the tool inventory"></a>
 
-*Real capture (2026-12-13, DSH Web GUI at 1440×900): rendered by the real dsh-mcp-panel, with the server supplied by the official MCP manager and listed read-only here. The previous dual-theme illustrative hero is retained at `docs/assets/dsh-mcp-panel-hero-{zh,en}-{light,dark}.webp`.*
+*Real capture (2026-12-13, DSH Web GUI at 1440×900): rendered by the real dsh-mcp-panel, with the server supplied by the official MCP manager. The previous dual-theme illustrative hero is retained at `docs/assets/dsh-mcp-panel-hero-{zh,en}-{light,dark}.webp`.*
 
 # dsh-mcp-panel
 
-Current version `0.6.46`.
+Current version `0.7.0`.
 
-**Add, edit, remove, and trial-call MCP servers from one settings page — honest status, reversible writes.**
+**Inspect, manage, and trial-call MCP servers from one Plugins page — live status, official Settings writes, OAuth and honest diagnostics.**
 
-The management console for the official DeepSeek Harness MCP client: manage servers in **Settings → Plugins → MCP** instead of hand-writing YAML.
+The management console for the official DeepSeek Harness MCP client: inspect live status, manage servers in **Plugins → MCP**, handle OAuth, and trial-call tools instead of hand-writing YAML.
 
-Last verified on DeepSeek Harness `dsh-v0.3.0-rc.1` (2026-12-12).
+Last verified on DeepSeek Harness `dsh-v0.3.0-rc.2` (2026-12-15).
 
 [Install](#three-step-setup) · [Configuration](#configuration) · [FAQ](#faq) · [简体中文](README.md) · [English](README-en.md) · [Español](README-es.md) · [Português](README-pt.md) · [हिन्दी](README-hi.md)
 
@@ -39,13 +39,13 @@ dsh plugin --profile <name> add dsh-mcp-panel
 
 ## What it is
 
-The official MCP client is the bridge: one `@deepseek-ai/dsh-mcp-client` row per MCP server, connecting the transport, syncing tools, and registering `mcp__<server>__<tool>` names. `dsh-mcp-panel` is the console on top — it reads facts through the `mcp/status` seam, the tool registry, and the loader, and renders add/edit/remove operations as `cordis.patch.yml` fragments. Writes are **off by default**; when explicitly enabled they still pass a consent gate, are backup-first, re-verified against the loader, and rolled back on verification failure. Transport, OAuth, and protocol stay untouched.
+The official MCP manager and client are the bridge: the 0.3 manager owns a `config.servers` set, and each manager entry or standalone `@deepseek-ai/dsh-mcp-client` row connects the transport, syncs tools, and registers `mcp__<server>__<tool>` names. `dsh-mcp-panel` is the console on top — it reads facts from `ctx.mcpManager`, the tool registry, and the loader, subscribes to `mcp-manager/status` for live transitions, and edits manager entries through the official **Settings** service (`config.servers`). Legacy client rows keep the `cordis.patch.yml` fragment workflow. Writes are **off by default**; when explicitly enabled they still pass owner-only checks and one-shot preview tokens, while legacy patch writes additionally keep the consent gate, backups, loader re-verification, and rollback. Transport and MCP protocol stay with the official implementation.
 
-The panel is a read-only runtime view: per-server transport, target, tool count, connection status, last error, and reconnect count, plus health diagnostics, a Resources browser, and a tool trial console. The only difference from a hand-written `cordis.yml` is that error-prone YAML editing becomes forms, previews, and safe application.
+The panel is a runtime and configuration view: per-server transport, target, tool count, connection status, waiting/failure reasons, OAuth state, last error, reconnect count, and bounded connection history, plus health diagnostics, a Resources browser, a schema-aware tool trial console, batch probe/restart, a diagnostics summary, and a credential-template helper. Manager-owned config entries are editable; manager server rows and plugin registrations remain owned by their respective layers.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/PerryLink/dsh-mcp-panel/main/docs/assets/dsh-mcp-panel-flow-v5-dark.svg">
-  <img src="https://raw.githubusercontent.com/PerryLink/dsh-mcp-panel/main/docs/assets/dsh-mcp-panel-flow-v5-light.svg" width="100%" alt="dsh-mcp-panel structure: the read channel on the left collects facts from the loader, the tool registry and the mcp/status seam, aggregates and redacts them into the snapshot served to /mcp and the settings tab; the write channel on the right renders form operations into an append-only fragment behind approval, backup, append and loader re-verification; the top band returns the applied patch through the loader into the mcp-client rows">
+  <img src="https://raw.githubusercontent.com/PerryLink/dsh-mcp-panel/main/docs/assets/dsh-mcp-panel-flow-v5-light.svg" width="100%" alt="dsh-mcp-panel structure: the read channel on the left collects facts from the loader, the tool registry and live manager status, aggregates and redacts them into the snapshot served to /mcp and the Plugins page; the write channel uses the official Settings service for manager entries and an append-only fragment path for legacy client rows; the top band returns applied configuration through the loader">
 </picture>
 
 ## Three-step setup
@@ -73,12 +73,14 @@ The panel is a read-only runtime view: per-server transport, target, tool count,
 
 3. **Open the panel or run a command**:
 
-   Open **Settings → Plugins → MCP**, or run:
+   Open **Plugins → MCP**, or run:
 
    ```text
    /mcp
    /mcp everything tools
    /mcp everything health
+   /mcp everything probe
+   /mcp everything restart
    /mcp everything call echo '{"message": "hi"}'
    ```
 
@@ -93,20 +95,24 @@ Every PerryLink plugin is listed in the built-in DSH Desktop market: **Market �
 
 ## Core capabilities
 
-`dsh-mcp-panel` is the experience layer on top of the official MCP client: a read-only runtime view plus safe, reversible profile writes.
+`dsh-mcp-panel` is the experience layer on top of the official MCP client: live manager status, Settings-native manager writes, reversible legacy patch writes, OAuth actions, credential templates, and a schema-aware trial console.
 
-- **`/mcp` command** — one row per server: transport, target, tool count, connection status (from the upstream seam; `unknown` when unobserved), last error, reconnect count — model-readable, session-log reconstructable, five output languages.
+- **`/mcp` command** — one row per server: transport, target, tool count, connection status (manager first, with the legacy `mcp/status` seam as fallback; `unknown` when unobserved), last error, reconnect count — model-readable, session-log reconstructable, five output languages.
 - **`/mcp <server> tools`** — model-visible `mcp__*` tool names and descriptions.
 - **`/mcp <server> health`** — derived self-heal suggestions (ENOENT → missing dependency, ECONNREFUSED, timeouts, 401/403/404, DNS, rate limit, reconnect exhaustion…); exit code / stderr tail honestly labeled *pending upstream support* until the client exposes them.
 - **`/mcp <server> disable` / `enable`** — turn one server row off or back on without editing the profile patch by hand.
-- **`/mcp <server> probe`** — one Streamable HTTP connectivity probe for that server (background job).
+- **`/mcp <server> restart`** — restart a manager-owned server through the official manager.
+- **`/mcp <server> probe`** — one connectivity probe for that server (background job; manager, streamable-http, and stdio).
 - **`/mcp <server> call <tool> [json]`** — trial-call through the **official tool pipeline** (`ctx.tools.execute()`); pre-execute permission policy, approval, guards, and post-execute all apply.
-- **Settings → Plugins → MCP tab** — status cards with badges, diagnostics, and probes, plus the server CRUD and the tool trial console.
-- **Server CRUD** — add/edit/remove forms → `insert` for add and id-targeted overrides (`- id:` + `name:` + `disabled:`/`config:`) for edit/remove → clipboard copy, or, once writes are explicitly enabled, a token-bound write behind a consent gate (automatic backups, loader re-verification, rollback on failure).
+- **Plugins → MCP tab** — status cards with badges, diagnostics, OAuth, probes, server CRUD, a tool trial console, connection history, batch probe/restart, and a diagnostics summary action.
+- **Manager-native CRUD** — add/edit/enable/disable/remove `config.servers` entries through the official Settings service, including OAuth, startup/close/reconnect delays, revision-bound preview tokens, and conflict detection. Manager server rows registered by plugins stay read-only.
+- **Legacy client-row CRUD** — add/edit/remove forms → `insert` for add and id-targeted overrides (`- id:` + `name:` + `disabled:`/`config:`) for edit/remove → clipboard copy, or, once writes are explicitly enabled, a token-bound write behind a consent gate (automatic backups, loader re-verification, rollback on failure).
+- **OAuth and credentials** — open an authorization page, cancel an attempt, or sign out for manager OAuth servers; env/header values may reference `${credential:REF}` and the manager editor can store a reference value through the official credentials service (only the reference name is shown).
 - **Resources browse** — read-only resource listing, template listing, and URI reads through the official `list_mcp_resources` / `list_mcp_resource_templates` / `read_mcp_resource` tools (bridged by the shipped `@deepseek-ai/dsh-mcp-resources` service); results are shown in the tab only, never in model context.
 - **Recommended directory** — a built-in community MCP server catalog (filesystem, git, github, fetch, playwright…); `catalogEntries` appends/overrides entries, and `catalogToConfigInput` turns one into a one-click add.
-- **Config import/export** — `exportConfigs()` serializes the server rows to a versioned JSON document (a `!!js` row exports as `null` with a reason), and `importPreview()` parses an export back into per-server `add` patch fragments for review.
-- **Tool trial console** — server → `mcp__*` tool → JSON args → canonical JSON result + rendered content; capped by `trialMaxResultChars`; panel-only, never model context.
+- **Config import/export** — `exportConfigs()` serializes manager entries and legacy server rows to a versioned JSON document (a `!!js` row exports as `null` with a reason); `importPreview()` parses legacy `add` fragments and `importManagerPreview()` turns manager entries into add operations.
+- **Tool trial console** — server → `mcp__*` tool → JSON args → canonical JSON result + rendered content; shows the input schema, can fill example arguments, and estimates context cost; capped by `trialMaxResultChars`; panel-only, never model context.
+- **UI languages** — the Plugins-page dictionaries cover every host language (zh, en, ja, es, fr, de, ru, pt); `/mcp` output supports en, zh, es, pt, and hi.
 
 ### Commands & tools surface
 
@@ -116,17 +122,18 @@ Every PerryLink plugin is listed in the built-in DSH Desktop market: **Market �
 | `/mcp <server> tools` | command | Model-visible `mcp__*` tool names + descriptions |
 | `/mcp <server> health` | command | Derived self-heal suggestions from sanitized error text |
 | `/mcp <server> disable` / `enable` | command | Toggle one server row in the profile patch |
-| `/mcp <server> probe` | command | One Streamable HTTP connectivity probe (background job) |
+| `/mcp <server> restart` | command | Restart a manager-owned server |
+| `/mcp <server> probe` | command | One connectivity probe (background job; manager/streamable-http/stdio) |
 | `/mcp <server> call <tool> [json]` | command | Trial-call through the official tool pipeline |
-| `mcp_probe` | tool | Optional Streamable HTTP connectivity probe (background job) |
-| Settings → Plugins → MCP tab | UI slot | Status cards, server CRUD, and the tool trial console |
-| `mcpPanel` Typert Remote | service | Read-only snapshot channel (host → client) |
+| `mcp_probe` | tool | Optional connectivity probe (background job; manager/streamable-http/stdio) |
+| Plugins → MCP tab | UI slot | Status cards, manager/legacy CRUD, OAuth, batch actions, and the tool trial console |
+| `mcpPanel` Typert Remote | service | Snapshot, manager/patch previews and writes, OAuth, and credential commands |
 
 ### Examples
 
 ![dsh-mcp-panel: real UI animation (Plugins -> MCP panel in the DSH Web GUI)](https://raw.githubusercontent.com/PerryLink/dsh-mcp-panel/main/docs/assets/dsh-mcp-panel-demo-real.gif)
 
-*Real UI animation (not a mockup, not synthetic): a capture of the DSH Web GUI's Plugins -> MCP panel expanding the `c2-demo` server owned by the official MCP manager, showing `2 Tools`, the tool inventory and the read-only notice (2026-12-13, 960x540, 10 fps, 7.7 s).*
+*Real UI animation (not a mockup, not synthetic): a capture of the DSH Web GUI's Plugins -> MCP panel expanding the `c2-demo` server owned by the official MCP manager, showing `2 Tools` and the tool inventory (2026-12-13, 960x540, 10 fps, 7.7 s; captured before the 0.7 write/OAuth controls).*
 
 These are the plugin's real entry points; install once, then call one.
 
@@ -157,15 +164,18 @@ Unknown MCP server "nope" (configured: github)
 
 ## Architecture: official client = bridge, this plugin = console
 
-[`@deepseek-ai/dsh-mcp-client`](https://github.com/deepseek-ai/deepseek-harness/tree/master/packages/mcp/mcp-client) is the **only bridge**: one plugin instance per MCP server, configured as a hand-written `cordis.yml` row, connecting the transport, syncing tools, and registering `mcp__<server>__<tool>` names. This plugin never replaces it — it is the **experience layer on top**:
+[`@deepseek-ai/dsh-mcp-manager`](https://github.com/deepseek-ai/deepseek-harness/tree/master/packages/mcp/mcp-manager) (the 0.3 standard profile) and [`@deepseek-ai/dsh-mcp-client`](https://github.com/deepseek-ai/deepseek-harness/tree/master/packages/mcp/mcp-client) (standalone/legacy rows) are the **only bridge**: the manager owns `config.servers`, and the client connects the transport, syncs tools, and registers `mcp__<server>__<tool>` names. This plugin never replaces them — it is the **experience layer on top**:
 
 ```text
                     ┌────────────────────────────────────────────┐
- profile            │  cordis.yml / cordis.patch.yml             │
- composition        │   - id: mcp-github                          │
- (one row per       │     name: '@deepseek-ai/dsh-mcp-client'     │
-  server, hand-     │     config: { serverName, transport, … }    │
-  written)          │   - id: mcp-panel                           │
+profile            │  cordis.yml / cordis.patch.yml             │
+ composition        │   - id: mcp                                 │
+ (manager row or    │     name: '@deepseek-ai/dsh-mcp-manager'    │
+  legacy rows)      │     config: { servers: { … } }              │
+                    │   - id: mcp-github (legacy fallback)        │
+                    │     name: '@deepseek-ai/dsh-mcp-client'     │
+                    │     config: { serverName, transport, … }    │
+                    │   - id: mcp-panel                           │
                     │     name: dsh-mcp-panel   ◄── this plugin   │
                     └───────────────┬────────────────────────────┘
                                     │
@@ -173,30 +183,30 @@ Unknown MCP server "nope" (configured: github)
         │                                                        │
    ┌────▼──────────────┐        ┌───────────────────────────┐    │
    │ @deepseek-ai/dsh- │        │ dsh-mcp-panel (console)   │    │
-   │ mcp-client        │        │                           │    │
+   │ mcp-manager/client│        │                           │    │
    │ • transport       │        │ • /mcp command            │    │
-   │ • tool sync       │        │ • Settings → Plugins →    │    │
-   │ • mcp__* tools    │◄──────►│   MCP tab: CRUD, trial    │    │
-   │ • mcp/status seam │ status │ • health diagnostics      │    │
+   │ • tool sync       │        │ • Plugins → MCP tab:      │    │
+   │ • mcp__* tools    │◄──────►│   CRUD, OAuth, trial      │    │
+   │ • lifecycle/oauth │ status │ • health diagnostics      │    │
    └───────────────────┘        │ • probes, capabilities    │    │
                                 └───────────────────────────┘    │
 ```
 
-Data-source priority: the official MCP manager (`ctx.mcpManager`, including `config.servers` and plugin registrations) → standalone `@deepseek-ai/dsh-mcp-client` rows (the fallback for older profiles; their status comes from the `mcp/status` observability seam — event + `mcpStatus` query service, feature-detected). The empty state distinguishes "no servers configured" from "a manager is composed but this panel cannot read its server API". The tool registry and the loader still supply the tool inventory and config facts. It **writes** only the profile's patch layer — off by default, consent-gated once enabled, append-only, always backed up. Transport, OAuth, and protocol stay untouched.
+Data-source priority: the official MCP manager (`ctx.mcpManager`, including `config.servers` and plugin registrations, with live status from `mcp-manager/status` and the `watch` stream) → standalone `@deepseek-ai/dsh-mcp-client` rows (the fallback for older profiles; their status comes from the feature-detected `mcp/status` observability seam — event + `mcpStatus` query service). The empty state distinguishes "no servers configured" from "a manager is composed but this panel cannot read its server API". The tool registry and the loader still supply the tool inventory and config facts. Manager entry writes go through the official Settings service's `config.servers`; legacy client-row writes land in the profile patch layer. All writes are off by default and, once enabled, remain owner-only with one-shot preview tokens; legacy rows additionally keep the consent gate, backups, and verification. Transport and protocol stay untouched.
 
 ### Console vs. hand-written cordis.yml
 
 | | Hand-written cordis.yml | dsh-mcp-panel console |
 |---|---|---|
-| Add a server | Edit YAML, mind indent/quoting | Form → patch fragment → **copy** or **write** (off by default; once enabled: token-bound, consent-gated, auto backup) |
-| Edit a server | Edit YAML, restart/hot-reload | Form pre-filled from the live row; unchanged secrets keep their raw values host-side |
-| Remove a server | Delete the row | `- id:` + `disabled: true` override (the patch vocabulary has no remove) — re-enableable anytime |
-| See status | Read logs | Badges + reconnects + last error, live from the `mcp/status` seam |
+| Add a server | Edit YAML, mind indent/quoting | Manager: Settings writes `config.servers`; legacy: patch fragment → **copy** or **write** (off by default; once enabled: token-bound, consent-gated, auto backup) |
+| Edit a server | Edit YAML, restart/hot-reload | Manager: form writes through official Settings, preserving untouched secrets; legacy: patch fragment/id-targeted override |
+| Remove a server | Delete the row | Manager: real removal from `config.servers`; legacy: `- id:` + `disabled: true` override (re-enableable anytime) |
+| See status | Read logs | Badges + waiting/failure reasons + reconnects + last error + bounded history, live manager stream |
 | Try a tool | Ask the model to call it | Trial console → official `ctx.tools.execute()` pipeline (permission & approval stay in force) |
 | Diagnose failures | Grep logs | `/mcp <server> health` with derived self-heal suggestions |
-| Mistakes | Manual revert | Every write is append-only and leaves a timestamped backup; verification failure rolls the append back |
+| Mistakes | Manual revert | Manager writes use Settings revision conflict checks; legacy writes append with timestamped backups and roll back when verification fails |
 
-The console's output IS `cordis.patch.yml` vocabulary — the same lines you would write by hand, generated, previewed, and applied safely.
+The manager path is the official Settings service; legacy output remains the `cordis.patch.yml` vocabulary you would write by hand, generated, previewed, and applied safely.
 
 ## Configuration
 
@@ -209,7 +219,7 @@ Most-used keys:
 | `probeEnabled` | `true` | Register the `mcp_probe` background-job tool (panel-only results) |
 | `probeTimeoutMs` | `10000` | Per-probe timeout in ms |
 | `outputLanguage` | `en` | `/mcp` output language: `en \| zh \| es \| pt \| hi` |
-| `writeEnabled` | `false` | Kill switch: writes stay off until explicitly set to `true` (copy always works) |
+| `writeEnabled` | `false` | Kill switch: manager Settings writes, legacy patch writes, OAuth start/sign-out, and credential storage all stay off until explicitly set to `true` (read-only status and legacy fragment copy always work) |
 | `allowUnattendedWrites` | `false` | Allow settings-page writes with no running agent; `true` trusts every code path on that page |
 | `writeVerifyEnabled` | `true` | Re-verify each write against the loader's re-applied state before reporting success |
 | `backupCount` | `5` | `cordis.patch.yml` backups retained per write |
@@ -226,10 +236,10 @@ Most-used keys:
 | `outputLanguage` | `en` | `/mcp` output language: `en \| zh \| es \| pt \| hi` |
 | `passiveProbeEnabled` | `false` | Periodically probe streamable-http servers |
 | `passiveProbeIntervalMs` | `60000` | Passive probe interval in ms |
-| `trialEnabled` | `true` | Tool trial console (settings tab + `/mcp call`) |
+| `trialEnabled` | `true` | Tool trial console (Plugins tab + `/mcp call`) |
 | `trialTimeoutMs` | `120000` | Panel-side deadline per trial call in ms |
 | `trialMaxResultChars` | `60000` | Cap on the trial result payload in chars |
-| `writeEnabled` | `false` | Kill switch: writes stay off until explicitly set to `true` (copy always works) |
+| `writeEnabled` | `false` | Kill switch: manager Settings writes, legacy patch writes, OAuth start/sign-out, and credential storage all stay off until explicitly set to `true` (read-only status and legacy fragment copy always work) |
 | `allowUnattendedWrites` | `false` | Allow settings-page writes with no running agent; `true` trusts every code path on that page |
 | `writeVerifyEnabled` | `true` | Re-verify each write against the loader's re-applied state before reporting success |
 | `writeVerifyTimeoutMs` | `3000` | Polling budget for write verification in ms |
@@ -256,59 +266,61 @@ Example override in your profile patch:
 <details>
 <summary>Is the connection status live? What is shown when nothing is observed?</summary>
 
-Status comes from the official client's `mcp/status` seam (not yet shipped upstream; feature-detected). Connection fields without upstream observations read `unknown` / `—` with `statusSource: 'derived'`; exit codes and stderr tails are labeled *pending upstream support* until the client exposes them. The console never fakes a connection state: unobservable fields read `unknown` / `-1` / `—`.
+On the 0.3 standard profile, status comes from the official manager's `mcp-manager/status` event and the `ctx.mcpManager.watch` live stream; the panel shows connecting/connected/waiting-credentials/waiting-authorization/failed/disabled phases, waiting reasons, OAuth state, reconnect counts, and last error. Only older profiles without a manager fall back to the feature-detected `mcp/status` seam. Unobserved connection fields read `unknown` / `—`; exit codes and stderr tails stay labeled *pending upstream support* until upstream exposes them.
 
 </details>
 
 <details>
 <summary>Does the console rewrite my cordis.patch.yml? What if a write goes wrong?</summary>
 
-It never rewrites the file. Writes are generated append-only fragments and are **off by default** (`writeEnabled: false`): a profile patch can add a stdio `command` that the host spawns, so enabling writes effectively permits code execution. Once enabled, a settings-page write (no running agent) additionally needs `allowUnattendedWrites: true`; with a running agent the write must go through `ctx.approval.request` and only `allowed-once` proceeds. The one-time token returned by `previewPatch` (5-minute TTL, single use, structured audit before the append) binds the preview to the same fragment, but it is **not proof of human confirmation** — any code that can preview can obtain a token. Each write keeps the newest `backupCount` backups and is re-verified against the loader's re-applied state before success is reported. If the loader did not apply it (for example a row inserted by `$DSH_HOME/cordis.patch.yml`, which a profile-layer patch cannot reach), the console restores this write's backup and reports failure honestly. Fragments always stay copyable.
+Manager entries are written through the official Settings service (`config.servers`), not by rewriting YAML directly, and are also **off by default**. With `allowUnattendedWrites: false`, a Plugins-page write with no running agent needs approval. Legacy `@deepseek-ai/dsh-mcp-client` row writes remain append-only fragments: a profile patch can add a stdio `command` the host spawns, so enabling writes effectively permits code execution, and with a running agent the write must go through `ctx.approval.request` and only `allowed-once` proceeds. Both paths use one-shot preview tokens bound to the operation and revision/TTL, but a token is **not proof of human confirmation** — any code that can preview can obtain one. Legacy writes keep the newest `backupCount` backups and are re-verified against the loader's re-applied state; if the loader did not apply one, the console restores the backup and reports failure. Manager writes rely on the Settings revision conflict check and the official service validation. Fragments always stay copyable.
 
 </details>
 
 <details>
 <summary>Does panel content reach model context? Can secrets or headers leak?</summary>
 
-No. Panel content (status cards, CRUD, the trial console, the Resources browser) is shown in the settings page only and never enters model context; only `/mcp` output is model-readable and reconstructable from the session log. URL query credentials, userinfo passwords, header values, bearer tokens, and JWTs are redacted before rendering; configured `headers` never enter any snapshot, and env/header **values** never leave the host (the editor sees keys only).
+No. Panel content (status cards, CRUD, the trial console, the Resources browser) is shown in the Plugins page only and never enters model context; only `/mcp` output is model-readable and reconstructable from the session log. URL query credentials, userinfo passwords, header values, bearer tokens, and JWTs are redacted before rendering; configured `headers` and env/header **values** never enter any snapshot (the editor sees keys only). Storing a credential sends the value only to the Host's official credentials service, and the UI then shows only the reference name. Manager write previews likewise show preserved values as `***`.
 
 </details>
 
 <details>
 <summary>How does it relate to the official mcp-client? Does it replace or interfere with it?</summary>
 
-It does not replace it. `@deepseek-ai/dsh-mcp-client` is the only bridge: one instance per MCP server, one `cordis.yml` / `cordis.patch.yml` row, owning transport, OAuth, and protocol. This plugin only reads the status seam, the tool registry, and the loader; its writes land only in the profile's patch layer, it registers no prompt sections, and transport, OAuth, and protocol stay untouched.
+It does not replace them. The official manager/client own the bridge, connection lifecycle, tool registration, OAuth, and protocol. This plugin reads their status, the tool registry, and the loader; it edits manager `config.servers` through official Settings, calls the official manager OAuth/restart APIs, and writes patch fragments only for legacy rows. It registers no prompt sections and implements no transport, OAuth flow, or MCP protocol of its own.
 
 </details>
 
 ## Security boundaries
 
-- **The bridge stays the bridge.** No transport, OAuth, or protocol changes; one mcp-client row per server, exactly as hand-written.
-- **No fake status.** Connection fields without upstream observations read `unknown` / `—` with `statusSource: 'derived'`; exit codes and stderr tails are never invented.
-- **Writes are off by default, two-step bound, backup-first, and rolled back on failure.** The console never rewrites `cordis.patch.yml`; it appends generated operations, keeps the newest `backupCount` backups, and re-verifies every write against the loader's re-applied state before reporting success. A skipped patch never reads as success: the console restores this write's backup and reports the rollback result.
-- **Trust model of the write path.** `writeEnabled` (default `false`) is the master switch; a profile patch can add a stdio `command` the host spawns, so enabling writes is effectively permitting code execution. `allowUnattendedWrites` (default `false`) only decides whether the settings page may write with **no running agent**. With a running agent the write must go through `ctx.approval.request` and only `allowed-once` proceeds — no caller-declared "confirmed" flag is trusted. The one-time `writeToken` from `previewPatch` (bound to the **RAW** fragment, 5-minute TTL, single use, audited before the append) only guarantees that preview and write are the same reviewed operation; it is **not proof of human confirmation**.
+- **The bridge stays the bridge.** Transport, MCP protocol, and OAuth flows stay in the official manager/client; this plugin starts/cancels/signs out only through the manager's OAuth API.
+- **No fake status.** Connection fields without upstream observations read `unknown` / `—`; exit codes and stderr tails are never invented.
+- **Writes are off by default, two-step bound, and diagnosable on failure.** Manager writes go through official Settings (`config.servers`) with revision conflict checks and official validation. Legacy writes append generated operations, keep the newest `backupCount` backups, and re-verify against the loader before reporting success; a skipped patch never reads as success.
+- **Trust model of the write path.** `writeEnabled` (default `false`) gates manager Settings writes, legacy writes, OAuth start/sign-out, and credential storage. `allowUnattendedWrites` (default `false`) decides whether the Plugins page may write with **no running agent**; with a running agent the write must go through `ctx.approval.request` and only `allowed-once` proceeds — no caller-declared "confirmed" flag is trusted. One-shot preview tokens guarantee that preview and write are the same reviewed operation; they are **not proof of human confirmation**.
 - **No prompt injection.** The panel registers **no prompt sections**; its only model-facing text is the two tool/command descriptions.
 
 ## Permissions & data
 
 - **Permissions**: the `dshWorkshop` manifest declares `network:outbound` and `native-code:none`.
-- **Data**: the panel is read-only; it writes only append-only `cordis.patch.yml` fragments (off by default, consent-gated once enabled, backup-first, rolled back on failure). URL query credentials, userinfo passwords, header values, bearer tokens, and JWTs are redacted before rendering; configured `headers` never enter any snapshot, and env/header **values** never leave the host (the editor sees keys only; preserved raw values render as `***` in previews).
+- **Data**: snapshots never carry config values. Manager entries write through official Settings and legacy rows write append-only patches (both off by default). Credential values go only to the official credentials service; snapshots, previews, and errors show only reference names or `***`. URL query credentials, userinfo passwords, header values, bearer tokens, and JWTs are redacted before rendering.
 
 ## Known limitations
 
 - **Prompt templates & resource subscriptions** are pending upstream support — the official client bridges tools and resources, but not prompts or subscriptions.
 - **Exit codes / stderr tails** are labeled *pending upstream support* until the client exposes them.
-- **Read-only panel** — the console never fakes a connection state; unobservable fields read `unknown` / `-1` / `—`.
-- **Writes are verified, not guaranteed** — the console re-verifies each write against the loader's re-applied state and, when the loader did not apply it (e.g. a row inserted by `$DSH_HOME/cordis.patch.yml`, which a profile-layer patch cannot reach), restores this write's backup and reports the rollback result.
+- **Manager-owned rows and registrations are read-only** — `config.servers` entries are editable; manager server rows and plugin registrations remain owned by their respective layers.
+- **Registration-time tool allow/deny policy** — remains with the host/upper policy layer; this panel does not wrap the tool registry or change the official bridge's visible tool set.
+- **Connection diagnostics are bounded** — the console never fakes a connection state; unobservable fields read `unknown` / `-1` / `—`; exit codes/stderr tails await upstream exposure.
+- **Legacy writes are verified, not guaranteed** — the console re-verifies each legacy write against the loader's re-applied state and restores the backup when it was not applied.
 
 ## Compatibility
 
 | Surface | Status |
 |---|---|
-| Harness | DeepSeek Harness `dsh-v0.3.0-rc.1` (verified 2026-12-12): `engines.dsh >=0.2.2-0 <0.4.0-0`; the P0 compatibility paths have regression tests. |
+| Harness | DeepSeek Harness `dsh-v0.3.0-rc.2` (verified 2026-12-15): `engines.dsh >=0.2.2-0 <0.4.0-0`; manager paths are unit-tested and 0.2 compatibility paths remain. |
 | Node | `^24.22.3 \|\| >=26.13.1` |
 | Platforms | Web GUI (dual-face: host + browser) |
-| Model | Any (the panel is read-only; only `/mcp` output is model-readable) |
+| Model | Any (panel content is not model context; only `/mcp` output is model-readable) |
 
 ## Resources & Prompts
 
@@ -331,10 +343,12 @@ MCP **prompt templates** and **resource subscriptions** remain deferred upstream
 ```sh
 pnpm run typecheck && pnpm run typecheck:ci && pnpm test && pnpm run build && pnpm run verify:self-contained && pnpm run verify:artifacts && pnpm pack
 pnpm run check:readmes
-node scripts/verify-headless.mjs
+# real-web-profile smoke: pre-seed DSH_VERIFY_HOME with the packed plugin first
+DSH_VERIFY_HOME=<seeded-home> DSH_INSTALL_ANCHOR=<harness>/apps/cli/package.json \
+  DSH_VERIFY_MANAGER_SMOKE=1 node scripts/verify-headless.mjs
 ```
 
-`pnpm run typecheck` resolves the local harness checkout's fresh type faces through tsconfig `paths`, while `typecheck:ci` resolves the npm-published `0.1.7-rc.2` faces; both must stay green. `scripts/verify-headless.mjs` boots the real web profile and prints the exact `/mcp` output. Releases: `node scripts/release.mjs <x.y.z>` runs the full gate, commits, and tags `v<x.y.z>` locally (never pushes).
+`pnpm run typecheck` resolves the local harness checkout's fresh type faces through tsconfig `paths`, while `typecheck:ci` resolves the npm-published `0.3.0-rc.2` faces; both must stay green. `scripts/verify-headless.mjs` boots the real web profile and prints the exact `/mcp` output. Releases: `node scripts/release.mjs <x.y.z>` runs the full gate, commits, and tags `v<x.y.z>` locally (never pushes).
 
 The README images are generated programmatically by [`scripts/gen-readme-assets.py`](scripts/gen-readme-assets.py) (Pillow draws the hero, the SVG flow is hand-written): the hero writes `docs/assets/dsh-mcp-panel-hero-{zh,en}-{light,dark}.webp`, the structure figure writes `docs/assets/dsh-mcp-panel-flow-v5-{light,dark}.svg`, and it is safe to re-run. Since 2026-12-13 the hero is a real screenshot, [`docs/assets/dsh-mcp-panel-hero-real.png`](docs/assets/dsh-mcp-panel-hero-real.png) (DSH Web GUI 0.3.0-rc.1, 1440×900); since 2026-12-13 the demo animation is likewise a real UI capture, [`docs/assets/dsh-mcp-panel-demo-real.gif`](docs/assets/dsh-mcp-panel-demo-real.gif) (same capture, 960x540, 10 fps, 25 frames), and the older dual-theme hero webp files and the previous synthetic demo are retained as illustrative mockups.
 

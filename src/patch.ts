@@ -202,7 +202,7 @@ export function validateServerConfig(input: unknown): McpConfigValidation {
       return
     }
     for (const [key, entryValue] of Object.entries(candidate as Record<string, unknown>)) {
-      if (key.trim() === '' || /[\u0000-\u001f\u007f]/u.test(key) || typeof entryValue !== 'string') {
+      if (key.trim() === '' || /\p{Cc}/u.test(key) || typeof entryValue !== 'string') {
         issues.push({ code, text: `${label} keys must be non-empty printable strings and values must be strings.` })
         return
       }
@@ -460,6 +460,7 @@ export function materializeConfig(input: McpServerConfigInput): Record<string, u
   if (input.reconnectInitialDelayMs !== undefined) reconnect['initialDelayMs'] = input.reconnectInitialDelayMs
   if (input.reconnectMaxDelayMs !== undefined) reconnect['maxDelayMs'] = input.reconnectMaxDelayMs
   if (Object.keys(reconnect).length > 0) config['reconnect'] = reconnect
+  if (input.toolLoading !== undefined) config['toolLoading'] = input.toolLoading
   if (input.oauth !== undefined && input.oauth !== null) config['oauth'] = input.oauth
   return config
 }
@@ -713,7 +714,7 @@ export function yamlScalar(value: string): string {
     && !RESERVED_WORDS.has(value.toLocaleLowerCase())) {
     return value
   }
-  if (/[\u0000-\u001f\u007f]/u.test(value)) return JSON.stringify(value)
+  if (/\p{Cc}/u.test(value)) return JSON.stringify(value)
   return `'${value.replaceAll("'", "''")}'`
 }
 

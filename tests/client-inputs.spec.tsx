@@ -269,6 +269,40 @@ describe('ServerEditor map rows', () => {
     expect(op.config.toolLoading).toBe('on-demand')
   })
 
+  it('submits a clean add operation when optional numeric fields are untouched', async () => {
+    const preview = vi.fn(async (_opJson: string) => ({ fragment: 'fragment', file: null, ops: 1, token: 'token', tokenExpiresAt: 0 }))
+    const container = await mount(
+      <ServerEditor
+        t={t as ServerEditorProps['t']}
+        view={null}
+        entryId=""
+        writeEnabled={false}
+        actions={{ previewPatch: preview, writePatch: vi.fn() } as unknown as ServerEditorActions}
+        onClose={vi.fn()}
+        onWritten={vi.fn()}
+      />,
+    )
+    const inputFor = (key: string): HTMLInputElement => {
+      const label = [...container.querySelectorAll('label')].find(candidate => candidate.textContent?.includes(key))
+      const input = label?.querySelector('input')
+      if (input === null || input === undefined) throw new Error(`no input below label ${key}`)
+      return input
+    }
+    await act(async () => {
+      type(inputFor('fieldServerName'), 'demo')
+      type(inputFor('fieldCommand'), 'node')
+      const generate = [...container.querySelectorAll<HTMLButtonElement>('button')].find(candidate => candidate.textContent === 'previewPatch')
+      generate!.click()
+      await Promise.resolve()
+    })
+    expect(preview).toHaveBeenCalledTimes(1)
+    const op = JSON.parse(preview.mock.calls[0]![0]) as { kind: string; config: Record<string, unknown> }
+    expect(op).toMatchObject({ kind: 'add', config: { serverName: 'demo', transport: 'stdio', command: 'node' } })
+    expect(op.config).not.toHaveProperty('toolCallTimeoutMs')
+    expect(op.config).not.toHaveProperty('reconnectMaxAttempts')
+    expect(op.config).not.toHaveProperty('keepEnv')
+  })
+
   it('updates an env row value from a dispatched change', async () => {
     const container = await mount(editor())
     const value = container.querySelector<HTMLInputElement>('.dmcp-map-value')

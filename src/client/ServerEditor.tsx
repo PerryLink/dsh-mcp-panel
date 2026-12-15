@@ -56,7 +56,7 @@ export function ServerEditor({ t, view, entryId, writeEnabled, actions, onClose,
   const [args, setArgs] = useState((view?.args ?? []).join('\n'))
   const [cwd, setCwd] = useState(view?.cwd ?? '')
   const [url, setUrl] = useState(view?.url ?? '')
-  const [timeout, setTimeoutText] = useState(view?.toolCallTimeoutMs === null ? '' : String(view?.toolCallTimeoutMs))
+  const [timeout, setTimeoutText] = useState(view?.toolCallTimeoutMs == null ? '' : String(view.toolCallTimeoutMs))
   const [failFast, setFailFast] = useState(view?.failOnStartupError === true)
   const [reconnectEnabled, setReconnectEnabled] = useState(view === null || view.reconnectEnabled === null ? true : view.reconnectEnabled)
   const [reconnectAttempts, setReconnectAttempts] = useState(view === null || view.reconnectMaxAttempts === null ? '' : String(view.reconnectMaxAttempts))

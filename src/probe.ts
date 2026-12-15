@@ -56,7 +56,7 @@ const INITIALIZE_PROTOCOL_VERSION = '2024-11-05'
 /** MCP clientInfo facts; protocol constants, not configuration. Exported so the
  * version-consistency tripwire (`tests/version.spec.ts`) can assert the
  * advertised version tracks the package version. */
-export const PROBE_CLIENT_INFO = { name: 'dsh-mcp-panel', version: '0.6.46' }
+export const PROBE_CLIENT_INFO = { name: 'dsh-mcp-panel', version: '0.7.0' }
 
 /** One settled probe: outcome status plus a sanitized one-line detail. */
 export interface ProbeOutcome {
@@ -342,7 +342,7 @@ export function mcpProbeTool(service: McpPanelService, jobs: JobRegistry, timeou
       },
       render: (_args, value) => [{
         type: 'text',
-        text: `Probe started (background job ${value.jobId}). Read the result in the MCP panel: Settings → Plugins → MCP.`,
+        text: `Probe started (background job ${value.jobId}). Read the result in the MCP panel: Plugins → MCP.`,
       }],
     },
     async execute(args) {
@@ -358,7 +358,7 @@ export function mcpProbeTool(service: McpPanelService, jobs: JobRegistry, timeou
       })
       return {
         jobId,
-        note: 'Probe results are panel-only: Settings → Plugins → MCP.',
+        note: 'Probe results are panel-only: Plugins → MCP.',
       }
     },
   })

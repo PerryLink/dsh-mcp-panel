@@ -1,18 +1,18 @@
 <div align="center">
 
-<a href="https://raw.githubusercontent.com/PerryLink/dsh-mcp-panel/main/docs/assets/dsh-mcp-panel-hero-real.png"><img src="https://raw.githubusercontent.com/PerryLink/dsh-mcp-panel/main/docs/assets/dsh-mcp-panel-hero-real.png" width="100%" alt="dsh-mcp-panel 真实截图：DSH Web GUI 的设置 → 插件 → MCP 页——c2-demo 服务器 Connected、2 Tools；展开后显示 Source: MCP manager、状态字段、stdio 目标、只读管理说明与工具清单"></a>
+<a href="https://raw.githubusercontent.com/PerryLink/dsh-mcp-panel/main/docs/assets/dsh-mcp-panel-hero-real.png"><img src="https://raw.githubusercontent.com/PerryLink/dsh-mcp-panel/main/docs/assets/dsh-mcp-panel-hero-real.png" width="100%" alt="dsh-mcp-panel 真实截图：DSH Web GUI 的 插件 → MCP 页——c2-demo 服务器 Connected、2 Tools；展开后显示 Source: MCP manager、状态字段、stdio 目标与工具清单"></a>
 
-*真实截图（2026-12-13，DSH Web GUI 1440×900）：由真实运行的 dsh-mcp-panel 渲染，服务器来自官方 MCP manager，面板只读展示。此前的双主题示意 hero 仍保留在 `docs/assets/dsh-mcp-panel-hero-{zh,en}-{light,dark}.webp`。*
+*真实截图（2026-12-13，DSH Web GUI 1440×900）：由真实运行的 dsh-mcp-panel 渲染，服务器来自官方 MCP manager。此前的双主题示意 hero 仍保留在 `docs/assets/dsh-mcp-panel-hero-{zh,en}-{light,dark}.webp`。*
 
 # dsh-mcp-panel
 
-当前版本 `0.6.46`。
+当前版本 `0.7.0`。
 
 **把 MCP 服务器的增删改和工具试用收进一个设置页——状态诚实、写入可逆。**
 
-官方 DeepSeek Harness MCP client 的管理控制台：不用再手改 YAML，在 **设置 → 插件 → MCP** 里增删改服务器、看健康诊断、试用工具调用。
+官方 DeepSeek Harness MCP client 的管理控制台：不用再手改 YAML，在 **插件 → MCP** 里查看实时状态、增删改服务器、管理 OAuth、看健康诊断、试用工具调用。
 
-最近一次核验：DeepSeek Harness `dsh-v0.3.0-rc.1`（2026-12-12）。
+最近一次核验：DeepSeek Harness `dsh-v0.3.0-rc.2`（2026-12-15）。
 
 [安装](#三步上手) · [配置](#配置) · [FAQ](#faq) · [简体中文](README.md) · [English](README-en.md) · [Español](README-es.md) · [Português](README-pt.md) · [हिन्दी](README-hi.md)
 
@@ -41,15 +41,15 @@ dsh plugin --profile <name> add dsh-mcp-panel
 
 ![dsh-mcp-panel：真实 UI 动图（DSH Web GUI 的 Plugins → MCP 面板）](https://raw.githubusercontent.com/PerryLink/dsh-mcp-panel/main/docs/assets/dsh-mcp-panel-demo-real.gif)
 
-*真实 UI 动图（非合成）：DSH Web GUI 的 Plugins → MCP 面板实拍——展开官方 MCP manager 持有的 `c2-demo` 服务器，显示 `2 Tools`、工具清单与只读说明（2026-12-13，960×540，10 fps，7.7 秒）。*
+*真实 UI 动图（非合成）：DSH Web GUI 的 Plugins → MCP 面板实拍——展开官方 MCP manager 持有的 `c2-demo` 服务器，显示 `2 Tools` 与工具清单（2026-12-13，960×540，10 fps，7.7 秒；截图早于 0.7 的写入/OAuth 控件）。*
 
-官方 MCP client 是桥接层：每个 MCP 服务器一行 `@deepseek-ai/dsh-mcp-client`，由它连接传输、同步工具、注册 `mcp__<server>__<tool>`。0.3 标准 web/SDK profile 改由官方 `@deepseek-ai/dsh-mcp-manager` 持有一组服务器（`config.servers` 与插件注册），因此 `dsh-mcp-panel` 优先从 `ctx.mcpManager` 读取服务器清单与连接状态，只有没有 manager 的旧 profile 才回退到独立 `dsh-mcp-client` 行；工具注册表与 loader 继续提供工具清单与配置事实。控制台把增删改操作渲染成 `cordis.patch.yml` 的片段。写入**默认关闭**，显式开启后仍需过 consent gate，先备份、写完复验、失败回滚。传输、OAuth 与协议一概不碰。
+官方 MCP client 是桥接层：每个 MCP 服务器一行 `@deepseek-ai/dsh-mcp-client`（独立行）或官方 manager 的一个 `config.servers` 条目，由它连接传输、同步工具、注册 `mcp__<server>__<tool>`。0.3 标准 web/SDK profile 由 `@deepseek-ai/dsh-mcp-manager` 持有一组服务器（`config.servers` 与插件注册），因此 `dsh-mcp-panel` 优先从 `ctx.mcpManager` 读取服务器清单与连接状态，并订阅 `mcp-manager/status` 实时更新；只有没有 manager 的旧 profile 才回退到独立 `dsh-mcp-client` 行。manager 条目的增删改写入官方 **Settings** 的 `config.servers` 路径（可按 revision 绑定预览 token、启用/停用、真实删除）；旧 client 行仍走 `cordis.patch.yml` 的追加片段。两类写入都**默认关闭**（`writeEnabled: false`），显式开启后仍有过期/单次 token 与 owner-only 检查；旧 patch 写入还会走 consent gate、备份、loader 复验与失败回滚。传输与协议仍由官方实现，本插件只操作官方配置与状态面。
 
-面板给的是只读运行时视图：每个 server 的 transport、目标、工具数、连接状态、最近错误与重连计数，加上健康诊断、Resources 浏览与工具试用台。控制台与手写 `cordis.yml` 的差别，只是把易错的 YAML 编辑换成了表单、预览与安全落地。
+面板给的是运行时视图：每个 server 的 transport、目标、工具数、连接状态、等待/失败原因、OAuth 授权状态、最近错误、重连计数与有界连接历史，加上健康诊断、Resources 浏览、schema 感知的工具试用台与凭据模板助手。manager 条目的编辑走官方 Settings；manager 自己的行与插件注册服务器保持只读，由对应 owner 管理。
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/PerryLink/dsh-mcp-panel/main/docs/assets/dsh-mcp-panel-flow-v5-dark.svg">
-  <img src="https://raw.githubusercontent.com/PerryLink/dsh-mcp-panel/main/docs/assets/dsh-mcp-panel-flow-v5-light.svg" width="100%" alt="dsh-mcp-panel 结构图：左侧读取通道从 loader、工具注册表与 mcp/status 采集事实，聚合打码成快照后输出到 /mcp 与设置页；右侧写入通道把表单操作渲染成只追加片段，经审批、备份、追加与 loader 复验；顶部回程把落盘的 patch 经 loader 重放回 mcp-client 实例">
+  <img src="https://raw.githubusercontent.com/PerryLink/dsh-mcp-panel/main/docs/assets/dsh-mcp-panel-flow-v5-light.svg" width="100%" alt="dsh-mcp-panel 结构图：左侧读取通道从 loader、工具注册表与 manager 实时状态采集事实，聚合打码成快照后输出到 /mcp 与插件页；右侧写入通道对 manager 条目使用官方 Settings，对旧 client 行生成只追加片段，经审批、备份与复验；顶部回程把落盘配置经 loader 重放回 mcp-client/manager 实例">
 </picture>
 
 ## 三步上手
@@ -77,12 +77,14 @@ dsh plugin --profile <name> add dsh-mcp-panel
 
 3. **打开面板或直接跑命令**：
 
-   打开 **设置 → 插件 → MCP**，或运行：
+   打开 **插件 → MCP**，或运行：
 
    ```text
    /mcp
    /mcp everything tools
    /mcp everything health
+   /mcp everything probe
+   /mcp everything restart
    /mcp everything call echo '{"message": "hi"}'
    ```
 
@@ -97,20 +99,24 @@ dsh plugin --profile <name> add dsh-mcp-panel
 
 ## 核心能力
 
-`dsh-mcp-panel` 是官方 MCP client 之上的体验层：只读运行时视图加上安全可逆的 profile 写入。
+`dsh-mcp-panel` 是官方 MCP client 之上的体验层：官方 manager 的实时视图、Settings 原生配置写入、旧行可逆 patch 写入，以及 schema 感知的工具试用。
 
-- **`/mcp` 命令** —— 每 server 一行：transport、目标、工具数、连接状态（来自上游 seam；未观测时如实显示 `unknown`）、最近错误、重连计数——模型可读、会话日志可重建、五种输出语言。
+- **`/mcp` 命令** —— 每 server 一行：transport、目标、工具数、连接状态（manager 优先；只有 manager 不可读时回退旧 `mcp/status` seam，未观测时如实显示 `unknown`）、最近错误、重连计数——模型可读、会话日志可重建、五种输出语言。
 - **`/mcp <server> tools`** —— 模型可见的 `mcp__*` 工具名与描述。
 - **`/mcp <server> health`** —— 派生自愈建议（ENOENT → 依赖缺失、ECONNREFUSED、超时、401/403/404、DNS、限流、重连耗尽…）；退出码 / stderr 尾部如实标注*待官方支持*。
 - **`/mcp <server> disable` / `enable`** —— 不手改 profile patch，直接关掉或重新启用某个 server 行。
-- **`/mcp <server> probe`** —— 对该 server 做一次 Streamable HTTP 连通性探测（后台任务）。
+- **`/mcp <server> restart`** —— 对 manager-owned server 触发官方 manager restart。
+- **`/mcp <server> probe`** —— 对该 server 做一次连通性探测（后台任务；manager、streamable-http、stdio 均可）。
 - **`/mcp <server> call <tool> [json]`** —— 经**官方工具管线**（`ctx.tools.execute()`）试用调用；pre-execute 权限策略、审批、guard、post-execute 全部生效。
-- **设置 → 插件 → MCP 页** —— 状态卡片（徽章、诊断、探测），加 server CRUD 与工具试用台。
-- **Server CRUD** —— 增删改表单 → 添加用 `insert`，编辑/删除用 id 定向覆盖（`- id:` + `name:` + `disabled:`/`config:`）→ 剪贴板复制，或显式开启写入后走 token 绑定 + consent gate 的写入（自动备份、loader 复验、失败回滚）。
+- **插件 → MCP 页** —— 状态卡片（徽章、诊断、OAuth、探测），加 server CRUD、工具试用台、状态历史、批量探测/重启与诊断摘要复制。
+- **Manager 原生 CRUD** —— 对 `config.servers` 的 add/edit/enable/disable/remove 走官方 Settings，支持 OAuth、startup/close/reconnect 延迟、preview token 与 revision 冲突检测；manager 注册的 server 行保持只读。
+- **旧 client 行 CRUD** —— 增删改表单 → 添加用 `insert`，编辑/删除用 id 定向覆盖（`- id:` + `name:` + `disabled:`/`config:`）→ 剪贴板复制，或显式开启写入后走 token 绑定 + consent gate 的写入（自动备份、loader 复验、失败回滚）。
+- **OAuth 与凭据** —— manager OAuth server 可打开授权页、取消授权、退出授权；env/header 支持 `${credential:REF}`，面板可经官方 credentials 服务保存引用值（只显示引用名，不显示值）。
 - **Resources 浏览** —— 经官方 `list_mcp_resources` / `list_mcp_resource_templates` / `read_mcp_resource` 工具只读列出资源、模板与 URI 读取（由上游 `@deepseek-ai/dsh-mcp-resources` 服务桥接）；结果只显示在本页、绝不进入模型上下文。
 - **推荐服务器目录** —— 内置社区 MCP server 目录（filesystem、git、github、fetch、playwright…）；`catalogEntries` 可追加或覆盖条目，`catalogToConfigInput` 把一条目录项变成一键添加。
-- **配置导入/导出** —— `exportConfigs()` 把 server 行序列化为带版本号的 JSON 文档（`!!js` 行导出为 `null` 并附原因），`importPreview()` 把导出的文档解析回逐 server 的 `add` 补丁片段供审阅。
-- **工具试用台** —— server → `mcp__*` 工具 → JSON 参数 → 规范 JSON 结果 + render 内容；按 `trialMaxResultChars` 截断；仅面板可见、永不进入模型上下文。
+- **配置导入/导出** —— `exportConfigs()` 把 manager 条目与旧 server 行序列化为带版本号的 JSON 文档（`!!js` 行导出为 `null` 并附原因）；`importPreview()` 解析旧行片段，`importManagerPreview()` 生成 manager add 操作。
+- **工具试用台** —— server → `mcp__*` 工具 → JSON 参数 → 规范 JSON 结果 + render 内容；显示输入 schema、可一键填充示例参数并显示上下文成本；按 `trialMaxResultChars` 截断；仅面板可见、永不进入模型上下文。
+- **UI 多语言** —— 插件页字典覆盖宿主全部语言（zh、en、ja、es、fr、de、ru、pt）；`/mcp` 输出支持 en、zh、es、pt、hi。
 
 ### 命令与工具面
 
@@ -120,11 +126,12 @@ dsh plugin --profile <name> add dsh-mcp-panel
 | `/mcp <server> tools` | command | 模型可见的 `mcp__*` 工具名与描述 |
 | `/mcp <server> health` | command | 由脱敏错误文本派生的自愈建议 |
 | `/mcp <server> disable` / `enable` | command | 切换 profile patch 里某个 server 行 |
-| `/mcp <server> probe` | command | 一次 Streamable HTTP 连通性探测（后台任务） |
+| `/mcp <server> restart` | command | 重启 manager-owned server |
+| `/mcp <server> probe` | command | 一次连通性探测（后台任务；manager/streamable-http/stdio） |
 | `/mcp <server> call <tool> [json]` | command | 经官方工具管线试用调用 |
-| `mcp_probe` | tool | 可选 Streamable HTTP 连通性探测（后台任务） |
-| 设置 → 插件 → MCP 页 | UI 槽位 | 状态卡片、server CRUD 与工具试用台 |
-| `mcpPanel` Typert Remote | service | 只读快照通道（Host → client） |
+| `mcp_probe` | tool | 可选连通性探测（后台任务；manager/streamable-http/stdio） |
+| 插件 → MCP 页 | UI 槽位 | 状态卡片、manager/旧行 CRUD、OAuth、批量操作与工具试用台 |
+| `mcpPanel` Typert Remote | service | 快照、manager/patch 预览与写入、OAuth 与凭据命令 |
 
 ### 示例
 
@@ -157,14 +164,17 @@ Unknown MCP server "nope" (configured: github)
 
 ## 架构：官方 client = 桥接，本插件 = 控制台
 
-[`@deepseek-ai/dsh-mcp-client`](https://github.com/deepseek-ai/deepseek-harness/tree/master/packages/mcp/mcp-client) 是**唯一的桥接层**：每个 MCP server 一个插件实例，以手写 `cordis.yml` 行的形式配置，负责连接传输、同步工具并注册 `mcp__<server>__<tool>` 工具名。本插件从不取代它——而是构建其上的**体验层**：
+[`@deepseek-ai/dsh-mcp-manager`](https://github.com/deepseek-ai/deepseek-harness/tree/master/packages/mcp/mcp-manager)（0.3 标准 profile）与 [`@deepseek-ai/dsh-mcp-client`](https://github.com/deepseek-ai/deepseek-harness/tree/master/packages/mcp/mcp-client)（独立行/旧 profile）是**唯一的桥接层**：manager 持有 `config.servers`，客户端负责连接传输、同步工具并注册 `mcp__<server>__<tool>` 工具名。本插件从不取代它们——而是构建其上的**体验层**：
 
 ```text
                     ┌────────────────────────────────────────────┐
- profile            │  cordis.yml / cordis.patch.yml             │
- 组合（每个         │   - id: mcp-github                          │
-  server 一行，     │     name: '@deepseek-ai/dsh-mcp-client'     │
-  手写）            │     config: { serverName, transport, … }    │
+profile            │  cordis.yml / cordis.patch.yml             │
+组合（manager 行   │   - id: mcp                                │
+或旧 per-server     │     name: '@deepseek-ai/dsh-mcp-manager'    │
+行）                │     config: { servers: { github: … } }      │
+                    │   - id: mcp-github (旧 profile 回退)        │
+                    │     name: '@deepseek-ai/dsh-mcp-client'     │
+                    │     config: { serverName, transport, … }    │
                     │   - id: mcp-panel                           │
                     │     name: dsh-mcp-panel   ◄── 本插件        │
                     └───────────────┬────────────────────────────┘
@@ -173,30 +183,30 @@ Unknown MCP server "nope" (configured: github)
         │                                                        │
    ┌────▼──────────────┐        ┌───────────────────────────┐    │
    │ @deepseek-ai/dsh- │        │ dsh-mcp-panel（控制台）    │    │
-   │ mcp-client        │        │                           │    │
+   │ mcp-manager/client│        │                           │    │
    │ • 传输连接        │        │ • /mcp 命令               │    │
-   │ • 工具同步        │        │ • 设置 → 插件 → MCP 页：  │    │
+   │ • 工具同步        │        │ • 插件 → MCP 页：         │    │
    │ • mcp__* 工具     │◄──────►│   CRUD、工具试用台        │    │
-   │ • mcp/status seam │ 状态   │ • 健康诊断                │    │
+   │ • 状态/授权/探测  │ 状态   │ • 健康诊断                │    │
    └───────────────────┘        │ • 探测、能力一览          │    │
                                 └───────────────────────────┘    │
 ```
 
-数据源优先级：官方 MCP manager（`ctx.mcpManager`，含 `config.servers` 与插件注册）→ 独立 `@deepseek-ai/dsh-mcp-client` 行（旧 profile 回退，其状态经 `mcp/status` 可观测 seam：事件 + `mcpStatus` 查询服务，按特性探测）。空态会区分「未配置任何服务器」与「manager 已组合但本面板读不到它的服务器 API」。工具注册表与 loader 仍用于工具清单与配置事实；**写入**只发生在 profile 的 patch 层——默认关闭、显式开启后走 consent gate、只追加、自动备份。传输、OAuth 与协议完全不动。
+数据源优先级：官方 MCP manager（`ctx.mcpManager`，含 `config.servers` 与插件注册，实时状态来自 `mcp-manager/status` 事件与 `watch` 流）→ 独立 `@deepseek-ai/dsh-mcp-client` 行（旧 profile 回退，其状态经 `mcp/status` 可观测 seam：事件 + `mcpStatus` 查询服务，按特性探测）。空态会区分「未配置任何服务器」与「manager 已组合但本面板读不到它的服务器 API」。工具注册表与 loader 仍用于工具清单与配置事实；manager 条目写入通过官方 Settings 的 `config.servers`，旧 client 行写入落在 profile patch 层。所有写入默认关闭，显式开启后仍受 owner-only、preview token 与（旧行）consent gate/备份/复验约束。传输与协议完全不动。
 
 ### 控制台 vs 手写 cordis.yml
 
 | | 手写 cordis.yml | dsh-mcp-panel 控制台 |
 |---|---|---|
-| 添加服务器 | 改 YAML，注意缩进与引号 | 表单 → patch 片段 → **一键复制**或**写入**（默认关闭；开启后 token 绑定 + consent gate + 自动备份） |
-| 修改服务器 | 改 YAML，重启/热重载 | 表单预填当前行；未改动的密钥在 host 侧保留原值 |
-| 删除服务器 | 删掉该行 | 追加 `- id:` + `disabled: true` 覆盖操作（patch 词汇表没有 remove）——可随时重新启用 |
-| 查看状态 | 翻日志 | 徽章 + 重连次数 + 最近错误，来自 `mcp/status` seam 实时数据 |
+| 添加服务器 | 改 YAML，注意缩进与引号 | manager：Settings 写入 `config.servers`；旧行：patch 片段 → **一键复制**或**写入**（默认关闭，开启后 token 绑定 + consent gate + 自动备份） |
+| 修改服务器 | 改 YAML，重启/热重载 | manager：表单经官方 Settings 写入，保留未改动密钥；旧行：patch 片段/定向覆盖 |
+| 删除服务器 | 删掉该行 | manager：从 `config.servers` 真实删除；旧行：追加 `- id:` + `disabled: true` 覆盖操作（可重新启用） |
+| 查看状态 | 翻日志 | 徽章 + 等待/失败原因 + 重连次数 + 最近错误 + 有界状态历史，manager 实时流 |
 | 试用工具 | 让模型调用 | 试用台 → 官方 `ctx.tools.execute()` 管线（权限与审批全程生效） |
 | 排查故障 | grep 日志 | `/mcp <server> health` 派生自愈建议 |
-| 误操作 | 手动回滚 | 每次写入只追加、留时间戳备份；loader 未应用时自动回滚本次追加 |
+| 误操作 | 手动回滚 | manager 写入受 Settings revision 冲突检查；旧行写入只追加、留时间戳备份；loader 未应用时自动回滚本次追加 |
 
-控制台的输出就是 `cordis.patch.yml` 的词汇表——你手写的那几行，由它生成、预览并安全落地。
+manager 的正式路径是官方 Settings；旧 profile 的输出仍是 `cordis.patch.yml` 的词汇表——你手写的那几行，由它生成、预览并安全落地。
 
 ## 配置
 
@@ -209,7 +219,7 @@ Unknown MCP server "nope" (configured: github)
 | `probeEnabled` | `true` | 注册 `mcp_probe` 后台任务工具（结果仅面板可见） |
 | `probeTimeoutMs` | `10000` | 单次探测超时（ms） |
 | `outputLanguage` | `en` | `/mcp` 输出语言：`en \| zh \| es \| pt \| hi` |
-| `writeEnabled` | `false` | 总开关：必须显式设为 `true` 才允许任何 profile 写入（默认只能复制片段） |
+| `writeEnabled` | `false` | 总开关：manager Settings 写入、旧 patch 写入、OAuth 开始/退出、凭据保存都必须显式设为 `true`（只读查看与旧片段复制始终可用） |
 | `allowUnattendedWrites` | `false` | 无运行中 agent 时（设置页）是否允许写入；`true` = 信任同页所有代码 |
 | `writeVerifyEnabled` | `true` | 每次写入在报成功前对照 loader 重放后的状态复验 |
 | `backupCount` | `5` | 每次写入保留的 `cordis.patch.yml` 备份数 |
@@ -229,7 +239,7 @@ Unknown MCP server "nope" (configured: github)
 | `trialEnabled` | `true` | 工具试用台（设置页 + `/mcp call`） |
 | `trialTimeoutMs` | `120000` | 每次试用调用的面板侧截止时间（ms） |
 | `trialMaxResultChars` | `60000` | 试用结果载荷上限（字符） |
-| `writeEnabled` | `false` | 总开关：必须显式设为 `true` 才允许任何 profile 写入（默认只能复制片段） |
+| `writeEnabled` | `false` | 总开关：manager Settings 写入、旧 patch 写入、OAuth 开始/退出、凭据保存都必须显式设为 `true`（只读查看与旧片段复制始终可用） |
 | `allowUnattendedWrites` | `false` | 无运行中 agent 时（设置页）是否允许写入；`true` = 信任同页所有代码 |
 | `writeVerifyEnabled` | `true` | 每次写入在报成功前对照 loader 重放后的状态复验 |
 | `writeVerifyTimeoutMs` | `3000` | 写入复验的轮询预算（毫秒） |
@@ -256,59 +266,61 @@ profile patch 覆盖示例：
 <details>
 <summary>面板里的连接状态是实时的吗？没观测到时显示什么？</summary>
 
-状态来自官方 client 的 `mcp/status` seam（上游尚未发布，按特性探测）。没有上游观测的连接字段如实显示 `unknown` / `—` 并标注 `statusSource: 'derived'`；退出码与 stderr 尾部在 client 暴露前标为*待官方支持*。控制台不伪造连接状态：不可观测字段就是 `unknown` / `-1` / `—`。
+0.3 标准 profile 的连接状态来自官方 manager 的 `mcp-manager/status` 事件与 `ctx.mcpManager.watch` 实时流；面板会显示 connecting/connected/waiting-credentials/waiting-authorization/failed/disabled 等阶段、等待原因、OAuth 授权状态、重连计数与最近错误。没有 manager 的旧 profile 才回退到 `mcp/status` seam（按特性探测）。没有观测的连接字段如实显示 `unknown` / `—` 并标注 `statusSource: 'derived'`；退出码与 stderr 尾部在官方暴露前标为*待官方支持*。控制台不伪造连接状态。
 
 </details>
 
 <details>
 <summary>控制台会改写我的 cordis.patch.yml 吗？写坏了怎么办？</summary>
 
-不会改写。写入是只追加的生成片段，且**默认关闭**（`writeEnabled: false`）：profile patch 能添加宿主会 spawn 的 stdio `command`，所以开启写入本质上允许这类代码执行。开启后，设置页（无运行中 agent）还需要 `allowUnattendedWrites: true`；有运行中 agent 时必须经 `ctx.approval.request` 且只接受 `allowed-once`。`previewPatch` 返回的一次性 token 绑定同一片段（5 分钟 TTL、单次使用，写入前记结构化审计），但它**不证明人类确认**——能 preview 的代码也能拿到 token。每次写入保留最新 `backupCount` 份备份，并在报成功前对照 loader 重放后的状态复验；loader 没应用（例如该行由 `$DSH_HOME/cordis.patch.yml` 插入、profile 层补丁够不着）就恢复本次备份并如实报失败。片段始终可复制。
+manager 条目写入走官方 Settings 的 `config.servers`（不是直接改 YAML），同样默认关闭；`allowUnattendedWrites: false` 时，设置页没有运行中 agent 也需要审批。旧 `@deepseek-ai/dsh-mcp-client` 行写入仍是只追加 patch 片段：profile patch 能添加宿主会 spawn 的 stdio `command`，所以开启写入本质上允许这类代码执行；有运行中 agent 时必须经 `ctx.approval.request` 且只接受 `allowed-once`。manager/旧行写入都使用一次性 preview token（绑定操作、revision/TTL、单次使用），但它**不证明人类确认**——能 preview 的代码也能拿到 token。旧行写入保留 `backupCount` 份备份并在报成功前对照 loader 复验，失败恢复；manager 写入由 Settings revision 冲突检查和官方 service 校验，失败不会写半截。
 
 </details>
 
 <details>
 <summary>面板内容会进入模型上下文吗？密钥和 header 会不会泄露？</summary>
 
-不会。面板内容（状态卡、CRUD、试用台、Resources 浏览）只显示在设置页，永不进入模型上下文；只有 `/mcp` 命令输出对模型可读、并可由会话日志重建。渲染前会打码 URL 查询凭据、userinfo 密码、header 值、Bearer token 与 JWT；配置的 `headers` 从不进入任何快照，env/header 的**值**绝不出 Host，编辑器只见 key。
+不会。面板内容（状态卡、CRUD、试用台、Resources 浏览）只显示在插件页，永不进入模型上下文；只有 `/mcp` 命令输出对模型可读、并可由会话日志重建。渲染前会打码 URL 查询凭据、userinfo 密码、header 值、Bearer token 与 JWT；配置的 `headers` 与 env/header 的**值**从不进入快照，编辑器只见 key。保存凭据时只把值交给 Host 的官方 credentials 服务，之后只显示引用名。manager 写入预览同样只显示保留值的 `***`。
 
 </details>
 
 <details>
 <summary>它和官方 mcp-client 是什么关系？会替换或干扰它吗？</summary>
 
-不替换。`@deepseek-ai/dsh-mcp-client` 是唯一桥接层：每个 MCP server 一个实例、一行 `cordis.yml` / `cordis.patch.yml`，负责传输、OAuth 与协议。本插件只读它的状态 seam、工具注册表与 loader，写入只落在 profile 的 patch 层，且不注册任何提示词段落；传输、OAuth 与协议完全不动。
+不替换。官方 manager/client 是实现桥接与协议的唯一位置：manager 负责连接生命周期、工具注册与 OAuth，client 负责传输与 `mcp__*` 注册。本插件读取其状态、工具注册表与 loader，通过官方 Settings 改 `config.servers`，通过官方 manager API 触发 restart/授权/退出，旧 profile 才写 patch；不自己实现传输、OAuth 或 MCP 协议，也不注册任何提示词段落。
 
 </details>
 
 ## 安全边界
 
-- **桥接层仍是桥接层。** 不改传输、OAuth、协议；每个 server 一行 mcp-client，与你手写完全一致。
-- **不伪造状态。** 无上游观测时连接字段显示 `unknown` / `—` 并标注 `statusSource: 'derived'`；退出码与 stderr 尾部绝不臆造。
-- **写入默认关闭、两步绑定、先备份、失败回滚。** 控制台从不改写 `cordis.patch.yml`：只追加生成的操作，保留最新 `backupCount` 份备份，并在报成功前对照 loader 重放后的状态复验；loader 没应用时恢复本次备份并如实报失败（被跳过的补丁绝不显示为成功）。
-- **写路径的信任模型。** `writeEnabled`（默认 `false`）是总开关；profile patch 能添加宿主 spawn 的 stdio `command`，所以打开写入等于允许代码执行。`allowUnattendedWrites`（默认 `false`）只决定设置页在**没有运行中 agent** 时能否写入；有运行中 agent 时必须走 `ctx.approval.request` 且只接受 `allowed-once`，忽略调用方自报的任何"已确认"。`previewPatch` 的一次性 `writeToken`（绑定本次 **RAW** 片段、5 分钟 TTL、单次使用、写前审计）只保证预览与写入是同一个操作、可审计，**不证明人类确认**。
+- **桥接层仍是桥接层。** 传输、MCP 协议与 OAuth 流程由官方 manager/client 实现；本插件通过 manager 的 OAuth API 开始/取消/退出授权，不自己实现协议或令牌交换。
+- **不伪造状态。** manager 状态未观测时连接字段显示 `unknown` / `—`；退出码与 stderr 尾部绝不臆造。
+- **写入默认关闭、两步绑定、失败可诊断。** manager 写入通过官方 Settings 的 `config.servers`，由 Settings revision 冲突检查与官方校验；旧行写入只追加 patch、保留 `backupCount` 份备份并在报成功前对照 loader 复验，loader 没应用时恢复本次备份并如实报失败。被跳过的写绝不显示为成功。
+- **写路径的信任模型。** `writeEnabled`（默认 `false`）是 manager Settings、旧 patch、OAuth 开始/退出与凭据保存的总开关；`allowUnattendedWrites`（默认 `false`）决定设置页在**没有运行中 agent** 时能否写入；有运行中 agent 时必须走 `ctx.approval.request` 且只接受 `allowed-once`，忽略调用方自报的任何"已确认"。preview token 只保证预览与写入是同一个操作、可审计，**不证明人类确认**。
 - **零提示词注入。** 本插件不注册任何提示词段落；对模型可见的文本只有两个工具/命令描述。
 
 ## 权限与数据
 
 - **权限**：`dshWorkshop` manifest 声明 `network:outbound` 与 `native-code:none`。
-- **数据**：面板只读；只写入只追加的 `cordis.patch.yml` 片段（默认关闭、显式开启后走 consent gate、先备份、失败回滚）。URL 查询凭据、userinfo 密码、header 值、Bearer token、JWT 在渲染前一律打码；配置的 `headers` 从不进入任何快照，env/header 的**值**绝不出 Host（编辑器只见 key；预览里保留的原始值显示为 `***`）。
+- **数据**：面板快照不含配置值；manager 条目通过官方 Settings 写入，旧行只写追加 patch（两者默认关闭）。凭据值只写往官方 credentials 服务，快照/预览/错误只显示引用名或 `***`。URL 查询凭据、userinfo 密码、header 值、Bearer token、JWT 在渲染前一律打码。
 
 ## 已知限制
 
 - **prompt 模板与资源订阅** 待官方支持——官方 client 桥接工具与资源，但未桥接 prompts 与订阅。
 - **退出码 / stderr 尾部** 在 client 暴露前如实标注*待官方支持*。
-- **只读面板** —— 控制台从不伪造连接状态；不可观测字段显示 `unknown` / `-1` / `—`。
+- **manager 自有行与注册项只读** —— `config.servers` 可编辑；manager 自己的 server 行、插件注册项由各自 owner 管理，本面板只展示。
+- **注册级工具 allow/deny 策略** —— 仍由宿主/上层策略负责；本面板不包装工具注册表，也不改变官方桥接的可见工具集合。
+- **连接诊断边界** —— 控制台从不伪造连接状态；不可观测字段显示 `unknown` / `-1` / `—`。退出码/stderr 仍待官方暴露。
 - **写入复验而非保证** —— 控制台对照 loader 重放后的状态复验每次写入；loader 未应用时（例如该行由 `$DSH_HOME/cordis.patch.yml` 插入、profile 层补丁够不着）恢复本次备份并如实报失败。
 
 ## 兼容性
 
 | 维度 | 状态 |
 |---|---|
-| 宿主 | DeepSeek Harness `dsh-v0.3.0-rc.1`（2026-12-12 验证）：`engines.dsh >=0.2.2-0 <0.4.0-0`；P0 兼容路径已有回归测试。 |
+| 宿主 | DeepSeek Harness `dsh-v0.3.0-rc.2`（2026-12-15 验证）：`engines.dsh >=0.2.2-0 <0.4.0-0`；manager 路径有单元测试，0.2 兼容路径保留。 |
 | Node | `^24.22.3 \|\| >=26.13.1` |
 | 平台 | Web GUI（双面：Host + 浏览器） |
-| 模型 | 任意（面板只读；仅 `/mcp` 输出对模型可见） |
+| 模型 | 任意（面板内容不进入模型上下文；仅 `/mcp` 输出对模型可见） |
 
 ## Resources 与 Prompts
 
@@ -331,10 +343,12 @@ MCP **prompt 模板**与**资源订阅**仍待上游；能力一览中 Prompts �
 ```sh
 pnpm run typecheck && pnpm run typecheck:ci && pnpm test && pnpm run build && pnpm run verify:self-contained && pnpm run verify:artifacts && pnpm pack
 pnpm run check:readmes
-node scripts/verify-headless.mjs
+# real-web-profile smoke: pre-seed DSH_VERIFY_HOME with the packed plugin first
+DSH_VERIFY_HOME=<seeded-home> DSH_INSTALL_ANCHOR=<harness>/apps/cli/package.json \
+  DSH_VERIFY_MANAGER_SMOKE=1 node scripts/verify-headless.mjs
 ```
 
-`pnpm run typecheck` 解析本地 harness checkout 的新鲜类型面（tsconfig `paths`），`typecheck:ci` 解析 npm 已发布的 `0.1.7-rc.2` 类型面；两条都要绿。`scripts/verify-headless.mjs` 启动真实 web profile 并打印 `/mcp` 实际输出。发布：`node scripts/release.mjs <x.y.z>` 跑全量门禁、提交并本地打 `v<x.y.z>` 标签（绝不推送）。
+`pnpm run typecheck` 解析本地 harness checkout 的新鲜类型面（tsconfig `paths`），`typecheck:ci` 解析 npm 已发布的 `0.3.0-rc.2` 类型面；两条都要绿。`scripts/verify-headless.mjs` 启动真实 web profile 并打印 `/mcp` 实际输出。发布：`node scripts/release.mjs <x.y.z>` 跑全量门禁、提交并本地打 `v<x.y.z>` 标签（绝不推送）。
 
 配图由 [`scripts/gen-readme-assets.py`](scripts/gen-readme-assets.py) 程序化生成（Python + Pillow 画 hero、手写 SVG 画结构图）：hero 输出 `docs/assets/dsh-mcp-panel-hero-{zh,en}-{light,dark}.webp`，结构图输出 `docs/assets/dsh-mcp-panel-flow-v5-{light,dark}.svg`，可重复执行。hero 自 2026-12-13 起改用真实截图 [`docs/assets/dsh-mcp-panel-hero-real.png`](docs/assets/dsh-mcp-panel-hero-real.png)（DSH Web GUI 0.3.0-rc.1，1440×900）；动图自 2026-12-13 起也改为真实 UI 动图 [`docs/assets/dsh-mcp-panel-demo-real.gif`](docs/assets/dsh-mcp-panel-demo-real.gif)（同一次真实采集，960×540，10 fps，25 帧）。旧双主题 hero webp 与旧示意动图保留为 illustrative mockup。
 

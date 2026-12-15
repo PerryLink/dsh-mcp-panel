@@ -67,6 +67,18 @@ describe('groupMcpTools', () => {
     expect(groups).toHaveLength(1)
     expect(groups[0]!.tools.map(entry => entry.name)).toEqual(['mcp__s__t'])
   })
+
+  it('projects input schemas and a context-cost estimate, with null for absent schemas', () => {
+    const parameters = { type: 'object', properties: { q: { type: 'string' } } }
+    const groups = groupMcpTools([
+      { name: 'mcp__s__with_schema', description: 'search', parameters },
+      { name: 'mcp__s__plain', description: 'plain' },
+    ], ['s'])
+    const withSchema = groups[0]!.tools.find(entry => entry.name === 'mcp__s__with_schema')!
+    expect(withSchema.inputSchema).toEqual(parameters)
+    expect(withSchema.schemaChars).toBe('mcp__s__with_schema'.length + 'search'.length + JSON.stringify(parameters).length)
+    expect(groups[0]!.tools.find(entry => entry.name === 'mcp__s__plain')?.inputSchema).toBeNull()
+  })
 })
 
 describe('countServerTools', () => {

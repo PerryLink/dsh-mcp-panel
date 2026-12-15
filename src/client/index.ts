@@ -33,6 +33,12 @@ import { McpPanelTab, type McpPanelTabInjected } from './McpPanelTab.tsx'
 // follows the app's UI language. The `/mcp` command language is a separate
 // plugin config (`outputLanguage`) with its own five-language dictionaries.
 import { en, zh, type McpPanelLocaleKey } from './locales.ts'
+import { ja } from './locales-ja.ts'
+import { es } from './locales-es.ts'
+import { fr } from './locales-fr.ts'
+import { de } from './locales-de.ts'
+import { ru } from './locales-ru.ts'
+import { pt } from './locales-pt.ts'
 import { MCP_PANEL_REMOTE } from './remote.ts'
 import { installPanelStyles } from './styles.ts'
 import type { RemoteResult } from '@deepseek-ai/dsh-typert-protocol'
@@ -41,6 +47,7 @@ import type {
   McpTrialResultWire,
   ManagerPreview,
   ManagerWriteResult,
+  CredentialStoreResult,
   McpAuthorizationView,
   PatchOpenResult,
   PatchPreview,
@@ -105,7 +112,7 @@ const TAB_SLOT_LEGACY = 'plugins.tab'
  * @param ctx - client root context.
  */
 export async function apply(ctx: ClientContext): Promise<void> {
-  ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'dsh-mcp-panel: dictionaries')
+  ctx.effect(() => ctx.locale.register(NS, { zh, en, ja, es, fr, de, ru, pt }), 'dsh-mcp-panel: dictionaries')
   ctx.effect(() => installPanelStyles(), 'dsh-mcp-panel: stylesheet')
 
   // $mount registers the 'remote.mcpPanel' namespace service and owns its
@@ -144,6 +151,8 @@ export async function apply(ctx: ClientContext): Promise<void> {
       unwrap<ServerActionResult>(await scope.remote.mcpPanel.cancelAuthorization(serverName, attemptId), 'cancelAuthorization')
     const signOut: McpPanelTabInjected['signOut'] = async (serverName) =>
       unwrap<ServerActionResult>(await scope.remote.mcpPanel.signOut(serverName), 'signOut')
+    const storeCredential: McpPanelTabInjected['storeCredential'] = async (ref, value) =>
+      unwrap<CredentialStoreResult>(await scope.remote.mcpPanel.storeCredential(ref, value), 'storeCredential')
     const openPatchFile: McpPanelTabInjected['openPatchFile'] = async () =>
       unwrap<PatchOpenResult>(await scope.remote.mcpPanel.openPatchFile(), 'openPatchFile')
     const callTool: McpPanelTabInjected['callTool'] = async (requestJson) =>
@@ -206,6 +215,7 @@ export async function apply(ctx: ClientContext): Promise<void> {
             status, probe, restart, watchManager,
             previewPatch, writePatch, previewManager, writeManager,
             startAuthorization, cancelAuthorization, signOut,
+            storeCredential,
             openPatchFile, callTool,
           }),
         }, McpPanelTab)

@@ -13,7 +13,7 @@
 // set DSH_VERIFY_HOME to a pre-seeded sandbox (e.g. one where the plugin
 // tarball was installed into the profile first); an explicit sandbox is left
 // in place (only a home this script created is removed).
-import { loadProfile, loadOptionalPatches, composeEntries, boot, healProfilesModuleFallback } from '@deepseek-ai/dsh-app-boot'
+import { loadProfile, loadOptionalPatches, boot, createRuntimeResolution, PluginPackages } from '@deepseek-ai/dsh-app-boot'
 import { provideCmdline } from '@deepseek-ai/dsh-cmdline'
 import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
 import { buildSessionHeader, checkSessionLog, SessionId } from '@deepseek-ai/dsh-session'
@@ -75,13 +75,11 @@ const installAnchor = installAnchorPath
 
 let ctx
 try {
-  // The launcher's prepareProfile heals the flat module fallback before loading:
-  // the profile's hoisted node_modules carries the plugin itself, and the
-  // fallback symlinks resolve its peers (schemastery, cordis, dsh-*) from the
-  // installation. Replicate that step here.
-  healProfilesModuleFallback(installAnchor, home)
-
+  // The profile's hoisted node_modules carries the plugin itself; the
+  // launcher has already healed its module fallback when the profile was
+  // created/installed.
   const profile = loadProfile(BIN, 'web', installAnchor)
+  const resolution = await createRuntimeResolution({ installAnchor, profile })
   // The launcher's prepareProfile always (re)writes the empty root config: the
   // whole composition is patch layers and the Loader needs a real include root
   // to anchor baseUrl at the profile directory. Replicate that step here.
@@ -98,9 +96,22 @@ try {
     ...homePatches,
   ])
   const rootConfig = join(profile.dir, 'cordis.yml')
+  const profileContext = {
+    name: 'web',
+    dir: profile.dir,
+    patchPath: profile.patchPath,
+    installAnchor,
+    startedBundles: profile.layers.map(layer => layer.packageName),
+    cwd: process.cwd(),
+    home,
+    overlayPaths: [],
+    telemetryDisabledEnv: process.env.DSH_TELEMETRY_DISABLED,
+  }
 
-  ctx = await boot(BIN, rootConfig, layers, (hostCtx) => {
-    provideCmdline(hostCtx, { args: ['--port', '0'], exit: () => {} })
+  ctx = await boot(BIN, rootConfig, layers, async (hostCtx) => {
+    hostCtx.provide('profileContext', profileContext)
+    await hostCtx.plugin(PluginPackages, { resolution })
+    provideCmdline(hostCtx, { args: ['--port', '0', '--no-open'], exit: () => {} })
   })
 
   // Gateway registration check: the host typert manifest must be live.
@@ -144,8 +155,28 @@ try {
     if (execution?.result.text !== undefined) console.log(execution.result.text)
   }
 
+  if (process.env.DSH_VERIFY_MANAGER_SMOKE === '1') {
+    const panel = ctx.get('mcpPanel')
+    if (panel === undefined) throw new Error('verify-headless: mcpPanel service is missing')
+    const name = 'panel-manager-smoke'
+    const add = JSON.stringify({
+      kind: 'add',
+      enabled: false,
+      config: {
+        serverName: name,
+        transport: 'stdio',
+        command: 'node',
+        env: { SMOKE_SECRET: 'live-secret-must-be-redacted' },
+      },
+    })
+    const preview = panel.previewManager(add)
+    if (preview.namespace === undefined || preview.token === undefined) throw new Error('verify-headless: manager preview is incomplete')
+    if (preview.preview.includes('live-secret-must-be-redacted')) throw new Error('verify-headless: manager preview leaked an env value')
+    console.log(`\n[manager] settings namespace=${preview.namespace} revision=${preview.revision}; preview-only (no write)`)
+  }
+
   // Log reconstructability: the command lifecycle events landed in the session.
-  const eventTypes = session.events.map(event => event.type)
+  const eventTypes = session.snapshotEvents().map(event => event.type)
   console.log(`\n[log] command/run present: ${eventTypes.includes('command/run')}, command/done present: ${eventTypes.includes('command/done')}`)
 } finally {
   await ctx?.fiber.dispose()

@@ -68,7 +68,7 @@ export function sanitizeUrl(url: string): string {
       .replace(FRAGMENT_CREDENTIAL, `$1${REDACTED}`)
   }
   if (parsed.password !== '') parsed.password = REDACTED
-  for (const key of [...parsed.searchParams.keys()]) {
+  for (const key of parsed.searchParams.keys()) {
     if (CREDENTIAL_KEY.test(key)) parsed.searchParams.set(key, REDACTED)
   }
   if (parsed.hash !== '') parsed.hash = parsed.hash.replace(FRAGMENT_CREDENTIAL, `$1${REDACTED}`)

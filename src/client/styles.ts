@@ -227,6 +227,27 @@ const PANEL_CSS = `
   color: var(--dsw-alias-label-secondary);
   overflow-wrap: anywhere;
 }
+[data-dsh-mcp-panel] .dmcp-tool-schema {
+  margin-top: 8px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 4px;
+  padding: 6px 8px;
+}
+[data-dsh-mcp-panel] .dmcp-tool-schema pre {
+  max-height: 220px;
+  overflow: auto;
+}
+[data-dsh-mcp-panel] .dmcp-history {
+  margin: 4px 0 0;
+  padding-left: 18px;
+  max-height: 160px;
+  overflow: auto;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 0.9em;
+}
+[data-dsh-mcp-panel] .dmcp-history code {
+  color: var(--dsw-alias-label-primary);
+}
 [data-dsh-mcp-panel] .dmcp-derived-note,
 [data-dsh-mcp-panel] .dmcp-patch-hint {
   color: var(--dsw-alias-label-secondary);

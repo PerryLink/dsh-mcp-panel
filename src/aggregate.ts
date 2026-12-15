@@ -17,7 +17,7 @@
  * @module dsh-mcp-panel/aggregate
  */
 
-import { groupMcpTools, type McpToolGroup } from './grouping.ts'
+import type { McpToolGroup } from './grouping.ts'
 import { diagnoseServer } from './diagnostics.ts'
 import { sanitizeError, sanitizeUrl } from './sanitize.ts'
 import type { McpServerStatus } from './upstream.ts'

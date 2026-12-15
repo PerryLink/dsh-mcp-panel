@@ -110,6 +110,7 @@ async function renderTab(value: McpPanelSnapshot): Promise<HTMLDivElement> {
     startAuthorization: vi.fn(),
     cancelAuthorization: vi.fn(),
     signOut: vi.fn(),
+    storeCredential: vi.fn(async (ref: string) => ({ ref })),
     openPatchFile: vi.fn(),
     callTool: vi.fn(),
   }
@@ -274,6 +275,7 @@ describe('McpPanelTab live manager stream', () => {
       startAuthorization: vi.fn(),
       cancelAuthorization: vi.fn(),
       signOut: vi.fn(),
+      storeCredential: vi.fn(async (ref: string) => ({ ref })),
       openPatchFile: vi.fn(),
       callTool: vi.fn(),
       watchManager,

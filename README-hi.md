@@ -1,18 +1,18 @@
 <div align="center">
 
-<a href="https://raw.githubusercontent.com/PerryLink/dsh-mcp-panel/main/docs/assets/dsh-mcp-panel-hero-real.png"><img src="https://raw.githubusercontent.com/PerryLink/dsh-mcp-panel/main/docs/assets/dsh-mcp-panel-hero-real.png" width="100%" alt="dsh-mcp-panel की वास्तविक स्क्रीनशॉट: DSH Web GUI में Settings -> Plugins -> MCP — c2-demo सर्वर Connected, 2 Tools; विस्तार करने पर Source: MCP manager, स्थिति फ़ील्ड, stdio लक्ष्य, केवल-पठन सूचना और टूल सूची दिखती है"></a>
+<a href="https://raw.githubusercontent.com/PerryLink/dsh-mcp-panel/main/docs/assets/dsh-mcp-panel-hero-real.png"><img src="https://raw.githubusercontent.com/PerryLink/dsh-mcp-panel/main/docs/assets/dsh-mcp-panel-hero-real.png" width="100%" alt="dsh-mcp-panel की वास्तविक स्क्रीनशॉट: DSH Web GUI में Plugins -> MCP — c2-demo सर्वर Connected, 2 Tools; विस्तार करने पर Source: MCP manager, स्थिति फ़ील्ड, stdio लक्ष्य और टूल सूची दिखती है"></a>
 
-*वास्तविक कैप्चर (2026-12-13, DSH Web GUI 1440×900): असली dsh-mcp-panel द्वारा रेंडर किया गया, सर्वर आधिकारिक MCP manager से आता है और यहाँ केवल-पढ़ने के लिए सूचीबद्ध है। पिछला दोहरे-थीम वाला इलस्ट्रेटिव hero `docs/assets/dsh-mcp-panel-hero-{zh,en}-{light,dark}.webp` में सुरक्षित है।*
+*वास्तविक कैप्चर (2026-12-13, DSH Web GUI 1440×900): असली dsh-mcp-panel द्वारा रेंडर किया गया, सर्वर आधिकारिक MCP manager से आता है। पिछला दोहरे-थीम वाला इलस्ट्रेटिव hero `docs/assets/dsh-mcp-panel-hero-{zh,en}-{light,dark}.webp` में सुरक्षित है।*
 
 # dsh-mcp-panel
 
-वर्तमान संस्करण `0.6.46`।
+वर्तमान संस्करण `0.7.0`।
 
-**MCP सर्वर जोड़ें, बदलें, हटाएँ और टूल आज़माएँ — एक ही सेटिंग्स पेज से; ईमानदार स्थिति, वापस लेने योग्य लिखावट।**
+**एक ही प्लगइन्स पेज से MCP सर्वर देखें, प्रबंधित करें और टूल कॉल आज़माएँ — लाइव स्थिति, आधिकारिक Settings लेखन, OAuth और ईमानदार निदान।**
 
-आधिकारिक DeepSeek Harness MCP क्लाइंट का प्रबंधन कंसोल: हाथ से YAML लिखने के बजाय **सेटिंग्स → प्लगइन्स → MCP** में सर्वर प्रबंधित करें।
+आधिकारिक DeepSeek Harness MCP क्लाइंट का प्रबंधन कंसोल: **प्लगइन्स → MCP** में लाइव स्थिति देखें, सर्वर प्रबंधित करें, OAuth संभालें और हाथ से YAML लिखने के बजाय टूल कॉल आज़माएँ।
 
-अंतिम सत्यापन: DeepSeek Harness `dsh-v0.3.0-rc.1` (2026-12-12).
+अंतिम सत्यापन: DeepSeek Harness `dsh-v0.3.0-rc.2` (2026-12-15).
 
 [इंस्टॉल](#तीन-चरणों-में-शुरुआत) · [कॉन्फ़िगरेशन](#कॉन्फ़िगरेशन) · [FAQ](#faq) · [简体中文](README.md) · [English](README-en.md) · [Español](README-es.md) · [Português](README-pt.md) · [हिन्दी](README-hi.md)
 
@@ -39,18 +39,18 @@ dsh plugin --profile <name> add dsh-mcp-panel
 
 ## यह क्या है
 
-आधिकारिक MCP क्लाइंट ब्रिज है: प्रति MCP सर्वर एक `@deepseek-ai/dsh-mcp-client` पंक्ति, जो ट्रांसपोर्ट जोड़ती है, टूल सिंक करती है और `mcp__<server>__<tool>` नाम रजिस्टर करती है। मानक 0.3 web/SDK प्रोफ़ाइल एक पूरा सर्वर फ़्लीट आधिकारिक `@deepseek-ai/dsh-mcp-manager` को सौंपती है (`config.servers` और प्लगइन रजिस्ट्रेशन), इसलिए `dsh-mcp-panel` सर्वर पंक्तियाँ और कनेक्शन स्थिति पहले `ctx.mcpManager` से पढ़ता है और manager रहित पुरानी प्रोफ़ाइल में ही स्वतंत्र `dsh-mcp-client` पंक्तियों पर लौटता है; टूल रजिस्ट्री और loader अभी भी टूल सूची व कॉन्फ़िगरेशन तथ्य देते हैं। कंसोल जोड़ने/बदलने/हटाने की क्रियाओं को `cordis.patch.yml` फ़्रैगमेंट में बदलता है, और केवल जोड़ने वाले, अनुमोदन-आधारित, पहले-बैकअप वाले patch लिखता है जिन्हें loader के पुनः-लागू स्थिति के विरुद्ध सत्यापित किया जाता है। ट्रांसपोर्ट, OAuth और प्रोटोकॉल अछूते रहते हैं।
+आधिकारिक MCP manager और client ब्रिज हैं: 0.3 manager एक `config.servers` सेट रखता है, और प्रत्येक manager प्रविष्टि या स्वतंत्र `@deepseek-ai/dsh-mcp-client` पंक्ति ट्रांसपोर्ट जोड़ती है, टूल सिंक करती है और `mcp__<server>__<tool>` नाम रजिस्टर करती है। `dsh-mcp-panel` उसके ऊपर कंसोल है — यह `ctx.mcpManager`, टूल रजिस्ट्री और loader से तथ्य पढ़ता है, लाइव बदलावों के लिए `mcp-manager/status` की सदस्यता लेता है, और manager प्रविष्टियाँ आधिकारिक **Settings** सेवा (`config.servers`) के ज़रिए संपादित करता है। पुरानी client पंक्तियाँ `cordis.patch.yml` फ़्रैगमेंट वर्कफ़्लो बनाए रखती हैं। लेखन **डिफ़ॉल्ट रूप से बंद** हैं; स्पष्ट रूप से सक्षम होने पर भी वे owner-only जाँच और एक-बार उपयोग वाले preview token से गुज़रते हैं, जबकि पुराने patch लेखन में सहमति गेट, बैकअप, loader पुनः-सत्यापन और वापसी भी बनी रहती है। ट्रांसपोर्ट और MCP प्रोटोकॉल आधिकारिक कार्यान्वयन के पास ही रहते हैं।
 
-पैनल केवल-पढ़ने वाला रनटाइम दृश्य है: प्रति सर्वर ट्रांसपोर्ट, लक्ष्य, टूल संख्या, कनेक्शन स्थिति, अंतिम त्रुटि और पुनःकनेक्शन, साथ में स्वास्थ्य निदान, Resources ब्राउज़र और टूल परीक्षण कंसोल। हाथ से लिखे `cordis.yml` से एकमात्र अंतर यह है कि त्रुटि-प्रवण YAML संपादन फ़ॉर्म, पूर्वावलोकन और सुरक्षित अनुप्रयोग बन जाता है।
+पैनल रनटाइम और कॉन्फ़िगरेशन दृश्य है: प्रति-सर्वर ट्रांसपोर्ट, लक्ष्य, टूल संख्या, कनेक्शन स्थिति, प्रतीक्षा/विफलता के कारण, OAuth स्थिति, अंतिम त्रुटि, पुनःकनेक्शन संख्या और सीमित कनेक्शन इतिहास, साथ में स्वास्थ्य निदान, Resources ब्राउज़र, schema-जागरूक टूल परीक्षण कंसोल, बैच जाँच/रीस्टार्ट, निदान सारांश और credential-टेम्पलेट हेल्पर। manager-स्वामित्व वाली कॉन्फ़िग प्रविष्टियाँ संपादन योग्य हैं; manager की सर्वर पंक्तियाँ और प्लगइन रजिस्ट्रेशन अपनी-अपनी परतों के स्वामित्व में रहते हैं।
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/PerryLink/dsh-mcp-panel/main/docs/assets/dsh-mcp-panel-flow-v5-dark.svg">
-  <img src="https://raw.githubusercontent.com/PerryLink/dsh-mcp-panel/main/docs/assets/dsh-mcp-panel-flow-v5-light.svg" width="100%" alt="dsh-mcp-panel संरचना: बाईं ओर पढ़ने का चैनल loader, टूल रजिस्ट्री और mcp/status seam से तथ्य इकट्ठा करता है, उन्हें समेकित और मास्क करके /mcp तथा सेटिंग्स टैब को स्नैपशॉट देता है; दाईं ओर लिखने का चैनल फ़ॉर्म क्रियाओं को अनुमोदन, बैकअप, जोड़ने और loader पुनः-सत्यापन के बाद केवल-जोड़ने वाले फ़्रैगमेंट में बदलता है; ऊपरी पट्टी लागू किया गया patch loader से होकर mcp-client पंक्तियों तक लौटाती है">
+  <img src="https://raw.githubusercontent.com/PerryLink/dsh-mcp-panel/main/docs/assets/dsh-mcp-panel-flow-v5-light.svg" width="100%" alt="dsh-mcp-panel संरचना: बाईं ओर पढ़ने का चैनल loader, टूल रजिस्ट्री और लाइव manager स्थिति से तथ्य इकट्ठा करता है, उन्हें समेकित और मास्क करके /mcp तथा प्लगइन्स पेज को स्नैपशॉट देता है; दाईं ओर लिखने का चैनल manager प्रविष्टियों के लिए आधिकारिक Settings सेवा और पुरानी client पंक्तियों के लिए केवल-जोड़ने वाला फ़्रैगमेंट पथ उपयोग करता है; ऊपरी पट्टी लागू किया गया कॉन्फ़िगरेशन loader के ज़रिए लौटाती है">
 </picture>
 
 ![dsh-mcp-panel: वास्तविक UI एनिमेशन (DSH Web GUI में Plugins -> MCP पैनल)](https://raw.githubusercontent.com/PerryLink/dsh-mcp-panel/main/docs/assets/dsh-mcp-panel-demo-real.gif)
 
-*वास्तविक UI एनिमेशन (मॉकअप नहीं, सिंथेटिक नहीं): DSH Web GUI के Plugins -> MCP पैनल की रिकॉर्डिंग, जिसमें आधिकारिक MCP manager का `c2-demo` सर्वर खुलता है और उसके `2 Tools`, टूल सूची तथा केवल-पढ़ने की सूचना दिखती है (2026-12-13, 960×540, 10 fps, 7.7 सेकंड)।*
+*वास्तविक UI एनिमेशन (मॉकअप नहीं, सिंथेटिक नहीं): DSH Web GUI के Plugins -> MCP पैनल की रिकॉर्डिंग, जिसमें आधिकारिक MCP manager का `c2-demo` सर्वर खुलता है और उसके `2 Tools` तथा टूल सूची दिखती है (2026-12-13, 960×540, 10 fps, 7.7 सेकंड; 0.7 के लेखन/OAuth नियंत्रणों से पहले कैप्चर किया गया)।*
 
 ## तीन चरणों में शुरुआत
 
@@ -77,7 +77,7 @@ dsh plugin --profile <name> add dsh-mcp-panel
 
 3. **पैनल खोलें या कमांड चलाएँ**:
 
-   **सेटिंग्स → प्लगइन्स → MCP** खोलें, या चलाएँ:
+   **प्लगइन्स → MCP** खोलें, या चलाएँ:
 
    ```text
    /mcp
@@ -97,20 +97,24 @@ dsh plugin --profile <name> add dsh-mcp-panel
 
 ## मुख्य क्षमताएँ
 
-`dsh-mcp-panel` आधिकारिक MCP क्लाइंट के ऊपर अनुभव परत है: केवल-पढ़ने वाला रनटाइम दृश्य और सुरक्षित, वापस लेने योग्य profile लेखन।
+`dsh-mcp-panel` आधिकारिक MCP क्लाइंट के ऊपर अनुभव परत है: लाइव manager स्थिति, Settings-नेटिव manager लेखन, वापस लेने योग्य पुराने patch लेखन, OAuth क्रियाएँ, credential टेम्पलेट और schema-जागरूक परीक्षण कंसोल।
 
-- **`/mcp` कमांड** — प्रति सर्वर एक पंक्ति: ट्रांसपोर्ट, लक्ष्य, टूल संख्या, कनेक्शन स्थिति (upstream seam से; अवलोकन न होने पर `unknown`), अंतिम त्रुटि, पुनःकनेक्शन — मॉडल-पठनीय, सत्र लॉग से पुनर्निर्माण योग्य, पाँच आउटपुट भाषाएँ।
+- **`/mcp` कमांड** — प्रति सर्वर एक पंक्ति: ट्रांसपोर्ट, लक्ष्य, टूल संख्या, कनेक्शन स्थिति (पहले manager, फ़ॉलबैक के रूप में पुराना `mcp/status` seam; अन-अवलोकित होने पर `unknown`), अंतिम त्रुटि, पुनःकनेक्शन संख्या — मॉडल-पठनीय, सत्र लॉग से पुनर्निर्माण योग्य, पाँच आउटपुट भाषाएँ।
 - **`/mcp <server> tools`** — मॉडल को दिखने वाले `mcp__*` टूल नाम और विवरण।
-- **`/mcp <server> health`** — व्युत्पन्न स्व-उपचार सुझाव (ENOENT → अनुपस्थित निर्भरता, ECONNREFUSED, टाइमआउट, 401/403/404, DNS, रेट लिमिट, पुनःकनेक्शन समाप्त…); exit code / stderr पूँछ ईमानदारी से *upstream समर्थन लंबित* अंकित।
+- **`/mcp <server> health`** — व्युत्पन्न स्व-उपचार सुझाव (ENOENT → अनुपस्थित निर्भरता, ECONNREFUSED, टाइमआउट, 401/403/404, DNS, रेट लिमिट, पुनःकनेक्शन समाप्त…); exit code / stderr पूँछ ईमानदारी से *upstream समर्थन लंबित* अंकित रहती है जब तक client उन्हें उजागर नहीं करता।
 - **`/mcp <server> disable` / `enable`** — profile patch हाथ से बदले बिना किसी सर्वर पंक्ति को बंद या फिर चालू करें।
-- **`/mcp <server> probe`** — उस सर्वर के लिए एक Streamable HTTP कनेक्टिविटी जाँच (पृष्ठभूमि कार्य)।
+- **`/mcp <server> restart`** — manager-स्वामित्व वाले सर्वर को आधिकारिक manager के ज़रिए रीस्टार्ट करें।
+- **`/mcp <server> probe`** — उस सर्वर के लिए एक कनेक्टिविटी जाँच (पृष्ठभूमि कार्य; manager, streamable-http और stdio)।
 - **`/mcp <server> call <tool> [json]`** — **आधिकारिक टूल पाइपलाइन** (`ctx.tools.execute()`) से परीक्षण कॉल; pre-execute अनुमति नीति, अनुमोदन, guard और post-execute सभी लागू रहते हैं।
-- **सेटिंग्स → प्लगइन्स → MCP टैब** — बैज, निदान और जाँच वाले स्टेटस कार्ड, साथ में सर्वर CRUD और टूल परीक्षण कंसोल।
-- **सर्वर CRUD** — जोड़ें/बदलें/हटाएँ फ़ॉर्म → जोड़ने के लिए `insert`, बदलने/हटाने के लिए id-लक्षित ओवरराइड (`- id:` + `name:` + `disabled:`/`config:`) → क्लिपबोर्ड कॉपी या अनुमोदन-आधारित लेखन, स्वचालित बैकअप और loader के विरुद्ध पुनः-सत्यापन।
+- **प्लगइन्स → MCP टैब** — बैज सहित स्टेटस कार्ड, निदान, OAuth, जाँच, सर्वर CRUD, टूल परीक्षण कंसोल, कनेक्शन इतिहास, बैच जाँच/रीस्टार्ट और निदान सारांश क्रिया।
+- **Manager-नेटिव CRUD** — आधिकारिक Settings सेवा के ज़रिए `config.servers` प्रविष्टियाँ जोड़ें/बदलें/सक्षम-अक्षम करें/हटाएँ, जिसमें OAuth, startup/close/reconnect देरी, revision-बद्ध preview token और conflict detection शामिल है। प्लगइन द्वारा रजिस्टर की गई manager सर्वर पंक्तियाँ केवल-पढ़ने योग्य रहती हैं।
+- **पुरानी client-पंक्ति CRUD** — जोड़ें/बदलें/हटाएँ फ़ॉर्म → जोड़ने के लिए `insert` और बदलने/हटाने के लिए id-लक्षित ओवरराइड (`- id:` + `name:` + `disabled:`/`config:`) → क्लिपबोर्ड कॉपी, या लेखन स्पष्ट रूप से सक्षम होने पर सहमति गेट के पीछे token-बद्ध लेखन (स्वचालित बैकअप, loader पुनः-सत्यापन, विफलता पर वापसी)।
+- **OAuth और credentials** — manager OAuth सर्वर के लिए authorization पेज खोलें, प्रयास रद्द करें, या sign out करें; env/header मान `${credential:REF}` का रेफ़रेंस दे सकते हैं और manager एडिटर आधिकारिक credentials सेवा के ज़रिए रेफ़रेंस मान संग्रहीत कर सकता है (केवल रेफ़रेंस का नाम दिखाया जाता है)।
 - **Resources ब्राउज़** — आधिकारिक `list_mcp_resources` / `list_mcp_resource_templates` / `read_mcp_resource` टूल से केवल-पढ़ने वाली संसाधन सूची, टेम्पलेट सूची और URI पठन (शिप्ड `@deepseek-ai/dsh-mcp-resources` सेवा द्वारा ब्रिज); परिणाम केवल टैब में दिखते हैं, कभी मॉडल संदर्भ में नहीं।
-- **अनुशंसित निर्देशिका** — अंतर्निहित सामुदायिक MCP सर्वर कैटलॉग (filesystem, git, github, fetch, playwright…); `catalogEntries` प्रविष्टियाँ जोड़ता/बदलता है, और `catalogToConfigInput` एक प्रविष्टि को एक-क्लिक जोड़ में बदलता है।
-- **कॉन्फ़िग आयात/निर्यात** — `exportConfigs()` सर्वर पंक्तियों को संस्करण-युक्त JSON दस्तावेज़ में क्रमबद्ध करता है (`!!js` पंक्ति कारण सहित `null` के रूप में निर्यात होती है), और `importPreview()` निर्यात को समीक्षा के लिए प्रति-सर्वर `add` patch फ़्रैगमेंट में वापस पार्स करता है।
-- **टूल परीक्षण कंसोल** — सर्वर → `mcp__*` टूल → JSON आर्ग्युमेंट → कैनोनिकल JSON परिणाम + रेंडर सामग्री; `trialMaxResultChars` से सीमित; केवल पैनल, कभी मॉडल संदर्भ नहीं।
+- **अनुशंसित निर्देशिका** — अंतर्निहित सामुदायिक MCP सर्वर कैटलॉग (filesystem, git, github, fetch, playwright…); `catalogEntries` प्रविष्टियाँ जोड़ता है/बदल देता है, और `catalogToConfigInput` एक प्रविष्टि को एक-क्लिक जोड़ में बदलता है।
+- **कॉन्फ़िग आयात/निर्यात** — `exportConfigs()` manager प्रविष्टियों और पुरानी सर्वर पंक्तियों को संस्करण-युक्त JSON दस्तावेज़ में क्रमबद्ध करता है (`!!js` पंक्ति कारण सहित `null` के रूप में निर्यात होती है); `importPreview()` पुराने `add` फ़्रैगमेंट पार्स करता है और `importManagerPreview()` manager प्रविष्टियों को add क्रियाओं में बदलता है।
+- **टूल परीक्षण कंसोल** — सर्वर → `mcp__*` टूल → JSON आर्ग्युमेंट → कैनोनिकल JSON परिणाम + रेंडर सामग्री; इनपुट schema दिखाता है, उदाहरण आर्ग्युमेंट भर सकता है और संदर्भ लागत का अनुमान लगाता है; `trialMaxResultChars` से सीमित; केवल पैनल, कभी मॉडल संदर्भ नहीं।
+- **UI भाषाएँ** — प्लगइन्स-पेज शब्दकोश हर host भाषा (zh, en, ja, es, fr, de, ru, pt) को कवर करते हैं; `/mcp` आउटपुट en, zh, es, pt और hi का समर्थन करता है।
 
 ### कमांड और टूल सतह
 
@@ -120,11 +124,12 @@ dsh plugin --profile <name> add dsh-mcp-panel
 | `/mcp <server> tools` | command | मॉडल को दिखने वाले `mcp__*` टूल नाम + विवरण |
 | `/mcp <server> health` | command | सैनिटाइज़्ड त्रुटि पाठ से व्युत्पन्न स्व-उपचार सुझाव |
 | `/mcp <server> disable` / `enable` | command | profile patch में एक सर्वर पंक्ति टॉगल करें |
-| `/mcp <server> probe` | command | एक Streamable HTTP कनेक्टिविटी जाँच (पृष्ठभूमि कार्य) |
+| `/mcp <server> restart` | command | manager-स्वामित्व वाला सर्वर रीस्टार्ट करें |
+| `/mcp <server> probe` | command | एक कनेक्टिविटी जाँच (पृष्ठभूमि कार्य; manager/streamable-http/stdio) |
 | `/mcp <server> call <tool> [json]` | command | आधिकारिक टूल पाइपलाइन से परीक्षण कॉल |
-| `mcp_probe` | tool | वैकल्पिक Streamable HTTP कनेक्टिविटी जाँच (पृष्ठभूमि कार्य) |
-| सेटिंग्स → प्लगइन्स → MCP टैब | UI स्लॉट | स्टेटस कार्ड, सर्वर CRUD और टूल परीक्षण कंसोल |
-| `mcpPanel` Typert Remote | service | केवल-पढ़ने वाला स्नैपशॉट चैनल (host → client) |
+| `mcp_probe` | tool | वैकल्पिक कनेक्टिविटी जाँच (पृष्ठभूमि कार्य; manager/streamable-http/stdio) |
+| प्लगइन्स → MCP टैब | UI स्लॉट | स्टेटस कार्ड, manager/पुरानी CRUD, OAuth, बैच क्रियाएँ और टूल परीक्षण कंसोल |
+| `mcpPanel` Typert Remote | service | स्नैपशॉट, manager/patch पूर्वावलोकन व लेखन, OAuth और credential कमांड |
 
 ### उदाहरण
 
@@ -157,15 +162,18 @@ Unknown MCP server "nope" (configured: github)
 
 ## आर्किटेक्चर: आधिकारिक क्लाइंट = ब्रिज, यह प्लगइन = कंसोल
 
-[`@deepseek-ai/dsh-mcp-client`](https://github.com/deepseek-ai/deepseek-harness/tree/master/packages/mcp/mcp-client) **एकमात्र ब्रिज** है: प्रति MCP सर्वर एक प्लगइन इंस्टेंस, हाथ से लिखी `cordis.yml` पंक्ति के रूप में कॉन्फ़िगर, जो ट्रांसपोर्ट जोड़ता है, टूल सिंक करता है और `mcp__<server>__<tool>` नाम रजिस्टर करता है। यह प्लगइन उसे कभी नहीं बदलता — यह उसके ऊपर की **अनुभव परत** है:
+[`@deepseek-ai/dsh-mcp-manager`](https://github.com/deepseek-ai/deepseek-harness/tree/master/packages/mcp/mcp-manager) (0.3 मानक प्रोफ़ाइल) और [`@deepseek-ai/dsh-mcp-client`](https://github.com/deepseek-ai/deepseek-harness/tree/master/packages/mcp/mcp-client) (स्वतंत्र/पुरानी पंक्तियाँ) **एकमात्र ब्रिज** हैं: manager `config.servers` का स्वामी है, और client ट्रांसपोर्ट जोड़ता है, टूल सिंक करता है और `mcp__<server>__<tool>` नाम रजिस्टर करता है। यह प्लगइन उन्हें कभी नहीं बदलता — यह उनके ऊपर की **अनुभव परत** है:
 
 ```text
                     ┌────────────────────────────────────────────┐
  profile            │  cordis.yml / cordis.patch.yml             │
- composition        │   - id: mcp-github                          │
- (one row per       │     name: '@deepseek-ai/dsh-mcp-client'     │
-  server, hand-     │     config: { serverName, transport, … }    │
-  written)          │   - id: mcp-panel                           │
+ composition        │   - id: mcp                                 │
+ (manager row or    │     name: '@deepseek-ai/dsh-mcp-manager'    │
+  legacy rows)      │     config: { servers: { … } }              │
+                    │   - id: mcp-github (legacy fallback)        │
+                    │     name: '@deepseek-ai/dsh-mcp-client'     │
+                    │     config: { serverName, transport, … }    │
+                    │   - id: mcp-panel                           │
                     │     name: dsh-mcp-panel   ◄── this plugin   │
                     └───────────────┬────────────────────────────┘
                                     │
@@ -173,30 +181,30 @@ Unknown MCP server "nope" (configured: github)
         │                                                        │
    ┌────▼──────────────┐        ┌───────────────────────────┐    │
    │ @deepseek-ai/dsh- │        │ dsh-mcp-panel (console)   │    │
-   │ mcp-client        │        │                           │    │
+   │ mcp-manager/client│        │                           │    │
    │ • transport       │        │ • /mcp command            │    │
-   │ • tool sync       │        │ • Settings → Plugins →    │    │
-   │ • mcp__* tools    │◄──────►│   MCP tab: CRUD, trial    │    │
-   │ • mcp/status seam │ status │ • health diagnostics      │    │
+   │ • tool sync       │        │ • Plugins → MCP tab:      │    │
+   │ • mcp__* tools    │◄──────►│   CRUD, OAuth, trial      │    │
+   │ • lifecycle/oauth │ status │ • health diagnostics      │    │
    └───────────────────┘        │ • probes, capabilities    │    │
                                 └───────────────────────────┘    │
 ```
 
-डेटा-स्रोत प्राथमिकता: आधिकारिक MCP manager (`ctx.mcpManager`, जिसमें `config.servers` और प्लगइन रजिस्ट्रेशन शामिल हैं) → स्वतंत्र `@deepseek-ai/dsh-mcp-client` पंक्तियाँ (पुरानी प्रोफ़ाइल के लिए फ़ॉलबैक; उनकी स्थिति `mcp/status` seam — इवेंट + `mcpStatus` क्वेरी सेवा, फ़ीचर-डिटेक्टेड — से आती है)। खाली स्थिति «कुछ भी कॉन्फ़िगर नहीं» और «manager संयोजित है पर यह पैनल उसकी सर्वर API नहीं पढ़ सकता» में अंतर करती है। टूल रजिस्ट्री और loader अभी भी टूल सूची व कॉन्फ़िगरेशन तथ्य देते हैं। कंसोल **लिखता** केवल profile की patch परत में है — केवल-जोड़ने वाला, अनुमोदन-आधारित, हमेशा बैकअप सहित। ट्रांसपोर्ट, OAuth और प्रोटोकॉल पूरी तरह अछूते रहते हैं।
+डेटा-स्रोत प्राथमिकता: आधिकारिक MCP manager (`ctx.mcpManager`, `config.servers` और प्लगइन रजिस्ट्रेशन सहित, लाइव स्थिति `mcp-manager/status` और `watch` स्ट्रीम से) → स्वतंत्र `@deepseek-ai/dsh-mcp-client` पंक्तियाँ (पुरानी प्रोफ़ाइल के लिए फ़ॉलबैक; उनकी स्थिति फ़ीचर-डिटेक्टेड `mcp/status` observability seam — event + `mcpStatus` क्वेरी सेवा — से आती है)। खाली स्थिति «कोई सर्वर कॉन्फ़िगर नहीं» और «manager संयोजित है पर यह पैनल उसकी सर्वर API नहीं पढ़ सकता» में अंतर करती है। टूल रजिस्ट्री और loader अभी भी टूल सूची और कॉन्फ़िगरेशन तथ्य देते हैं। manager प्रविष्टि लेखन आधिकारिक Settings सेवा के `config.servers` से होता है; पुरानी client-पंक्ति लेखन profile patch परत में पहुँचता है। सभी लेखन डिफ़ॉल्ट रूप से बंद हैं और सक्षम होने पर भी owner-only, एक-बार उपयोग वाले preview token सहित रहते हैं; पुरानी पंक्तियों में सहमति गेट, बैकअप और सत्यापन भी बना रहता है। ट्रांसपोर्ट और प्रोटोकॉल अछूते रहते हैं।
 
 ### कंसोल बनाम हाथ से लिखा cordis.yml
 
 | | हाथ से लिखा cordis.yml | dsh-mcp-panel कंसोल |
 |---|---|---|
-| सर्वर जोड़ें | YAML बदलें, इंडेंट/कोट्स का ध्यान रखें | फ़ॉर्म → patch फ़्रैगमेंट → **कॉपी** या **लिखें** (अनुमोदन + स्वचालित बैकअप) |
-| सर्वर बदलें | YAML बदलें, रीस्टार्ट/हॉट-रीलोड | फ़ॉर्म लाइव पंक्ति से भरा; बिना बदले सीक्रेट host पर मूल मान रखते हैं |
-| सर्वर हटाएँ | पंक्ति मिटाएँ | `- id:` + `disabled: true` ओवरराइड (patch शब्दावली में remove नहीं है) — कभी भी फिर सक्षम करें |
-| स्थिति देखें | लॉग पढ़ें | बैज + पुनःकनेक्शन + अंतिम त्रुटि, `mcp/status` seam से लाइव |
+| सर्वर जोड़ें | YAML बदलें, इंडेंट/कोट्स का ध्यान रखें | manager: Settings `config.servers` लिखता है; पुरानी: patch फ़्रैगमेंट → **कॉपी** या **लिखें** (डिफ़ॉल्ट बंद; सक्षम होने पर: token-बद्ध, सहमति-गेट, स्वचालित बैकअप) |
+| सर्वर बदलें | YAML बदलें, रीस्टार्ट/हॉट-रीलोड | manager: फ़ॉर्म आधिकारिक Settings से लिखता है, छुए गए सीक्रेट सुरक्षित रहते हैं; पुरानी: patch फ़्रैगमेंट/id-लक्षित ओवरराइड |
+| सर्वर हटाएँ | पंक्ति मिटाएँ | manager: `config.servers` से वास्तविक हटाना; पुरानी: `- id:` + `disabled: true` ओवरराइड (कभी भी फिर सक्षम करें) |
+| स्थिति देखें | लॉग पढ़ें | बैज + प्रतीक्षा/विफलता के कारण + पुनःकनेक्शन + अंतिम त्रुटि + सीमित इतिहास, लाइव manager स्ट्रीम |
 | टूल आज़माएँ | मॉडल से कॉल करवाएँ | परीक्षण कंसोल → आधिकारिक `ctx.tools.execute()` पाइपलाइन (अनुमति और अनुमोदन लागू) |
 | विफलता जाँचें | लॉग में grep | `/mcp <server> health` व्युत्पन्न स्व-उपचार सुझावों के साथ |
-| गलती | हाथ से रिवर्ट | हर लेखन केवल-जोड़ने वाला है और समय-चिह्नित बैकअप छोड़ता है |
+| गलती | हाथ से रिवर्ट | manager लेखन Settings revision conflict जाँच का उपयोग करते हैं; पुराने लेखन समय-चिह्नित बैकअप के साथ जोड़ते हैं और सत्यापन विफल होने पर वापस लौटाते हैं |
 
-कंसोल का आउटपुट ही `cordis.patch.yml` की शब्दावली है — वही पंक्तियाँ जो आप हाथ से लिखते, अब उत्पन्न, पूर्वावलोकित और सुरक्षित रूप से लागू।
+manager का पथ आधिकारिक Settings सेवा है; पुराना आउटपुट वही `cordis.patch.yml` शब्दावली रहता है जो आप हाथ से लिखते — अब उत्पन्न, पूर्वावलोकित और सुरक्षित रूप से लागू।
 
 ## कॉन्फ़िगरेशन
 
@@ -209,8 +217,8 @@ Unknown MCP server "nope" (configured: github)
 | `probeEnabled` | `true` | `mcp_probe` पृष्ठभूमि-कार्य टूल रजिस्टर करें (परिणाम केवल पैनल में) |
 | `probeTimeoutMs` | `10000` | प्रति जाँच टाइमआउट (ms) |
 | `outputLanguage` | `en` | `/mcp` आउटपुट भाषा: `en \| zh \| es \| pt \| hi` |
-| `writeEnabled` | `false` | मास्टर स्विच: `true` स्पष्ट रूप से सेट होने तक लेखन बंद रहता है (कॉपी हमेशा काम करती है) |
-| `allowUnattendedWrites` | `false` | बिना चल रहे agent के सेटिंग्स पेज से लेखन की अनुमति; `true` उस पेज के सभी कोड पर भरोसा करता है |
+| `writeEnabled` | `false` | मास्टर स्विच: manager Settings लेखन, पुराने patch लेखन, OAuth start/sign-out और credential संग्रहण सभी स्पष्ट रूप से `true` सेट होने तक बंद रहते हैं (केवल-पढ़ने वाली स्थिति और पुराने फ़्रैगमेंट की कॉपी हमेशा काम करती हैं) |
+| `allowUnattendedWrites` | `false` | बिना चल रहे agent के सेटिंग्स-पेज लेखन की अनुमति; `true` उस पेज के हर कोड पथ पर भरोसा करता है |
 | `writeVerifyEnabled` | `true` | सफलता बताने से पहले हर लेखन को loader के पुनः-लागू स्थिति के विरुद्ध पुनः-सत्यापित करें |
 | `backupCount` | `5` | प्रति लेखन रखे जाने वाले `cordis.patch.yml` बैकअप |
 
@@ -226,11 +234,11 @@ Unknown MCP server "nope" (configured: github)
 | `outputLanguage` | `en` | `/mcp` आउटपुट भाषा: `en \| zh \| es \| pt \| hi` |
 | `passiveProbeEnabled` | `false` | streamable-http सर्वर को समय-समय पर जाँचें |
 | `passiveProbeIntervalMs` | `60000` | निष्क्रिय जाँच अंतराल (ms) |
-| `trialEnabled` | `true` | टूल परीक्षण कंसोल (सेटिंग्स टैब + `/mcp call`) |
+| `trialEnabled` | `true` | टूल परीक्षण कंसोल (प्लगइन्स टैब + `/mcp call`) |
 | `trialTimeoutMs` | `120000` | प्रति परीक्षण कॉल पैनल-पक्ष समय-सीमा (ms) |
 | `trialMaxResultChars` | `60000` | परीक्षण परिणाम पेलोड की सीमा (अक्षर) |
-| `writeEnabled` | `false` | मास्टर स्विच: `true` स्पष्ट रूप से सेट होने तक लेखन बंद रहता है (कॉपी हमेशा काम करती है) |
-| `allowUnattendedWrites` | `false` | बिना चल रहे agent के सेटिंग्स पेज से लेखन की अनुमति; `true` उस पेज के सभी कोड पर भरोसा करता है |
+| `writeEnabled` | `false` | मास्टर स्विच: manager Settings लेखन, पुराने patch लेखन, OAuth start/sign-out और credential संग्रहण सभी स्पष्ट रूप से `true` सेट होने तक बंद रहते हैं (केवल-पढ़ने वाली स्थिति और पुराने फ़्रैगमेंट की कॉपी हमेशा काम करती हैं) |
+| `allowUnattendedWrites` | `false` | बिना चल रहे agent के सेटिंग्स-पेज लेखन की अनुमति; `true` उस पेज के हर कोड पथ पर भरोसा करता है |
 | `writeVerifyEnabled` | `true` | सफलता बताने से पहले हर लेखन को loader के पुनः-लागू स्थिति के विरुद्ध पुनः-सत्यापित करें |
 | `writeVerifyTimeoutMs` | `3000` | लेखन सत्यापन के लिए पोलिंग बजट (ms) |
 | `backupCount` | `5` | प्रति लेखन रखे जाने वाले `cordis.patch.yml` बैकअप |
@@ -256,59 +264,61 @@ profile patch में ओवरराइड उदाहरण:
 <details>
 <summary>क्या कनेक्शन स्थिति लाइव है? कुछ अवलोकित न होने पर क्या दिखता है?</summary>
 
-स्थिति आधिकारिक क्लाइंट के `mcp/status` seam से आती है (upstream में अभी प्रकाशित नहीं; फ़ीचर-डिटेक्टेड)। upstream अवलोकन के बिना कनेक्शन फ़ील्ड `unknown` / `—` दिखाते हैं और `statusSource: 'derived'` अंकित करते हैं; exit code और stderr पूँछ क्लाइंट के खुलने तक *upstream समर्थन लंबित* अंकित रहते हैं। कंसोल कभी कनेक्शन स्थिति नकली नहीं बनाता: अन-अवलोकनीय फ़ील्ड `unknown` / `-1` / `—` ही दिखते हैं।
+0.3 मानक प्रोफ़ाइल पर, स्थिति आधिकारिक manager के `mcp-manager/status` इवेंट और `ctx.mcpManager.watch` लाइव स्ट्रीम से आती है; पैनल connecting/connected/waiting-credentials/waiting-authorization/failed/disabled चरण, प्रतीक्षा कारण, OAuth स्थिति, पुनःकनेक्शन संख्या और अंतिम त्रुटि दिखाता है। केवल manager रहित पुरानी प्रोफ़ाइलें फ़ीचर-डिटेक्टेड `mcp/status` seam पर लौटती हैं। अन-अवलोकित कनेक्शन फ़ील्ड `unknown` / `—` पढ़ते हैं; exit code और stderr पूँछ upstream द्वारा उजागर होने तक *upstream समर्थन लंबित* अंकित रहती हैं।
 
 </details>
 
 <details>
 <summary>क्या कंसोल मेरा cordis.patch.yml बदलता है? लेखन गलत हो जाए तो?</summary>
 
-यह फ़ाइल कभी नहीं बदलता। लेखन उत्पन्न केवल-जोड़ने वाले फ़्रैगमेंट हैं और **डिफ़ॉल्ट रूप से बंद** हैं (`writeEnabled: false`): profile patch एक stdio `command` जोड़ सकता है जिसे host चलाता है, इसलिए लेखन चालू करना कोड निष्पादन की अनुमति देने जैसा है। चालू करने पर भी सेटिंग्स पेज से लेखन (कोई चल रहा agent नहीं) के लिए `allowUnattendedWrites: true` आवश्यक है; चल रहे agent के साथ लेखन `ctx.approval.request` से जाना चाहिए और केवल `allowed-once` आगे बढ़ता है। `previewPatch` का एकल-उपयोग token (5 मिनट TTL, एकल उपयोग, जोड़ने से पहले संरचित ऑडिट) पूर्वावलोकन को उसी फ़्रैगमेंट से बाँधता है, पर **मानवीय पुष्टि का प्रमाण नहीं** है — जो कोड preview कर सकता है वह token भी ले सकता है। हर लेखन नवीनतम `backupCount` बैकअप रखता है और सफलता बताने से पहले loader के पुनः-लागू स्थिति के विरुद्ध पुनः-सत्यापित होता है। यदि loader ने इसे लागू नहीं किया (जैसे `$DSH_HOME/cordis.patch.yml` से डाली गई पंक्ति, जहाँ profile-परत patch नहीं पहुँचता), तो कंसोल इस लेखन का बैकअप बहाल करता है और ईमानदारी से विफलता बताता है। फ़्रैगमेंट हमेशा कॉपी योग्य रहते हैं।
+manager प्रविष्टियाँ आधिकारिक Settings सेवा (`config.servers`) से लिखी जाती हैं, YAML सीधे बदलकर नहीं, और वे भी **डिफ़ॉल्ट रूप से बंद** हैं (`writeEnabled: false`)। `allowUnattendedWrites: false` के साथ, बिना चल रहे agent के प्लगइन्स-पेज से लेखन को अनुमोदन चाहिए। पुरानी `@deepseek-ai/dsh-mcp-client` पंक्तियों का लेखन केवल-जोड़ने वाले फ़्रैगमेंट ही रहता है: profile patch एक stdio `command` जोड़ सकता है जिसे host चलाता है, इसलिए लेखन सक्षम करना व्यावहारिक रूप से कोड निष्पादन की अनुमति देता है, और चल रहे agent के साथ लेखन `ctx.approval.request` से गुज़रना चाहिए और केवल `allowed-once` आगे बढ़ता है। दोनों पथ एक-बार उपयोग वाले preview token का उपयोग करते हैं जो क्रिया और revision/TTL से बँधे होते हैं, पर token **मानवीय पुष्टि का प्रमाण नहीं** है — जो भी कोड preview कर सकता है, वह token भी प्राप्त कर सकता है। पुराने लेखन नवीनतम `backupCount` बैकअप रखते हैं और loader के पुनः-लागू स्थिति के विरुद्ध पुनः-सत्यापित होते हैं; यदि loader ने इस लेखन को लागू नहीं किया, तो कंसोल बैकअप बहाल करता है और विफलता बताता है। manager लेखन Settings revision conflict जाँच और आधिकारिक सेवा सत्यापन पर निर्भर करते हैं। फ़्रैगमेंट हमेशा कॉपी योग्य रहते हैं।
 
 </details>
 
 <details>
 <summary>क्या पैनल सामग्री मॉडल संदर्भ में जाती है? सीक्रेट या header लीक हो सकते हैं?</summary>
 
-नहीं। पैनल सामग्री (स्टेटस कार्ड, CRUD, परीक्षण कंसोल, Resources ब्राउज़र) केवल सेटिंग्स पेज में दिखती है और कभी मॉडल संदर्भ में नहीं जाती; केवल `/mcp` आउटपुट मॉडल-पठनीय है और सत्र लॉग से पुनर्निर्माण योग्य है। रेंडर से पहले URL क्वेरी क्रेडेंशियल, userinfo पासवर्ड, header मान, bearer token और JWT रीडैक्ट होते हैं; कॉन्फ़िगर किए गए `headers` कभी किसी स्नैपशॉट में नहीं जाते, और env/header के **मान** कभी host नहीं छोड़ते (एडिटर केवल कुंजियाँ देखता है)।
+नहीं। पैनल सामग्री (स्टेटस कार्ड, CRUD, परीक्षण कंसोल, Resources ब्राउज़र) केवल प्लगइन्स पेज में दिखती है और कभी मॉडल संदर्भ में नहीं जाती; केवल `/mcp` आउटपुट मॉडल-पठनीय है और सत्र लॉग से पुनर्निर्माण योग्य है। रेंडर से पहले URL क्वेरी क्रेडेंशियल, userinfo पासवर्ड, header मान, bearer token और JWT रीडैक्ट होते हैं; कॉन्फ़िगर किए गए `headers` और env/header के **मान** कभी किसी स्नैपशॉट में नहीं आते (एडिटर केवल कुंजियाँ देखता है)। credential संग्रहीत करने पर मान केवल Host की आधिकारिक credentials सेवा को भेजा जाता है, और UI फिर केवल रेफ़रेंस का नाम दिखाता है। manager लेखन पूर्वावलोकन भी सुरक्षित मानों को `***` के रूप में दिखाते हैं।
 
 </details>
 
 <details>
 <summary>आधिकारिक mcp-client से इसका क्या संबंध है? क्या यह उसे बदलता या बाधित करता है?</summary>
 
-यह उसे नहीं बदलता। `@deepseek-ai/dsh-mcp-client` एकमात्र ब्रिज है: प्रति MCP सर्वर एक इंस्टेंस, एक `cordis.yml` / `cordis.patch.yml` पंक्ति, जो ट्रांसपोर्ट, OAuth और प्रोटोकॉल की मालिक है। यह प्लगइन केवल स्टेटस seam, टूल रजिस्ट्री और loader पढ़ता है; इसका लेखन केवल profile की patch परत में जाता है, यह कोई prompt अनुभाग रजिस्टर नहीं करता, और ट्रांसपोर्ट, OAuth और प्रोटोकॉल पूरी तरह अछूते रहते हैं।
+यह उन्हें नहीं बदलता। आधिकारिक manager/client ब्रिज, कनेक्शन जीवनचक्र, टूल रजिस्ट्रेशन, OAuth और प्रोटोकॉल के स्वामी हैं। यह प्लगइन उनकी स्थिति, टूल रजिस्ट्री और loader पढ़ता है; आधिकारिक Settings के ज़रिए manager `config.servers` संपादित करता है, आधिकारिक manager की OAuth/restart API कॉल करता है, और patch फ़्रैगमेंट केवल पुरानी पंक्तियों के लिए लिखता है। यह कोई prompt अनुभाग रजिस्टर नहीं करता और अपना कोई ट्रांसपोर्ट, OAuth फ़्लो या MCP प्रोटोकॉल लागू नहीं करता।
 
 </details>
 
 ## सुरक्षा सीमाएँ
 
-- **ब्रिज ब्रिज ही रहता है।** ट्रांसपोर्ट, OAuth या प्रोटोकॉल में कोई बदलाव नहीं; प्रति सर्वर एक mcp-client पंक्ति, बिल्कुल हाथ से लिखे जैसी।
-- **कोई नकली स्थिति नहीं।** upstream अवलोकन के बिना कनेक्शन फ़ील्ड `unknown` / `—` दिखाते हैं और `statusSource: 'derived'` अंकित करते हैं; exit code और stderr पूँछ कभी गढ़े नहीं जाते।
-- **लेखन डिफ़ॉल्ट रूप से बंद, दो-चरण बंधन और बैकअप सहित।** कंसोल `cordis.patch.yml` कभी नहीं बदलता: उत्पन्न क्रियाएँ जोड़ता है, नवीनतम `backupCount` बैकअप रखता है, और सफलता बताने से पहले हर लेखन को loader के पुनः-लागू स्थिति के विरुद्ध पुनः-सत्यापित करता है; loader द्वारा लागू न होने पर इस लेखन का बैकअप बहाल करता है (छोड़ा गया patch कभी सफलता के रूप में नहीं पढ़ा जाता)।
-- **लेखन पथ का भरोसा मॉडल।** `writeEnabled` (डिफ़ॉल्ट `false`) मास्टर स्विच है; profile patch एक stdio `command` जोड़ सकता है जिसे host चलाता है, इसलिए इसे चालू करना कोड निष्पादन की अनुमति देना है। `allowUnattendedWrites` (डिफ़ॉल्ट `false`) केवल तय करता है कि सेटिंग्स पेज **बिना चल रहे agent** के लिख सकता है या नहीं; चल रहे agent के साथ लेखन `ctx.approval.request` से जाना चाहिए और केवल `allowed-once` आगे बढ़ता है — कॉलर के किसी "confirmed" दावे पर भरोसा नहीं। `previewPatch` का एकल-उपयोग token (**RAW** फ़्रैगमेंट से बद्ध, 5 मिनट TTL, एकल उपयोग, जोड़ने से पहले ऑडिट) केवल यह गारंटी देता है कि preview और write एक ही समीक्षित क्रिया हैं; यह **मानवीय पुष्टि का प्रमाण नहीं** है।
+- **ब्रिज ब्रिज ही रहता है।** ट्रांसपोर्ट, MCP प्रोटोकॉल और OAuth फ़्लो आधिकारिक manager/client में ही रहते हैं; यह प्लगइन केवल manager की OAuth API के ज़रिए शुरू/रद्द/sign-out करता है।
+- **कोई नकली स्थिति नहीं।** upstream अवलोकन के बिना कनेक्शन फ़ील्ड `unknown` / `—` दिखाते हैं; exit code और stderr पूँछ कभी गढ़े नहीं जाते।
+- **लेखन डिफ़ॉल्ट रूप से बंद, दो-चरण बंधन और विफलता पर निदान योग्य।** manager लेखन revision conflict जाँच और आधिकारिक सत्यापन के साथ आधिकारिक Settings (`config.servers`) से होते हैं। पुराने लेखन उत्पन्न क्रियाएँ जोड़ते हैं, नवीनतम `backupCount` बैकअप रखते हैं, और सफलता बताने से पहले loader के विरुद्ध पुनः-सत्यापित होते हैं; छोड़ा गया patch कभी सफलता के रूप में नहीं पढ़ा जाता।
+- **लेखन पथ का भरोसा मॉडल।** `writeEnabled` (डिफ़ॉल्ट `false`) manager Settings लेखन, पुराने लेखन, OAuth start/sign-out और credential संग्रहण को नियंत्रित करता है। `allowUnattendedWrites` (डिफ़ॉल्ट `false`) तय करता है कि प्लगइन्स पेज **बिना चल रहे agent** के लिख सकता है या नहीं; चल रहे agent के साथ लेखन `ctx.approval.request` से गुज़रना चाहिए और केवल `allowed-once` आगे बढ़ता है — कॉलर द्वारा घोषित कोई भी "confirmed" फ़्लैग विश्वसनीय नहीं है। एक-बार उपयोग वाले preview token गारंटी देते हैं कि preview और write एक ही समीक्षित क्रिया है; वे **मानवीय पुष्टि का प्रमाण नहीं** हैं।
 - **कोई prompt इंजेक्शन नहीं।** पैनल **कोई prompt अनुभाग** रजिस्टर नहीं करता; मॉडल को दिखने वाला इसका एकमात्र पाठ दो टूल/कमांड विवरण हैं।
 
 ## अनुमतियाँ और डेटा
 
 - **अनुमतियाँ**: `dshWorkshop` manifest `network:outbound` और `native-code:none` घोषित करता है।
-- **डेटा**: पैनल केवल-पढ़ने वाला है; यह केवल केवल-जोड़ने वाले `cordis.patch.yml` फ़्रैगमेंट लिखता है (डिफ़ॉल्ट रूप से बंद, चालू करने पर सहमति-आधारित, पहले बैकअप, विफलता पर वापसी)। URL क्वेरी क्रेडेंशियल, userinfo पासवर्ड, header मान, bearer token और JWT रेंडर से पहले रीडैक्ट होते हैं; कॉन्फ़िगर किए गए `headers` कभी किसी स्नैपशॉट में नहीं जाते, और env/header के **मान** कभी host नहीं छोड़ते (एडिटर केवल कुंजियाँ देखता है; पूर्वावलोकन में सुरक्षित मान `***` दिखते हैं)।
+- **डेटा**: स्नैपशॉट कभी कॉन्फ़िग मान नहीं रखते। manager प्रविष्टियाँ आधिकारिक Settings से लिखती हैं और पुरानी पंक्तियाँ केवल-जोड़ने वाले patch लिखती हैं (दोनों डिफ़ॉल्ट रूप से बंद)। credential मान केवल आधिकारिक credentials सेवा को जाते हैं; स्नैपशॉट, पूर्वावलोकन और त्रुटियाँ केवल रेफ़रेंस नाम या `***` दिखाती हैं। URL क्वेरी क्रेडेंशियल, userinfo पासवर्ड, header मान, bearer token और JWT रेंडर से पहले रीडैक्ट होते हैं।
 
 ## ज्ञात सीमाएँ
 
 - **prompt टेम्पलेट और resource सदस्यताएँ** upstream समर्थन के लिए लंबित हैं — आधिकारिक क्लाइंट टूल और resources ब्रिज करता है, पर prompts या सदस्यताएँ नहीं।
 - **exit code / stderr पूँछ** क्लाइंट के खुलने तक *upstream समर्थन लंबित* अंकित रहती हैं।
-- **केवल-पढ़ने वाला पैनल** — कंसोल कभी कनेक्शन स्थिति नकली नहीं बनाता; अन-अवलोकनीय फ़ील्ड `unknown` / `-1` / `—` दिखते हैं।
-- **लेखन सत्यापित होते हैं, गारंटी नहीं** — कंसोल हर लेखन को loader के पुनः-लागू स्थिति के विरुद्ध पुनः-सत्यापित करता है और जब loader ने उसे लागू नहीं किया (जैसे `$DSH_HOME/cordis.patch.yml` से डाली गई पंक्ति, जहाँ profile-परत patch नहीं पहुँचता) तो इस लेखन का बैकअप बहाल करके वापसी का परिणाम बताता है।
+- **manager-स्वामित्व वाली पंक्तियाँ और रजिस्ट्रेशन केवल-पढ़ने योग्य** — `config.servers` प्रविष्टियाँ संपादन योग्य हैं; manager की सर्वर पंक्तियाँ और प्लगइन रजिस्ट्रेशन अपनी-अपनी परतों के स्वामित्व में रहते हैं।
+- **रजिस्ट्रेशन-समय टूल allow/deny नीति** — host/ऊपरी नीति परत के पास ही रहती है; यह पैनल टूल रजिस्ट्री को लपेटता नहीं और आधिकारिक ब्रिज के दृश्य टूल सेट को नहीं बदलता।
+- **कनेक्शन निदान सीमित** — कंसोल कभी कनेक्शन स्थिति नकली नहीं बनाता; अन-अवलोकनीय फ़ील्ड `unknown` / `-1` / `—` दिखते हैं; exit code/stderr पूँछ upstream द्वारा उजागर होने की प्रतीक्षा में हैं।
+- **लेखन सत्यापित होते हैं, गारंटी नहीं** — कंसोल हर पुराने लेखन को loader के पुनः-लागू स्थिति के विरुद्ध पुनः-सत्यापित करता है और जब उसे लागू नहीं किया गया तो इस लेखन का बैकअप बहाल करता है।
 
 ## संगतता
 
 | सतह | स्थिति |
 |---|---|
-| Harness | DeepSeek Harness `dsh-v0.3.0-rc.1` (2026-12-12 को सत्यापित): `engines.dsh >=0.2.2-0 <0.4.0-0`; P0 संगतता पथों के लिए रिग्रेशन टेस्ट हैं। |
+| Harness | DeepSeek Harness `dsh-v0.3.0-rc.2` (2026-12-15 को सत्यापित): `engines.dsh >=0.2.2-0 <0.4.0-0`; manager पथ यूनिट-टेस्टेड हैं और 0.2 संगतता पथ बने हुए हैं। |
 | Node | `^24.22.3 \|\| >=26.13.1` |
 | प्लेटफ़ॉर्म | Web GUI (दोहरी सतह: host + ब्राउज़र) |
-| मॉडल | कोई भी (पैनल केवल-पढ़ने वाला है; केवल `/mcp` आउटपुट मॉडल-पठनीय है) |
+| मॉडल | कोई भी (पैनल सामग्री मॉडल संदर्भ नहीं है; केवल `/mcp` आउटपुट मॉडल-पठनीय है) |
 
 ## Resources और Prompts
 
@@ -331,10 +341,12 @@ MCP **prompt टेम्पलेट** और **resource सदस्यता�
 ```sh
 pnpm run typecheck && pnpm run typecheck:ci && pnpm test && pnpm run build && pnpm run verify:self-contained && pnpm run verify:artifacts && pnpm pack
 pnpm run check:readmes
-node scripts/verify-headless.mjs
+# real-web-profile smoke: pre-seed DSH_VERIFY_HOME with the packed plugin first
+DSH_VERIFY_HOME=<seeded-home> DSH_INSTALL_ANCHOR=<harness>/apps/cli/package.json \
+  DSH_VERIFY_MANAGER_SMOKE=1 node scripts/verify-headless.mjs
 ```
 
-`pnpm run typecheck` tsconfig `paths` के ज़रिए स्थानीय harness checkout के ताज़ा टाइप फ़ेस हल करता है, जबकि `typecheck:ci` npm-प्रकाशित `0.1.7-rc.2` फ़ेस हल करता है; दोनों हरे रहने चाहिए। `scripts/verify-headless.mjs` असली web profile बूट करता है और `/mcp` का सटीक आउटपुट छापता है। रिलीज़: `node scripts/release.mjs <x.y.z>` पूरा गेट चलाता है, कमिट करता है और स्थानीय रूप से `v<x.y.z>` टैग करता है (कभी पुश नहीं)।
+`pnpm run typecheck` tsconfig `paths` के ज़रिए स्थानीय harness checkout के ताज़ा टाइप फ़ेस हल करता है, जबकि `typecheck:ci` npm-प्रकाशित `0.3.0-rc.2` फ़ेस हल करता है; दोनों हरे रहने चाहिए। `scripts/verify-headless.mjs` असली web profile बूट करता है और `/mcp` का सटीक आउटपुट छापता है। रिलीज़: `node scripts/release.mjs <x.y.z>` पूरा गेट चलाता है, कमिट करता है और स्थानीय रूप से `v<x.y.z>` टैग करता है (कभी पुश नहीं)।
 
 README की छवियाँ [`scripts/gen-readme-assets.py`](scripts/gen-readme-assets.py) से प्रोग्रामेटिक रूप से बनती हैं (Pillow hero बनाता है, SVG संरचना हाथ से लिखी जाती है): hero `docs/assets/dsh-mcp-panel-hero-{zh,en}-{light,dark}.webp` लिखता है, संरचना चित्र `docs/assets/dsh-mcp-panel-flow-v5-{light,dark}.svg` लिखता है, और इसे सुरक्षित रूप से दोबारा चलाया जा सकता है। 2026-12-13 से hero वास्तविक स्क्रीनशॉट है, [`docs/assets/dsh-mcp-panel-hero-real.png`](docs/assets/dsh-mcp-panel-hero-real.png) (DSH Web GUI 0.3.0-rc.1, 1440×900); 2026-12-13 से demo एनिमेशन भी वास्तविक UI कैप्चर है, [`docs/assets/dsh-mcp-panel-demo-real.gif`](docs/assets/dsh-mcp-panel-demo-real.gif) (वही कैप्चर, 960×540, 10 fps, 25 फ़्रेम), और पुराने दोहरे-थीम वाले hero webp तथा पिछला सिंथेटिक demo illustrative mockup के रूप में सुरक्षित हैं।
 

@@ -1,18 +1,18 @@
 <div align="center">
 
-<a href="https://raw.githubusercontent.com/PerryLink/dsh-mcp-panel/main/docs/assets/dsh-mcp-panel-hero-real.png"><img src="https://raw.githubusercontent.com/PerryLink/dsh-mcp-panel/main/docs/assets/dsh-mcp-panel-hero-real.png" width="100%" alt="Captura real do dsh-mcp-panel: Ajustes -> Plugins -> MCP no DSH Web GUI — o servidor c2-demo Connected com 2 Tools; expandido mostra Source: MCP manager, os campos de status, o alvo stdio, o aviso somente-leitura e o inventário de ferramentas"></a>
+<a href="https://raw.githubusercontent.com/PerryLink/dsh-mcp-panel/main/docs/assets/dsh-mcp-panel-hero-real.png"><img src="https://raw.githubusercontent.com/PerryLink/dsh-mcp-panel/main/docs/assets/dsh-mcp-panel-hero-real.png" width="100%" alt="Captura real do dsh-mcp-panel: Plugins -> MCP no DSH Web GUI — o servidor c2-demo Connected com 2 Tools; expandido mostra Source: MCP manager, os campos de status, o alvo stdio, e o inventário de ferramentas"></a>
 
-*Captura real (2026-12-13, DSH Web GUI 1440×900): renderizada pelo dsh-mcp-panel real, com o servidor fornecido pelo MCP manager oficial e listado aqui somente-leitura. O hero ilustrativo de tema duplo anterior é mantido em `docs/assets/dsh-mcp-panel-hero-{zh,en}-{light,dark}.webp`.*
+*Captura real (2026-12-13, DSH Web GUI 1440×900): renderizada pelo dsh-mcp-panel real, com o servidor fornecido pelo MCP manager oficial. O hero ilustrativo de tema duplo anterior é mantido em `docs/assets/dsh-mcp-panel-hero-{zh,en}-{light,dark}.webp`.*
 
 # dsh-mcp-panel
 
-Versão atual `0.6.46`.
+Versão atual `0.7.0`.
 
-**Adicione, edite, remova e teste servidores MCP em uma única página de ajustes: status honesto e escritas reversíveis.**
+**Inspecione, gerencie e teste servidores MCP em uma única página de Plugins — status ao vivo, gravações via Configurações oficiais, OAuth e diagnósticos honestos.**
 
-O console de gestão do cliente MCP oficial do DeepSeek Harness: gerencie servidores em **Ajustes → Plugins → MCP** em vez de escrever YAML à mão.
+O console de gestão do cliente MCP oficial do DeepSeek Harness: inspecione o status ao vivo, gerencie servidores em **Plugins → MCP**, cuide do OAuth e teste ferramentas em vez de escrever YAML à mão.
 
-Última verificação: DeepSeek Harness `dsh-v0.3.0-rc.1` (2026-12-12).
+Última verificação: DeepSeek Harness `dsh-v0.3.0-rc.2` (2026-12-15).
 
 [Instalar](#instalação-em-três-passos) · [Configuração](#configuração) · [FAQ](#faq) · [简体中文](README.md) · [English](README-en.md) · [Español](README-es.md) · [Português](README-pt.md) · [हिन्दी](README-hi.md)
 
@@ -39,18 +39,14 @@ dsh plugin --profile <name> add dsh-mcp-panel
 
 ## O que é
 
-O cliente MCP oficial é a ponte: uma linha de `@deepseek-ai/dsh-mcp-client` por servidor MCP, que conecta o transporte, sincroniza as ferramentas e registra os nomes `mcp__<servidor>__<ferramenta>`. O perfil web/SDK padrão da linha 0.3 entrega a frota ao `@deepseek-ai/dsh-mcp-manager` oficial (`config.servers` mais registros de plugins), então o `dsh-mcp-panel` lê primeiro as linhas e o status de `ctx.mcpManager` e só recorre a linhas independentes de `dsh-mcp-client` em perfis antigos sem manager; o registro de ferramentas e o loader continuam fornecendo o inventário e os fatos de configuração. O console renderiza as operações de adicionar/editar/remover como fragmentos de `cordis.patch.yml`, e grava apenas patches somente-anexar, com aprovação, backup e re-verificação contra o estado reaplicado pelo loader. Transporte, OAuth e protocolo permanecem intactos.
+O manager e o cliente MCP oficiais são a ponte: o manager da 0.3 mantém um conjunto `config.servers`, e cada entrada do manager ou linha independente de `@deepseek-ai/dsh-mcp-client` conecta o transporte, sincroniza ferramentas e registra os nomes `mcp__<server>__<tool>`. O `dsh-mcp-panel` é o console por cima — lê fatos de `ctx.mcpManager`, do registro de ferramentas e do loader, se inscreve em `mcp-manager/status` para transições ao vivo e edita entradas do manager pelo serviço oficial de **Configurações** (`config.servers`). Linhas legadas de cliente mantêm o fluxo de fragmentos de `cordis.patch.yml`. As gravações ficam **desligadas por padrão**; quando ativadas explicitamente, ainda passam por verificações de acesso restrito ao proprietário e tokens de prévia de uso único, enquanto as gravações de patch legadas mantêm ainda o portão de consentimento, backups, reverificação pelo loader e rollback. Transporte e protocolo MCP continuam com a implementação oficial.
 
-O painel é uma visão de runtime somente leitura: por servidor, transporte, destino, número de ferramentas, status de conexão, último erro e reconexões, além de diagnósticos de saúde, navegador de Resources e banco de testes de ferramentas. A única diferença para um `cordis.yml` escrito à mão é que a edição de YAML sujeita a erros vira formulários, prévias e aplicação segura.
+O painel é uma visão de runtime e de configuração: por servidor, transporte, destino, número de ferramentas, status de conexão, motivos de espera/falha, estado do OAuth, último erro, contagem de reconexões e histórico de conexão limitado, além de diagnósticos de saúde, navegador de Resources, console de teste de ferramentas ciente do schema, sondagem/reinício em lote, resumo de diagnósticos e auxiliar de templates de credencial. Entradas de configuração do manager são editáveis; linhas de servidor do manager e registros de plugins continuam sendo de responsabilidade de suas respectivas camadas.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/PerryLink/dsh-mcp-panel/main/docs/assets/dsh-mcp-panel-flow-v5-dark.svg">
-  <img src="https://raw.githubusercontent.com/PerryLink/dsh-mcp-panel/main/docs/assets/dsh-mcp-panel-flow-v5-light.svg" width="100%" alt="Estrutura do dsh-mcp-panel: o canal de leitura à esquerda coleta fatos do loader, do registro de ferramentas e do seam mcp/status, agrega e mascara tudo na fotografia servida a /mcp e à aba de ajustes; o canal de escrita à direita converte as operações do formulário em um fragmento somente-anexar após aprovação, backup, anexação e re-verificação do loader; a faixa superior devolve o patch aplicado pelo loader às linhas do mcp-client">
+  <img src="https://raw.githubusercontent.com/PerryLink/dsh-mcp-panel/main/docs/assets/dsh-mcp-panel-flow-v5-light.svg" width="100%" alt="Estrutura do dsh-mcp-panel: o canal de leitura à esquerda coleta fatos do loader, do registro de ferramentas e do status ao vivo do manager, agrega e mascara tudo na fotografia servida a /mcp e à página de Plugins; o canal de escrita usa o serviço oficial de Configurações para entradas do manager e um caminho de fragmento somente-anexar para linhas legadas de cliente; a faixa superior devolve a configuração aplicada pelo loader">
 </picture>
-
-![dsh-mcp-panel: animação real da UI (Plugins -> MCP na GUI web do DSH)](https://raw.githubusercontent.com/PerryLink/dsh-mcp-panel/main/docs/assets/dsh-mcp-panel-demo-real.gif)
-
-*Animação real da UI (não é um mockup nem sintética): captura da aba Plugins -> MCP da GUI web do DSH ao expandir o servidor `c2-demo` do MCP manager oficial, com `2 Tools`, o inventário de ferramentas e o aviso somente leitura (2026-12-13, 960×540, 10 fps, 7,7 s).*
 
 ## Instalação em três passos
 
@@ -77,12 +73,14 @@ O painel é uma visão de runtime somente leitura: por servidor, transporte, des
 
 3. **Abra o painel ou execute um comando**:
 
-   Abra **Ajustes → Plugins → MCP**, ou execute:
+   Abra **Plugins → MCP**, ou execute:
 
    ```text
    /mcp
    /mcp everything tools
    /mcp everything health
+   /mcp everything probe
+   /mcp everything restart
    /mcp everything call echo '{"message": "hi"}'
    ```
 
@@ -97,36 +95,45 @@ Todo plugin PerryLink está listado no mercado integrado do DSH Desktop: **Marke
 
 ## Capacidades principais
 
-`dsh-mcp-panel` é a camada de experiência sobre o cliente MCP oficial: uma visão de runtime somente leitura mais escritas de perfil seguras e reversíveis.
+`dsh-mcp-panel` é a camada de experiência sobre o cliente MCP oficial: status ao vivo do manager, gravações nativas de manager via Configurações, gravações legadas de patch reversíveis, ações de OAuth, templates de credencial e um console de teste ciente do schema.
 
-- **Comando `/mcp`** — uma linha por servidor: transporte, destino, número de ferramentas, status de conexão (do seam upstream; `unknown` quando não observado), último erro, reconexões — legível pelo modelo, reconstruível do log de sessão, cinco idiomas de saída.
-- **`/mcp <servidor> tools`** — nomes e descrições das ferramentas `mcp__*` visíveis para o modelo.
-- **`/mcp <servidor> health`** — sugestões de autorrecuperação derivadas (ENOENT → dependência faltante, ECONNREFUSED, timeouts, 401/403/404, DNS, rate limit, reconexão esgotada…); código de saída / stderr rotulados honestamente como *pendente de suporte upstream*.
-- **`/mcp <servidor> disable` / `enable`** — desliga ou religa uma linha de servidor sem editar o patch de perfil à mão.
-- **`/mcp <servidor> probe`** — uma sonda de conectividade Streamable HTTP para esse servidor (trabalho em segundo plano).
-- **`/mcp <servidor> call <tool> [json]`** — chamada de teste pelo **pipeline oficial de ferramentas** (`ctx.tools.execute()`); política de permissões pré-execução, aprovação, guards e pós-execução, tudo em vigor.
-- **Ajustes → Plugins → MCP** — cartões de status com badges, diagnósticos e sondas, mais o CRUD de servidores e o banco de testes de ferramentas.
-- **CRUD de servidores** — formulários de adicionar/editar/remover → `insert` para adicionar e substituições dirigidas por id (`- id:` + `name:` + `disabled:`/`config:`) para editar/remover → cópia para a área de transferência ou escrita com aprovação, backups automáticos e re-verificação contra o loader.
+- **Comando `/mcp`** — uma linha por servidor: transporte, destino, número de ferramentas, status de conexão (manager primeiro, com o seam legado `mcp/status` como reserva; `unknown` quando não observado), último erro, contagem de reconexões — legível pelo modelo, reconstruível do log de sessão, cinco idiomas de saída.
+- **`/mcp <server> tools`** — nomes e descrições das ferramentas `mcp__*` visíveis para o modelo.
+- **`/mcp <server> health`** — sugestões derivadas de autocorreção (ENOENT → dependência ausente, ECONNREFUSED, timeouts, 401/403/404, DNS, limite de taxa, reconexões esgotadas…); código de saída / fim do stderr rotulados honestamente como *pendente de suporte upstream* até que o cliente os exponha.
+- **`/mcp <server> disable` / `enable`** — desliga ou volta a ligar uma linha de servidor sem editar o patch de perfil à mão.
+- **`/mcp <server> restart`** — reinicia um servidor de propriedade do manager pelo manager oficial.
+- **`/mcp <server> probe`** — uma sondagem de conectividade para esse servidor (trabalho em segundo plano; manager, streamable-http e stdio).
+- **`/mcp <server> call <tool> [json]`** — chamada de teste pelo **pipeline oficial de ferramentas** (`ctx.tools.execute()`); política de permissões pré-execução, aprovação, guards e pós-execução continuam valendo.
+- **Aba Plugins → MCP** — cartões de status com badges, diagnósticos, OAuth, sondagens, CRUD de servidores, console de teste de ferramentas, histórico de conexão, sondagem/reinício em lote e uma ação de resumo de diagnósticos.
+- **CRUD nativo de manager** — adicionar/editar/ativar/desativar/remover entradas de `config.servers` pelo serviço oficial de Configurações, incluindo OAuth, atrasos de inicialização/fechamento/reconexão, tokens de prévia vinculados à revisão e detecção de conflitos. Linhas de servidor do manager registradas por plugins continuam somente leitura.
+- **CRUD de linhas legadas de cliente** — formulários de adicionar/editar/remover → `insert` para adicionar e substituições dirigidas por id (`- id:` + `name:` + `disabled:`/`config:`) para editar/remover → cópia para a área de transferência ou, quando as gravações são ativadas explicitamente, uma gravação vinculada a token atrás de um portão de consentimento (backups automáticos, reverificação pelo loader, rollback em caso de falha).
+- **OAuth e credenciais** — abrir uma página de autorização, cancelar uma tentativa ou sair de um servidor OAuth do manager; valores de env/header podem referenciar `${credential:REF}` e o editor do manager pode armazenar um valor de referência pelo serviço oficial de credenciais (apenas o nome da referência é mostrado).
 - **Navegação de Resources** — listagem de recursos, listagem de templates e leituras de URI somente leitura pelas ferramentas oficiais `list_mcp_resources` / `list_mcp_resource_templates` / `read_mcp_resource` (ligadas pelo serviço `@deepseek-ai/dsh-mcp-resources`); os resultados aparecem só na aba, nunca no contexto do modelo.
-- **Diretório recomendado** — um catálogo comunitário embutido de servidores MCP (filesystem, git, github, fetch, playwright…); `catalogEntries` adiciona ou substitui entradas, e `catalogToConfigInput` transforma uma em inclusão com um clique.
-- **Importação/exportação de configuração** — `exportConfigs()` serializa as linhas de servidores em um documento JSON versionado (uma linha `!!js` é exportada como `null` com um motivo), e `importPreview()` converte uma exportação de volta em fragmentos de patch `add` por servidor para revisão.
-- **Banco de testes de ferramentas** — servidor → ferramenta `mcp__*` → argumentos JSON → resultado JSON canônico + conteúdo renderizado; limitado por `trialMaxResultChars`; só no painel, nunca no contexto do modelo.
+- **Diretório recomendado** — um catálogo comunitário embutido de servidores MCP (filesystem, git, github, fetch, playwright…); `catalogEntries` adiciona/substitui entradas, e `catalogToConfigInput` transforma uma em adição com um clique.
+- **Importação/exportação de configuração** — `exportConfigs()` serializa entradas do manager e linhas legadas de servidor em um documento JSON versionado (uma linha `!!js` é exportada como `null` com um motivo); `importPreview()` analisa fragmentos `add` legados e `importManagerPreview()` transforma entradas do manager em operações de adição.
+- **Console de teste de ferramentas** — servidor → ferramenta `mcp__*` → argumentos JSON → resultado JSON canônico + conteúdo renderizado; mostra o schema de entrada, pode preencher argumentos de exemplo e estima o custo de contexto; limitado por `trialMaxResultChars`; só no painel, nunca no contexto do modelo.
+- **Idiomas da UI** — os dicionários da página de Plugins cobrem todos os idiomas do host (zh, en, ja, es, fr, de, ru, pt); a saída de `/mcp` suporta en, zh, es, pt e hi.
 
 ### Superfície de comandos e ferramentas
 
 | Superfície | Tipo | Notas |
 |---|---|---|
 | `/mcp` | command | Linha de status por servidor; legível pelo modelo e reconstruível do log |
-| `/mcp <servidor> tools` | command | Nomes e descrições de ferramentas `mcp__*` visíveis para o modelo |
-| `/mcp <servidor> health` | command | Sugestões de autorrecuperação derivadas de texto de erro saneado |
-| `/mcp <servidor> disable` / `enable` | command | Alterna uma linha de servidor no patch de perfil |
-| `/mcp <servidor> probe` | command | Uma sonda de conectividade Streamable HTTP (trabalho em segundo plano) |
-| `/mcp <servidor> call <tool> [json]` | command | Chamada de teste pelo pipeline oficial de ferramentas |
-| `mcp_probe` | tool | Sonda de conectividade Streamable HTTP opcional (trabalho em segundo plano) |
-| Ajustes → Plugins → MCP | slot de UI | Cartões de status, CRUD de servidores e banco de testes |
-| `mcpPanel` Typert Remote | service | Canal de snapshot somente leitura (host → client) |
+| `/mcp <server> tools` | command | Nomes e descrições de ferramentas `mcp__*` visíveis para o modelo |
+| `/mcp <server> health` | command | Sugestões de autorrecuperação derivadas de texto de erro saneado |
+| `/mcp <server> disable` / `enable` | command | Alterna uma linha de servidor no patch de perfil |
+| `/mcp <server> restart` | command | Reinicia um servidor de propriedade do manager |
+| `/mcp <server> probe` | command | Uma sondagem de conectividade (trabalho em segundo plano; manager/streamable-http/stdio) |
+| `/mcp <server> call <tool> [json]` | command | Chamada de teste pelo pipeline oficial de ferramentas |
+| `mcp_probe` | tool | Sondagem de conectividade opcional (trabalho em segundo plano; manager/streamable-http/stdio) |
+| Plugins → MCP | slot de UI | Cartões de status, CRUD de manager/legado, OAuth, ações em lote e console de teste de ferramentas |
+| `mcpPanel` Typert Remote | service | Snapshot, prévias e gravações de manager/patch, OAuth e comandos de credencial |
 
 ### Exemplos
+
+![dsh-mcp-panel: animação real da UI (Plugins -> MCP na GUI web do DSH)](https://raw.githubusercontent.com/PerryLink/dsh-mcp-panel/main/docs/assets/dsh-mcp-panel-demo-real.gif)
+
+*Animação real da UI (não é um mockup nem sintética): captura da aba Plugins -> MCP da GUI web do DSH ao expandir o servidor `c2-demo` do MCP manager oficial, mostrando `2 Tools` e o inventário de ferramentas (2026-12-13, 960×540, 10 fps, 7,7 s; capturada antes dos controles de gravação/OAuth da 0.7).*
 
 Estes são os pontos de entrada reais do plugin; instale uma vez e chame um.
 
@@ -153,19 +160,22 @@ Unknown MCP server "nope" (configured: github)
 
 *Observed from `plugins/dsh-mcp-panel/src/command.ts:104-105; plugins/dsh-mcp-panel/tests/command.spec.ts:152-157`*
 
-**Exemplos curtos**: `/mcp <servidor> tools` · `/mcp <servidor> health`
+**Exemplos curtos**: `/mcp <server> tools` · `/mcp <server> health`
 
 ## Arquitetura: o cliente oficial = ponte, este plugin = console
 
-[`@deepseek-ai/dsh-mcp-client`](https://github.com/deepseek-ai/deepseek-harness/tree/master/packages/mcp/mcp-client) é a **única ponte**: uma instância por servidor MCP, configurada como linha escrita à mão em `cordis.yml`, que conecta o transporte, sincroniza ferramentas e registra os nomes `mcp__<servidor>__<ferramenta>`. Este plugin nunca a substitui: é a **camada de experiência** por cima:
+[`@deepseek-ai/dsh-mcp-manager`](https://github.com/deepseek-ai/deepseek-harness/tree/master/packages/mcp/mcp-manager) (o perfil padrão da 0.3) e [`@deepseek-ai/dsh-mcp-client`](https://github.com/deepseek-ai/deepseek-harness/tree/master/packages/mcp/mcp-client) (linhas independentes/legadas) são a **única ponte**: o manager mantém `config.servers`, e o cliente conecta o transporte, sincroniza ferramentas e registra os nomes `mcp__<server>__<tool>`. Este plugin nunca os substitui — é a **camada de experiência** por cima:
 
 ```text
                     ┌────────────────────────────────────────────┐
- profile            │  cordis.yml / cordis.patch.yml             │
- composition        │   - id: mcp-github                          │
- (one row per       │     name: '@deepseek-ai/dsh-mcp-client'     │
-  server, hand-     │     config: { serverName, transport, … }    │
-  written)          │   - id: mcp-panel                           │
+profile            │  cordis.yml / cordis.patch.yml             │
+ composition        │   - id: mcp                                 │
+ (manager row or    │     name: '@deepseek-ai/dsh-mcp-manager'    │
+  legacy rows)      │     config: { servers: { … } }              │
+                    │   - id: mcp-github (legacy fallback)        │
+                    │     name: '@deepseek-ai/dsh-mcp-client'     │
+                    │     config: { serverName, transport, … }    │
+                    │   - id: mcp-panel                           │
                     │     name: dsh-mcp-panel   ◄── this plugin   │
                     └───────────────┬────────────────────────────┘
                                     │
@@ -173,30 +183,30 @@ Unknown MCP server "nope" (configured: github)
         │                                                        │
    ┌────▼──────────────┐        ┌───────────────────────────┐    │
    │ @deepseek-ai/dsh- │        │ dsh-mcp-panel (console)   │    │
-   │ mcp-client        │        │                           │    │
+   │ mcp-manager/client│        │                           │    │
    │ • transport       │        │ • /mcp command            │    │
-   │ • tool sync       │        │ • Settings → Plugins →    │    │
-   │ • mcp__* tools    │◄──────►│   MCP tab: CRUD, trial    │    │
-   │ • mcp/status seam │ status │ • health diagnostics      │    │
+   │ • tool sync       │        │ • Plugins → MCP tab:      │    │
+   │ • mcp__* tools    │◄──────►│   CRUD, OAuth, trial      │    │
+   │ • lifecycle/oauth │ status │ • health diagnostics      │    │
    └───────────────────┘        │ • probes, capabilities    │    │
                                 └───────────────────────────┘    │
 ```
 
-Prioridade de fontes: o manager MCP oficial (`ctx.mcpManager`, incluindo `config.servers` e registros de plugins) → linhas independentes de `@deepseek-ai/dsh-mcp-client` (reserva para perfis antigos; o status chega pelo seam `mcp/status` — evento + serviço `mcpStatus`, detectado por características). O estado vazio distingue «nada configurado» de «há um manager composto, mas esta versão do painel não consegue ler a API dele». O registro de ferramentas e o loader continuam fornecendo o inventário e os fatos de configuração. O console **grava** apenas na camada de patches do perfil — somente-anexar, com aprovação e sempre com backup. Transporte, OAuth e protocolo permanecem intactos.
+Prioridade das fontes de dados: o manager MCP oficial (`ctx.mcpManager`, incluindo `config.servers` e registros de plugins, com status ao vivo de `mcp-manager/status` e do fluxo `watch`) → linhas independentes de `@deepseek-ai/dsh-mcp-client` (a reserva para perfis antigos; o status delas vem do seam de observabilidade `mcp/status`, detectado dinamicamente — evento + serviço de consulta `mcpStatus`). O estado vazio distingue «nenhum servidor configurado» de «um manager está composto, mas este painel não consegue ler a API de servidores dele». O registro de ferramentas e o loader ainda fornecem o inventário de ferramentas e os fatos de configuração. Gravações de entradas do manager passam pelo `config.servers` do serviço oficial de Configurações; gravações de linhas legadas de cliente caem na camada de patch do perfil. Todas as gravações ficam desligadas por padrão e, quando ativadas, permanecem restritas ao proprietário com tokens de prévia de uso único; linhas legadas mantêm ainda o portão de consentimento, backups e verificação. Transporte e protocolo permanecem intactos.
 
 ### Console vs. cordis.yml escrito à mão
 
 | | cordis.yml à mão | Console dsh-mcp-panel |
 |---|---|---|
-| Adicionar servidor | Editar YAML, cuidar de indentação/aspas | Formulário → fragmento de patch → **copiar** ou **gravar** (aprovação + backup) |
-| Editar servidor | Editar YAML, reiniciar/recarga em quente | Formulário preenchido com a linha viva; segredos inalterados mantêm o valor bruto no host |
-| Remover servidor | Apagar a linha | Substituição `- id:` + `disabled: true` (o vocabulário de patches não tem remove) — reabilitável |
-| Ver status | Ler logs | Badges + reconexões + último erro, ao vivo do seam `mcp/status` |
-| Testar ferramenta | Pedir ao modelo para chamar | Banco de testes → pipeline oficial `ctx.tools.execute()` (permissões e aprovação continuam valendo) |
-| Diagnosticar falhas | grep nos logs | `/mcp <servidor> health` com sugestões derivadas |
-| Erros | Reverter à mão | Cada escrita é somente-anexar e deixa um backup com carimbo de tempo |
+| Adicionar servidor | Editar YAML, cuidar de indentação/aspas | Manager: Configurações gravam `config.servers`; legado: fragmento de patch → **copiar** ou **gravar** (desligado por padrão; quando ativado: vinculado a token, com portão de consentimento, backup automático) |
+| Editar servidor | Editar YAML, reiniciar/recarga em quente | Manager: formulário grava pelo serviço oficial de Configurações, preservando segredos não alterados; legado: fragmento de patch/substituição dirigida por id |
+| Remover servidor | Apagar a linha | Manager: remoção real de `config.servers`; legado: substituição `- id:` + `disabled: true` (reativável a qualquer momento) |
+| Ver status | Ler logs | Badges + motivos de espera/falha + reconexões + último erro + histórico limitado, fluxo ao vivo do manager |
+| Testar ferramenta | Pedir ao modelo para chamar | Console de teste → pipeline oficial `ctx.tools.execute()` (permissões e aprovação continuam valendo) |
+| Diagnosticar falhas | grep nos logs | `/mcp <server> health` com sugestões derivadas |
+| Erros | Reverter à mão | Gravações do manager usam verificações de conflito de revisão das Configurações; gravações legadas anexam com backups com carimbo de tempo e fazem rollback quando a verificação falha |
 
-A saída do console É o vocabulário de `cordis.patch.yml`: as mesmas linhas que você escreveria à mão, geradas, pré-visualizadas e aplicadas com segurança.
+O caminho do manager é o serviço oficial de Configurações; a saída legada continua sendo o vocabulário de `cordis.patch.yml` que você escreveria à mão, gerado, pré-visualizado e aplicado com segurança.
 
 ## Configuração
 
@@ -209,8 +219,8 @@ Chaves mais usadas:
 | `probeEnabled` | `true` | Registra a ferramenta de trabalho em segundo plano `mcp_probe` (resultados só no painel) |
 | `probeTimeoutMs` | `10000` | Timeout por sonda em ms |
 | `outputLanguage` | `en` | Idioma de saída de `/mcp`: `en \| zh \| es \| pt \| hi` |
-| `writeEnabled` | `false` | Chave geral: as escritas ficam desligadas até definir `true` explicitamente (a cópia sempre funciona) |
-| `allowUnattendedWrites` | `false` | Permite escritas na página de configurações sem agente em execução; `true` confia em todo o código dessa página |
+| `writeEnabled` | `false` | Chave geral: bloqueia gravações do manager via Configurações, gravações de patch legadas, início/saída de OAuth e armazenamento de credenciais até ser definido explicitamente `true` (status somente leitura e cópia de fragmentos legados sempre funcionam) |
+| `allowUnattendedWrites` | `false` | Permite gravações na página de Plugins sem agente em execução; `true` confia em todo caminho de código dessa página |
 | `writeVerifyEnabled` | `true` | Re-verifica cada escrita contra o estado reaplicado pelo loader antes de reportar sucesso |
 | `backupCount` | `5` | Backups de `cordis.patch.yml` mantidos por escrita |
 
@@ -226,11 +236,11 @@ Chaves mais usadas:
 | `outputLanguage` | `en` | Idioma de saída de `/mcp`: `en \| zh \| es \| pt \| hi` |
 | `passiveProbeEnabled` | `false` | Sonda periodicamente servidores streamable-http |
 | `passiveProbeIntervalMs` | `60000` | Intervalo da sonda passiva em ms |
-| `trialEnabled` | `true` | Banco de testes de ferramentas (aba de ajustes + `/mcp call`) |
+| `trialEnabled` | `true` | Console de teste de ferramentas (aba de Plugins + `/mcp call`) |
 | `trialTimeoutMs` | `120000` | Prazo do lado do painel por chamada de teste em ms |
 | `trialMaxResultChars` | `60000` | Limite do payload de resultado de teste em caracteres |
-| `writeEnabled` | `false` | Chave geral: as escritas ficam desligadas até definir `true` explicitamente (a cópia sempre funciona) |
-| `allowUnattendedWrites` | `false` | Permite escritas na página de configurações sem agente em execução; `true` confia em todo o código dessa página |
+| `writeEnabled` | `false` | Chave geral: bloqueia gravações do manager via Configurações, gravações de patch legadas, início/saída de OAuth e armazenamento de credenciais até ser definido explicitamente `true` (status somente leitura e cópia de fragmentos legados sempre funcionam) |
+| `allowUnattendedWrites` | `false` | Permite gravações na página de Plugins sem agente em execução; `true` confia em todo caminho de código dessa página |
 | `writeVerifyEnabled` | `true` | Re-verifica cada escrita contra o estado reaplicado pelo loader antes de reportar sucesso |
 | `writeVerifyTimeoutMs` | `3000` | Orçamento de polling para a verificação de escrita em ms |
 | `backupCount` | `5` | Backups de `cordis.patch.yml` mantidos por escrita |
@@ -256,63 +266,65 @@ Exemplo de substituição no patch do seu perfil:
 <details>
 <summary>O status de conexão é ao vivo? O que aparece quando nada é observado?</summary>
 
-O status vem do seam `mcp/status` do cliente oficial (ainda não publicado upstream; detectado por características). Campos de conexão sem observação upstream leem `unknown` / `—` com `statusSource: 'derived'`; códigos de saída e caudas de stderr são rotulados *pendente de suporte upstream* até o cliente expô-los. O console nunca falsifica um estado de conexão: campos não observáveis leem `unknown` / `-1` / `—`.
+No perfil padrão da 0.3, o status vem do evento `mcp-manager/status` do manager oficial e do fluxo ao vivo `ctx.mcpManager.watch`; o painel mostra as fases connecting/connected/waiting-credentials/waiting-authorization/failed/disabled, motivos de espera, estado do OAuth, contagens de reconexão e último erro. Apenas perfis mais antigos, sem manager, recorrem ao seam `mcp/status`, detectado dinamicamente. Campos de conexão não observados leem `unknown` / `—`; códigos de saída e caudas de stderr continuam rotulados como *pendente de suporte upstream* até que o upstream os exponha.
 
 </details>
 
 <details>
 <summary>O console reescreve meu cordis.patch.yml? E se uma escrita der errado?</summary>
 
-Ele nunca reescreve o arquivo. As escritas são fragmentos gerados somente-anexar e ficam **desligadas por padrão** (`writeEnabled: false`): um patch de perfil pode adicionar um `command` stdio que o host executa, então ativar escritas equivale a permitir execução de código. Uma vez ativadas, uma escrita pela página de configurações (sem agente em execução) ainda precisa de `allowUnattendedWrites: true`; com um agente em execução a escrita deve passar por `ctx.approval.request` e apenas `allowed-once` prossegue. O token de uso único de `previewPatch` (TTL de 5 minutos, uso único, auditoria estruturada antes de anexar) vincula a prévia ao mesmo fragmento, mas **não prova confirmação humana** — qualquer código que consiga pré-visualizar pode obter um token. Cada escrita mantém os `backupCount` backups mais recentes e é re-verificada contra o estado reaplicado pelo loader antes de reportar sucesso. Se o loader não a aplicou (por exemplo, uma linha inserida por `$DSH_HOME/cordis.patch.yml`, que um patch de camada de perfil não alcança), o console restaura o backup desta escrita e reporta a falha com honestidade. Os fragmentos continuam sempre copiáveis.
+Entradas do manager são gravadas pelo serviço oficial de Configurações (`config.servers`), sem reescrever YAML diretamente, e também ficam **desligadas por padrão**. Com `allowUnattendedWrites: false`, uma gravação na página de Plugins sem agente em execução precisa de aprovação. Gravações de linhas legadas de `@deepseek-ai/dsh-mcp-client` continuam sendo fragmentos somente-anexar: um patch de perfil pode adicionar um `command` stdio que o host executa, então ativar gravações equivale a permitir execução de código, e com um agente em execução a gravação precisa passar por `ctx.approval.request` e apenas `allowed-once` prossegue. Ambos os caminhos usam tokens de prévia de uso único vinculados à operação e à revisão/TTL, mas um token **não é prova de confirmação humana** — qualquer código que consiga gerar a prévia pode obter um. Gravações legadas mantêm os `backupCount` backups mais recentes e são reverificadas contra o estado reaplicado pelo loader; se o loader não aplicou uma, o console restaura o backup e relata a falha. Gravações do manager dependem da verificação de conflito de revisão das Configurações e da validação do serviço oficial. Fragmentos continuam sempre copiáveis.
 
 </details>
 
 <details>
 <summary>O conteúdo do painel chega ao contexto do modelo? Segredos ou headers podem vazar?</summary>
 
-Não. O conteúdo do painel (cartões de status, CRUD, banco de testes, navegador de Resources) aparece apenas na página de ajustes e nunca entra no contexto do modelo; só a saída de `/mcp` é legível pelo modelo e reconstruível do log de sessão. Credenciais em query de URL, senhas de userinfo, valores de header, bearer tokens e JWTs são redigidos antes de renderizar; os `headers` configurados nunca entram em nenhum snapshot, e os **valores** de env/header nunca saem do host (o editor vê apenas chaves).
+Não. O conteúdo do painel (cartões de status, CRUD, console de teste, navegador de Resources) aparece apenas na página de Plugins e nunca entra no contexto do modelo; só a saída de `/mcp` é legível pelo modelo e reconstruível do log de sessão. Credenciais em query de URL, senhas de userinfo, valores de header, bearer tokens e JWTs são redigidos antes de renderizar; os `headers` configurados e os **valores** de env/header nunca entram em nenhum snapshot (o editor vê apenas chaves). Armazenar uma credencial envia o valor somente ao serviço oficial de credenciais do Host, e a interface passa a mostrar apenas o nome da referência. Prévias de gravação do manager também mostram valores preservados como `***`.
 
 </details>
 
 <details>
 <summary>Qual é a relação com o mcp-client oficial? Ele o substitui ou interfere?</summary>
 
-Não o substitui. `@deepseek-ai/dsh-mcp-client` é a única ponte: uma instância por servidor MCP, uma linha de `cordis.yml` / `cordis.patch.yml`, dona do transporte, OAuth e protocolo. Este plugin apenas lê o seam de status, o registro de ferramentas e o loader; suas escritas caem apenas na camada de patches do perfil, ele não registra seções de prompt, e transporte, OAuth e protocolo permanecem intactos.
+Não os substitui. O manager/cliente oficiais são donos da ponte, do ciclo de vida da conexão, do registro de ferramentas, do OAuth e do protocolo. Este plugin lê o status deles, o registro de ferramentas e o loader; edita `config.servers` do manager pelo serviço oficial de Configurações, chama as APIs oficiais de OAuth/reinício do manager e grava fragmentos de patch apenas para linhas legadas. Ele não registra seções de prompt nem implementa transporte, fluxo OAuth ou protocolo MCP próprio.
 
 </details>
 
 ## Limites de segurança
 
-- **A ponte continua sendo a ponte.** Sem mudanças de transporte, OAuth ou protocolo; uma linha mcp-client por servidor, exatamente como à mão.
-- **Sem status falso.** Campos de conexão sem observação upstream leem `unknown` / `—` com `statusSource: 'derived'`; códigos de saída e caudas de stderr nunca são inventados.
-- **Escritas desligadas por padrão, com vínculo de duas etapas e backup.** O console nunca reescreve `cordis.patch.yml`: anexa operações geradas, mantém os `backupCount` backups mais recentes e re-verifica cada escrita contra o estado reaplicado pelo loader antes de reportar sucesso; se o loader não a aplicou, restaura o backup desta escrita (um patch pulado nunca é lido como sucesso).
-- **Modelo de confiança da escrita.** `writeEnabled` (padrão `false`) é a chave mestra; um patch de perfil pode adicionar um `command` stdio que o host executa, então ativá-lo equivale a permitir execução de código. `allowUnattendedWrites` (padrão `false`) só decide se a página de configurações pode escrever **sem agente em execução**; com um agente em execução a escrita deve passar por `ctx.approval.request` e apenas `allowed-once` prossegue — nenhuma marca de "confirmado" declarada pelo chamador é confiável. O token de uso único de `previewPatch` (vinculado ao fragmento **RAW**, TTL de 5 minutos, uso único, auditado antes de anexar) só garante que prévia e escrita são a mesma operação revisada; **não prova confirmação humana**.
-- **Sem injeção de prompt.** O painel não registra **nenhuma seção de prompt**; seu único texto visível para o modelo são as duas descrições de ferramenta/comando.
+- **A ponte continua sendo a ponte.** Transporte, protocolo MCP e fluxos OAuth continuam no manager/cliente oficiais; este plugin inicia, cancela ou encerra a autorização apenas pela API de OAuth do manager.
+- **Sem status falso.** Campos de conexão sem observações do upstream leem `unknown` / `—`; códigos de saída e caudas de stderr nunca são inventados.
+- **Gravações desligadas por padrão, vinculadas em duas etapas e diagnosticáveis em caso de falha.** Gravações do manager passam pelo serviço oficial de Configurações (`config.servers`), com verificações de conflito de revisão e validação oficial. Gravações legadas anexam operações geradas, mantêm os `backupCount` backups mais recentes e são reverificadas contra o loader antes de relatar sucesso; um patch pulado nunca é lido como sucesso.
+- **Modelo de confiança do caminho de gravação.** `writeEnabled` (padrão `false`) controla gravações do manager via Configurações, gravações legadas, início/saída de OAuth e armazenamento de credenciais. `allowUnattendedWrites` (padrão `false`) decide se a página de Plugins pode gravar **sem agente em execução**; com um agente em execução, a gravação precisa passar por `ctx.approval.request` e apenas `allowed-once` prossegue — nenhuma flag de "confirmado" declarada pelo chamador é confiável. Tokens de prévia de uso único garantem que prévia e gravação são a mesma operação revisada; eles **não são prova de confirmação humana**.
+- **Sem injeção de prompt.** O painel não registra **nenhuma seção de prompt**; seu único texto voltado ao modelo são as duas descrições de ferramenta/comando.
 
 ## Permissões e dados
 
 - **Permissões**: o manifest `dshWorkshop` declara `network:outbound` e `native-code:none`.
-- **Dados**: o painel é somente leitura; ele grava apenas fragmentos de `cordis.patch.yml` somente-anexar (desligadas por padrão, com consentimento quando ativadas, backup primeiro e reversão em caso de falha). Credenciais em query de URL, senhas de userinfo, valores de header, bearer tokens e JWTs são redigidos antes de renderizar; os `headers` configurados nunca entram em nenhum snapshot, e os **valores** de env/header nunca saem do host (o editor vê apenas chaves; valores preservados aparecem como `***` na prévia).
+- **Dados**: os snapshots nunca carregam valores de configuração. Entradas do manager gravam pelo serviço oficial de Configurações e linhas legadas gravam patches somente-anexar (ambos desligados por padrão). Valores de credencial vão apenas ao serviço oficial de credenciais; snapshots, prévias e erros mostram apenas nomes de referência ou `***`. Credenciais em query de URL, senhas de userinfo, valores de header, bearer tokens e JWTs são redigidos antes de renderizar.
 
 ## Limitações conhecidas
 
-- **Templates de prompt e assinaturas de recursos** pendentes de suporte upstream: o cliente oficial liga ferramentas e recursos, mas não prompts nem assinaturas.
-- **Códigos de saída / caudas de stderr** são rotulados *pendente de suporte upstream* até o cliente expô-los.
-- **Painel somente leitura** — o console nunca falsifica um estado de conexão; campos não observáveis leem `unknown` / `-1` / `—`.
-- **Escritas são verificadas, não garantidas** — o console re-verifica cada escrita contra o estado reaplicado pelo loader e, quando o loader não a aplicou (por exemplo, uma linha inserida por `$DSH_HOME/cordis.patch.yml`, que um patch de camada de perfil não alcança), restaura o backup desta escrita e reporta o resultado da reversão.
+- **Templates de prompt e assinaturas de recursos** estão pendentes de suporte upstream — o cliente oficial liga ferramentas e recursos, mas não prompts nem assinaturas.
+- **Códigos de saída / caudas de stderr** são rotulados como *pendente de suporte upstream* até que o cliente os exponha.
+- **Linhas e registros do manager são somente leitura** — entradas de `config.servers` são editáveis; linhas de servidor do manager e registros de plugins continuam sob responsabilidade de suas respectivas camadas.
+- **Política allow/deny de ferramentas no registro** — continua com o host ou a camada de política superior; este painel não envolve o registro de ferramentas nem altera o conjunto de ferramentas visíveis da ponte oficial.
+- **Diagnósticos de conexão são limitados** — o console nunca falsifica um estado de conexão; campos não observáveis leem `unknown` / `-1` / `—`; códigos de saída/caudas de stderr aguardam exposição upstream.
+- **Gravações legadas são verificadas, não garantidas** — o console reverifica cada gravação legada contra o estado reaplicado pelo loader e restaura o backup quando ela não foi aplicada.
 
 ## Compatibilidade
 
 | Superfície | Status |
 |---|---|
-| Harness | DeepSeek Harness `dsh-v0.3.0-rc.1` (verificado em 2026-12-12): `engines.dsh >=0.2.2-0 <0.4.0-0`; os caminhos de compatibilidade P0 têm testes de regressão. |
+| Harness | DeepSeek Harness `dsh-v0.3.0-rc.2` (verificado em 2026-12-15): `engines.dsh >=0.2.2-0 <0.4.0-0`; os caminhos do manager têm testes unitários e os caminhos de compatibilidade 0.2 permanecem. |
 | Node | `^24.22.3 \|\| >=26.13.1` |
 | Plataformas | Web GUI (face dupla: host + navegador) |
-| Modelo | Qualquer (o painel é somente leitura; só a saída de `/mcp` é legível pelo modelo) |
+| Modelo | Qualquer (o conteúdo do painel não é contexto do modelo; só a saída de `/mcp` é legível pelo modelo) |
 
 ## Resources e Prompts
 
-Resources É ligado upstream: o bundle base monta `@deepseek-ai/dsh-mcp-resources`, o cliente oficial registra o provedor de recursos de cada conexão em `ctx.mcpResources`, e esse pacote possui as três ferramentas compartilhadas (`list_mcp_resources`, `list_mcp_resource_templates`, `read_mcp_resource`). O console detecta por características o serviço e as ferramentas registradas, e oferece um navegador de Resources somente leitura (lista / templates / leitura de URI) em cada cartão de servidor: cada chamada passa pelo pipeline OFICIAL de ferramentas e os resultados nunca entram no contexto do modelo.
+Resources já estão ligados upstream: o bundle base monta `@deepseek-ai/dsh-mcp-resources`, o cliente oficial registra o provedor de recursos de cada conexão em `ctx.mcpResources`, e esse pacote fornece as três ferramentas compartilhadas (`list_mcp_resources`, `list_mcp_resource_templates`, `read_mcp_resource`). O console detecta dinamicamente o serviço e as ferramentas registradas, e oferece um navegador de Resources somente leitura (lista / templates / leitura de URI) em cada cartão de servidor: cada chamada passa pelo pipeline OFICIAL de ferramentas e os resultados nunca entram no contexto do modelo.
 
 Os **templates de prompt** MCP e as **assinaturas de recursos** seguem adiados upstream; o quadro de capacidades marca Prompts como **pendente de suporte upstream**.
 
@@ -331,10 +343,12 @@ Os **templates de prompt** MCP e as **assinaturas de recursos** seguem adiados u
 ```sh
 pnpm run typecheck && pnpm run typecheck:ci && pnpm test && pnpm run build && pnpm run verify:self-contained && pnpm run verify:artifacts && pnpm pack
 pnpm run check:readmes
-node scripts/verify-headless.mjs
+# real-web-profile smoke: pre-seed DSH_VERIFY_HOME with the packed plugin first
+DSH_VERIFY_HOME=<seeded-home> DSH_INSTALL_ANCHOR=<harness>/apps/cli/package.json \
+  DSH_VERIFY_MANAGER_SMOKE=1 node scripts/verify-headless.mjs
 ```
 
-`pnpm run typecheck` resolve as faces de tipos frescas do checkout local do harness pelos `paths` do tsconfig, enquanto `typecheck:ci` resolve as faces publicadas no npm `0.1.7-rc.2`; ambas devem ficar verdes. `scripts/verify-headless.mjs` sobe o perfil web real e imprime a saída exata de `/mcp`. Publicação: `node scripts/release.mjs <x.y.z>` roda o portão completo, faz commit e marca `v<x.y.z>` localmente (nunca faz push).
+`pnpm run typecheck` resolve as faces de tipos frescas do checkout local do harness pelos `paths` do tsconfig, enquanto `typecheck:ci` resolve as faces publicadas no npm `0.3.0-rc.2`; ambas devem ficar verdes. `scripts/verify-headless.mjs` sobe o perfil web real e imprime a saída exata de `/mcp`. Publicação: `node scripts/release.mjs <x.y.z>` roda o portão completo, faz commit e marca `v<x.y.z>` localmente (nunca faz push).
 
 As imagens do README são geradas programaticamente por [`scripts/gen-readme-assets.py`](scripts/gen-readme-assets.py) (Pillow desenha o hero, o diagrama SVG é escrito à mão): o hero grava `docs/assets/dsh-mcp-panel-hero-{zh,en}-{light,dark}.webp`, a figura de estrutura grava `docs/assets/dsh-mcp-panel-flow-v5-{light,dark}.svg`, e o script pode ser reexecutado com segurança. Desde 2026-12-13 o hero é uma captura real, [`docs/assets/dsh-mcp-panel-hero-real.png`](docs/assets/dsh-mcp-panel-hero-real.png) (DSH Web GUI 0.3.0-rc.1, 1440×900); desde 2026-12-13 a animação de demonstração também é uma captura real da UI, [`docs/assets/dsh-mcp-panel-demo-real.gif`](docs/assets/dsh-mcp-panel-demo-real.gif) (mesma captura, 960×540, 10 fps, 25 quadros), e os antigos hero webp de tema duplo e o gif de demonstração anterior são mantidos como mockups ilustrativos.
 

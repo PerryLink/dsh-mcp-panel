@@ -128,7 +128,10 @@ describe('client apply', () => {
   it('registers the MCP tab with its identity and dictionaries', async () => {
     const { ctx, registered } = makeCtx(async () => ({ ok: true, value: null }))
     await apply(ctx)
-    expect(ctx.locale.register).toHaveBeenCalledWith(NS, expect.objectContaining({ zh: expect.anything(), en: expect.anything() }))
+    expect(ctx.locale.register).toHaveBeenCalledWith(NS, expect.objectContaining({
+      zh: expect.anything(), en: expect.anything(), ja: expect.anything(), es: expect.anything(),
+      fr: expect.anything(), de: expect.anything(), ru: expect.anything(), pt: expect.anything(),
+    }))
     expect(registered).toHaveLength(1)
     expect(registered[0]!.options).toMatchObject({
       name: 'plugins.tab',

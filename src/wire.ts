@@ -646,6 +646,42 @@ export interface ServerActionResult {
   serverName: string
 }
 
+/** Result of storing one credential reference for manager env/header templates. */
+export interface CredentialStoreResult {
+  /** The reference that now holds a stored value. */
+  ref: string
+}
+
+/** Strict wire schema for {@link CredentialStoreResult}. */
+export const CREDENTIAL_STORE_RESULT_SCHEMA = z.object({
+  ref: z.string(),
+})
+
+/** The `mcpPanel/storeCredential` invocation descriptor. */
+export const MCP_PANEL_CREDENTIAL_STORE_DESCRIPTOR = Object.freeze({
+  id: 'dsh-mcp-panel#mcpPanel/storeCredential',
+  service: 'mcpPanel',
+  namespace: 'mcpPanel',
+  method: 'storeCredential',
+  invocation: Object.freeze({ kind: 'direct' }),
+  parameters: Object.freeze([
+    Object.freeze({
+      name: 'ref',
+      wire: 'ref',
+      source: 'json',
+      codec: strictCodec('dsh-mcp-panel/types#CredentialRef', z.string()),
+    } satisfies InvocationDescriptor['parameters'][number]),
+    Object.freeze({
+      name: 'value',
+      wire: 'value',
+      source: 'json',
+      codec: strictCodec('dsh-mcp-panel/types#CredentialValue', z.string()),
+    } satisfies InvocationDescriptor['parameters'][number]),
+  ]),
+  result: strictCodec('dsh-mcp-panel/types#CredentialStoreResult', CREDENTIAL_STORE_RESULT_SCHEMA),
+  sourceLocation: Object.freeze({ file: 'src/wire.ts', line: 1, column: 1 }),
+} as const) satisfies InvocationDescriptor
+
 /** Strict wire schema for {@link ServerActionResult}. */
 export const SERVER_ACTION_RESULT_SCHEMA = z.object({
   serverName: z.string(),
@@ -906,6 +942,7 @@ export const MCP_PANEL_INVOCATIONS = Object.freeze([
   MCP_PANEL_AUTH_START_DESCRIPTOR,
   MCP_PANEL_AUTH_CANCEL_DESCRIPTOR,
   MCP_PANEL_AUTH_SIGNOUT_DESCRIPTOR,
+  MCP_PANEL_CREDENTIAL_STORE_DESCRIPTOR,
   MCP_PANEL_PREVIEW_DESCRIPTOR,
   MCP_PANEL_WRITE_DESCRIPTOR,
   MCP_PANEL_OPEN_DESCRIPTOR,

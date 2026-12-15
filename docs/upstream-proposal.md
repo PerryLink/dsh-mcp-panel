@@ -4,6 +4,14 @@
 > `deepseek-ai/deepseek-harness` 仓库的 `docs/upstream-proposal.md`；若二者不一致，
 > 以本插件仓库版本为插件实现所依据的契约，PR 内容以提交到上游仓库的版本为准。
 
+> **2026-12 update (0.7.0)**: DSH 0.3 ships the manager-owned typed lifecycle
+> (`@deepseek-ai/dsh-mcp-manager`, `mcp-manager/status` + `ctx.mcpManager.watch`),
+> which is now the panel's primary status source and the source of truth for
+> authorization, waiting-credentials, reconnect, and cleanup facts. This
+> proposal is retained for standalone `@deepseek-ai/dsh-mcp-client` rows and
+> process-level diagnostics (exit code, stderr tail, passive probes) that are
+> still not exposed by the manager. It is no longer the only status path.
+
 **Status:** proposal (not yet merged upstream). Implementation exists in the fork branch
 `PerryLink/deepseek-harness:feat/mcp-client-status-observability-seam` (commit `e1611e9`,
 rebase of `deepseek-ai/deepseek-harness:master`) with tests, bilingual docs, and an Agent
@@ -175,4 +183,3 @@ both before and after this proposal lands.
 - **Resources shipped differently than proposed.** The upstream bridge now provides Resources through a NEW package, `@deepseek-ai/dsh-mcp-resources` (mounted by `packages/bundle/base/cordis.patch.yml:471-472`): the client registers each connection's provider into `ctx.mcpResources`, and the package owns three shared tools (`list_mcp_resources`, `list_mcp_resource_templates`, `read_mcp_resource`). The console's old "catalog seam" idea (`mcpCatalog`) is therefore retired — the panel feature-detects `ctx.mcpResources` + the registered tools and browses resources through the OFFICIAL tools (`src/upstream.ts`, `src/service.ts`, `src/trial.ts`).
 - **Prompts and resource subscriptions remain deferred** (`packages/mcp/mcp-client/README.md:209` documents prompts as unsupported); the capabilities board keeps Prompts `available: false`.
 - The `dsh-mcp-panel` package now runs its full gate chain against `0.1.6-alpha.1` (compatibility baseline raised from `0.1.5-rc.2`).
-

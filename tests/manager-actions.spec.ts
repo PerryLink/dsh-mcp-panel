@@ -26,7 +26,7 @@ function applyOps(entries: ServerMap, ops: readonly { op: 'set' | 'unset'; path:
     if (op.path.length === 2) {
       entries[name] = op.value as Record<string, unknown>
     } else if (op.path.length === 3 && op.path[2] !== undefined) {
-      entries[name] = { ...(entries[name] ?? {}), [op.path[2]]: op.value }
+      entries[name] = { ...entries[name], [op.path[2]]: op.value }
     }
   }
 }
@@ -74,14 +74,19 @@ function fakeManager(entries: ServerMap, overrides: Record<string, unknown> = {}
 }
 
 /** Build one world: manager row + manager service + Settings. */
-async function world(entries: ServerMap, config: Record<string, unknown> = { writeEnabled: true, allowUnattendedWrites: true }, managerOverrides: Record<string, unknown> = {}) {
+async function world(
+  entries: ServerMap,
+  config: Record<string, unknown> = { writeEnabled: true, allowUnattendedWrites: true },
+  managerOverrides: Record<string, unknown> = {},
+  extraServices: Record<string, unknown> = {},
+) {
   const settings = fakeSettings(entries)
   const manager = fakeManager(entries, managerOverrides)
   const harness = await mountHarness(
     [moduleRow('mcp', MCP_MANAGER_MODULE, { servers: entries })],
     config,
     undefined,
-    { settings: settings.settings, mcpManager: manager },
+    { settings: settings.settings, mcpManager: manager, ...extraServices },
   )
   return { harness, settings, manager }
 }
@@ -166,6 +171,7 @@ describe('manager config.servers preview and write', () => {
         command: 'node',
         env: { TOKEN: 'top-secret' },
         startupTimeoutMs: 15_000,
+        toolLoading: 'on-demand',
       },
     })
     const preview = harness.service.previewManager(op)
@@ -186,6 +192,7 @@ describe('manager config.servers preview and write', () => {
         env: { TOKEN: 'top-secret' },
         enabled: true,
         startupTimeoutMs: 15_000,
+        toolLoading: 'on-demand',
       }),
     }], 1)
   })
@@ -320,6 +327,22 @@ describe('manager OAuth actions', () => {
       .toThrow(expect.objectContaining({ code: 'mcpPanel/owner-only' }))
     await expect(viewer.restart('web')).rejects.toThrow(expect.objectContaining({ code: 'mcpPanel/owner-only' }))
     expect(viewer.status().servers.map(server => server.serverName)).toEqual(['web'])
+  })
+
+  it('stores a credential reference through the official provider without reflecting the value', async () => {
+    const set = vi.fn(async () => undefined)
+    const { harness } = await world({ web: { ...SECRET_ENTRY } }, { writeEnabled: true }, {}, {
+      credentials: { set },
+    })
+    expect(await harness.service.storeCredential('MCP_WEB_TOKEN', 's3cr3t')).toEqual({ ref: 'MCP_WEB_TOKEN' })
+    expect(set).toHaveBeenCalledWith('MCP_WEB_TOKEN', 's3cr3t')
+    await expect(harness.service.storeCredential('not valid', 'x')).rejects.toThrow(/POSIX identifier/u)
+    await expect(harness.service.storeCredential('MCP_X', '')).rejects.toThrow(/must not be empty/u)
+
+    const off = (await world({ web: { ...SECRET_ENTRY } }, { writeEnabled: false }, {}, { credentials: { set } })).harness
+    await expect(off.service.storeCredential('MCP_X', 'x')).rejects.toThrow(/disabled/u)
+    const missing = (await world({ web: { ...SECRET_ENTRY } })).harness
+    await expect(missing.service.storeCredential('MCP_X', 'x')).rejects.toThrow(/credentials is not composed/u)
   })
 })
 

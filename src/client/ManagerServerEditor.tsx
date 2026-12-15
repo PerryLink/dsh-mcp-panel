@@ -3,12 +3,13 @@
 import { useState, type ReactNode } from 'react'
 import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
 import { MapEditor, nextMapRowId, type MapRow } from './ServerEditor.tsx'
-import type { ManagerPreview, ManagerWriteResult, McpServerConfigView } from '../wire.ts'
+import type { CredentialStoreResult, ManagerPreview, ManagerWriteResult, McpServerConfigView } from '../wire.ts'
 
 /** Manager editor RPCs, supplied by the tab's injected face. */
 export interface ManagerServerEditorActions {
   previewManager: (opJson: string) => Promise<ManagerPreview>
   writeManager: (opJson: string, token: string, revision: number) => Promise<ManagerWriteResult>
+  storeCredential: (ref: string, value: string) => Promise<CredentialStoreResult>
 }
 
 /** Manager editor props. */
@@ -58,13 +59,13 @@ export function ManagerServerEditor({
   const [args, setArgs] = useState((view?.args ?? []).join('\n'))
   const [cwd, setCwd] = useState(view?.cwd ?? '')
   const [url, setUrl] = useState(view?.url ?? '')
-  const [timeout, setTimeoutText] = useState(view?.toolCallTimeoutMs === null ? '' : String(view?.toolCallTimeoutMs))
-  const [startupTimeout, setStartupTimeout] = useState(view?.startupTimeoutMs === null ? '' : String(view?.startupTimeoutMs))
-  const [closeTimeout, setCloseTimeout] = useState(view?.closeTimeoutMs === null ? '' : String(view?.closeTimeoutMs))
+  const [timeout, setTimeoutText] = useState(view?.toolCallTimeoutMs == null ? '' : String(view.toolCallTimeoutMs))
+  const [startupTimeout, setStartupTimeout] = useState(view?.startupTimeoutMs == null ? '' : String(view.startupTimeoutMs))
+  const [closeTimeout, setCloseTimeout] = useState(view?.closeTimeoutMs == null ? '' : String(view.closeTimeoutMs))
   const [reconnectEnabled, setReconnectEnabled] = useState(view === null || view.reconnectEnabled === null ? true : view.reconnectEnabled)
-  const [reconnectAttempts, setReconnectAttempts] = useState(view?.reconnectMaxAttempts === null ? '' : String(view?.reconnectMaxAttempts))
-  const [reconnectInitial, setReconnectInitial] = useState(view?.reconnectInitialDelayMs === null ? '' : String(view?.reconnectInitialDelayMs))
-  const [reconnectMaxDelay, setReconnectMaxDelay] = useState(view?.reconnectMaxDelayMs === null ? '' : String(view?.reconnectMaxDelayMs))
+  const [reconnectAttempts, setReconnectAttempts] = useState(view?.reconnectMaxAttempts == null ? '' : String(view.reconnectMaxAttempts))
+  const [reconnectInitial, setReconnectInitial] = useState(view?.reconnectInitialDelayMs == null ? '' : String(view.reconnectInitialDelayMs))
+  const [reconnectMaxDelay, setReconnectMaxDelay] = useState(view?.reconnectMaxDelayMs == null ? '' : String(view.reconnectMaxDelayMs))
   const [toolLoading, setToolLoading] = useState<'' | 'eager' | 'on-demand'>(view?.toolLoading ?? '')
   const [envRows, setEnvRows] = useState<MapRow[]>(() => initialRows(view?.envKeys ?? []))
   const [headerRows, setHeaderRows] = useState<MapRow[]>(() => initialRows(view?.headerKeys ?? []))
@@ -80,6 +81,11 @@ export function ManagerServerEditor({
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [written, setWritten] = useState<ManagerWriteResult | null>(null)
+  const [credentialRef, setCredentialRef] = useState('')
+  const [credentialValue, setCredentialValue] = useState('')
+  const [credentialBusy, setCredentialBusy] = useState(false)
+  const [credentialNotice, setCredentialNotice] = useState<string | null>(null)
+  const [credentialError, setCredentialError] = useState<string | null>(null)
 
   const rowsToMap = (rows: MapRow[], existingKeys: readonly string[]): { entries: Record<string, string>; keep: string[] } => {
     const entries: Record<string, string> = {}
@@ -200,6 +206,24 @@ export function ManagerServerEditor({
         onWritten()
       },
       (failure: unknown) => { setError(t('writeFailed').replace('{message}', messageOf(failure))); setBusy(false) },
+    )
+  }
+
+  /** Store a host-side credential without ever displaying its value again. */
+  const doStoreCredential = (): void => {
+    setCredentialError(null)
+    setCredentialNotice(null)
+    setCredentialBusy(true)
+    void Promise.resolve().then(() => actions.storeCredential(credentialRef.trim(), credentialValue)).then(
+      (result) => {
+        setCredentialBusy(false)
+        setCredentialValue('')
+        setCredentialNotice(t('credentialStored').replaceAll('{ref}', result.ref))
+      },
+      (failure: unknown) => {
+        setCredentialBusy(false)
+        setCredentialError(t('writeFailed').replace('{message}', messageOf(failure)))
+      },
     )
   }
 
@@ -329,6 +353,33 @@ export function ManagerServerEditor({
           </select>
         </label>
       </div>
+      <details className="dmcp-map dmcp-credential-helper">
+        <summary>{t('credentialHelper')}</summary>
+        <p className="dmcp-patch-hint">{t('credentialHelperHint')}</p>
+        <div className="dmcp-form">
+          <label className="dmcp-field">
+            <span>{t('credentialRef')}</span>
+            <input type="text" value={credentialRef} onChange={(event) => { setCredentialRef(event.currentTarget.value) }} />
+          </label>
+          <label className="dmcp-field">
+            <span>{t('credentialValue')}</span>
+            <input type="password" autoComplete="off" value={credentialValue} onChange={(event) => { setCredentialValue(event.currentTarget.value) }} />
+          </label>
+        </div>
+        <div className="dmcp-editor-actions">
+          <button
+            type="button"
+            className="dmcp-action"
+            disabled={!writeEnabled || credentialBusy}
+            onClick={doStoreCredential}
+          >
+            {t('storeCredential')}
+          </button>
+        </div>
+        {!writeEnabled ? <p className="dmcp-error-text">{t('writeDisabled')}</p> : null}
+        {credentialNotice !== null ? <p className="dmcp-notice">{credentialNotice}</p> : null}
+        {credentialError !== null ? <p className="dmcp-error-text" role="alert">{credentialError}</p> : null}
+      </details>
       <div className="dmcp-editor-actions">
         <button type="button" className="dmcp-action" onClick={doPreview} disabled={busy}>{t('previewManagerChange')}</button>
         <button type="button" className="dmcp-action" onClick={onClose} disabled={busy}>{t('cancel')}</button>
