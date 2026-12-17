@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.7.1] - 2026-12-17
+
+### Changed
+
+- Rebaseline to DeepSeek Harness 0.3.0-rc.3 (Cordis 4.2.1): refresh devDependencies, compatibility list, compat matrix, compatibility docs, version-sync gate and lockfile. The probe `clientInfo.version` tracks the package version; no runtime behavior changes.
+
 ## [0.7.0] - 2026-12-15
 
 ### Added
