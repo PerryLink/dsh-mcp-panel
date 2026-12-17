@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Standalone DeepSeek Harness plugin repository (`dsh-mcp-panel`). Development follows the official plugin contract; this file records repo-local decisions. The current host line is DSH `0.3.0-rc.2` (verified 2026-12-15); 0.2.x compatibility paths remain supported.
+Standalone DeepSeek Harness plugin repository (`dsh-mcp-panel`). Development follows the official plugin contract; this file records repo-local decisions. The current host line is DSH `0.3.0-rc.3` (verified 2026-12-17); 0.2.x compatibility paths remain supported.
 
 ## Layout
 
@@ -50,7 +50,7 @@ Schema in `src/config.ts` (Schemastery, fail-loud bounds, explicit `resolveConfi
 
 Run `pnpm run typecheck && pnpm test && pnpm run lint && pnpm run build && pnpm run verify:self-contained && pnpm run verify:artifacts`. CI also runs `typecheck:ci` (registry type faces), `check:readmes`, `check:version`, and coverage. `typecheck` uses the local harness checkout via tsconfig `paths`; `typecheck:ci` resolves the npm-published type faces. Keep both green.
 
-`compat.yml` exercises 0.2.2-rc.5, 0.2.3-alpha.4, and 0.3.0-rc.2. `scripts/verify-headless.mjs` boots the real web profile with this plugin installed; it requires a pre-seeded `DSH_VERIFY_HOME` and `DSH_INSTALL_ANCHOR=/path/to/deepseek-harness/apps/cli/package.json`. Set `DSH_VERIFY_MANAGER_SMOKE=1` for the preview-only manager Settings check.
+`compat.yml` exercises 0.2.2-rc.5, 0.2.3-alpha.4, and 0.3.0-rc.3. `scripts/verify-headless.mjs` boots the real web profile with this plugin installed; it requires a pre-seeded `DSH_VERIFY_HOME` and `DSH_INSTALL_ANCHOR=/path/to/deepseek-harness/apps/cli/package.json`. Set `DSH_VERIFY_MANAGER_SMOKE=1` for the preview-only manager Settings check.
 
 ## Release
 

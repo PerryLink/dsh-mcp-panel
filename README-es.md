@@ -12,7 +12,7 @@ Versión actual `0.7.0`.
 
 La consola de gestión del cliente MCP oficial de DeepSeek Harness: inspecciona el estado en vivo, gestiona servidores en **Plugins → MCP**, se ocupa de OAuth y prueba llamadas a herramientas en lugar de escribir YAML a mano.
 
-Última verificación: DeepSeek Harness `dsh-v0.3.0-rc.2` (2026-12-15).
+Última verificación: DeepSeek Harness `dsh-v0.3.0-rc.3` (2026-12-17).
 
 [Instalar](#instalación-en-tres-pasos) · [Configuración](#configuración) · [FAQ](#faq) · [简体中文](README.md) · [English](README-en.md) · [Español](README-es.md) · [Português](README-pt.md) · [हिन्दी](README-hi.md)
 
@@ -318,7 +318,7 @@ No los reemplaza. El manager/cliente oficiales son dueños del puente, del ciclo
 
 | Superficie | Estado |
 |---|---|
-| Harness | DeepSeek Harness `dsh-v0.3.0-rc.2` (verificado el 2026-12-15): `engines.dsh >=0.2.2-0 <0.4.0-0`; las rutas del manager tienen pruebas unitarias y las rutas de compatibilidad con 0.2 se mantienen. |
+| Harness | DeepSeek Harness `dsh-v0.3.0-rc.3` (verificado el 2026-12-17): `engines.dsh >=0.2.2-0 <0.4.0-0`; las rutas del manager tienen pruebas unitarias y las rutas de compatibilidad con 0.2 se mantienen. |
 | Node | `^24.22.3 \|\| >=26.13.1` |
 | Plataformas | Web GUI (doble cara: host + navegador) |
 | Modelo | Cualquiera (el contenido del panel no es contexto del modelo; solo la salida de `/mcp` es legible por el modelo) |
@@ -349,7 +349,7 @@ DSH_VERIFY_HOME=<seeded-home> DSH_INSTALL_ANCHOR=<harness>/apps/cli/package.json
   DSH_VERIFY_MANAGER_SMOKE=1 node scripts/verify-headless.mjs
 ```
 
-`pnpm run typecheck` resuelve las caras de tipos frescas del checkout local del harness mediante los `paths` de tsconfig, mientras que `typecheck:ci` resuelve las caras publicadas en npm `0.3.0-rc.2`; ambas deben quedar en verde. `scripts/verify-headless.mjs` arranca el perfil web real e imprime la salida exacta de `/mcp`. Publicación: `node scripts/release.mjs <x.y.z>` ejecuta la puerta completa, hace commit y etiqueta `v<x.y.z>` en local (nunca empuja).
+`pnpm run typecheck` resuelve las caras de tipos frescas del checkout local del harness mediante los `paths` de tsconfig, mientras que `typecheck:ci` resuelve las caras publicadas en npm `0.3.0-rc.3`; ambas deben quedar en verde. `scripts/verify-headless.mjs` arranca el perfil web real e imprime la salida exacta de `/mcp`. Publicación: `node scripts/release.mjs <x.y.z>` ejecuta la puerta completa, hace commit y etiqueta `v<x.y.z>` en local (nunca empuja).
 
 Las imágenes del README se generan programáticamente con [`scripts/gen-readme-assets.py`](scripts/gen-readme-assets.py) (Pillow dibuja el hero, el diagrama SVG está escrito a mano): el hero escribe `docs/assets/dsh-mcp-panel-hero-{zh,en}-{light,dark}.webp`, la figura de estructura escribe `docs/assets/dsh-mcp-panel-flow-v5-{light,dark}.svg`, y se puede reejecutar sin riesgo. Desde el 2026-12-13 el hero es una captura real, [`docs/assets/dsh-mcp-panel-hero-real.png`](docs/assets/dsh-mcp-panel-hero-real.png) (DSH Web GUI 0.3.0-rc.1, 1440×900); desde el 2026-12-13 la animación de demostración es también una captura real de la UI, [`docs/assets/dsh-mcp-panel-demo-real.gif`](docs/assets/dsh-mcp-panel-demo-real.gif) (misma captura, 960×540, 10 fps, 25 fotogramas), y los antiguos hero webp de doble tema y el gif de demostración anterior se conservan como mockups ilustrativos.
 

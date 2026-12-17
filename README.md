@@ -12,7 +12,7 @@
 
 官方 DeepSeek Harness MCP client 的管理控制台：不用再手改 YAML，在 **插件 → MCP** 里查看实时状态、增删改服务器、管理 OAuth、看健康诊断、试用工具调用。
 
-最近一次核验：DeepSeek Harness `dsh-v0.3.0-rc.2`（2026-12-15）。
+最近一次核验：DeepSeek Harness `dsh-v0.3.0-rc.3`（2026-12-17）。
 
 [安装](#三步上手) · [配置](#配置) · [FAQ](#faq) · [简体中文](README.md) · [English](README-en.md) · [Español](README-es.md) · [Português](README-pt.md) · [हिन्दी](README-hi.md)
 
@@ -318,7 +318,7 @@ manager 条目写入走官方 Settings 的 `config.servers`（不是直接改 YA
 
 | 维度 | 状态 |
 |---|---|
-| 宿主 | DeepSeek Harness `dsh-v0.3.0-rc.2`（2026-12-15 验证）：`engines.dsh >=0.2.2-0 <0.4.0-0`；manager 路径有单元测试，0.2 兼容路径保留。 |
+| 宿主 | DeepSeek Harness `dsh-v0.3.0-rc.3`（2026-12-17 验证）：`engines.dsh >=0.2.2-0 <0.4.0-0`；manager 路径有单元测试，0.2 兼容路径保留。 |
 | Node | `^24.22.3 \|\| >=26.13.1` |
 | 平台 | Web GUI（双面：Host + 浏览器） |
 | 模型 | 任意（面板内容不进入模型上下文；仅 `/mcp` 输出对模型可见） |
@@ -349,7 +349,7 @@ DSH_VERIFY_HOME=<seeded-home> DSH_INSTALL_ANCHOR=<harness>/apps/cli/package.json
   DSH_VERIFY_MANAGER_SMOKE=1 node scripts/verify-headless.mjs
 ```
 
-`pnpm run typecheck` 解析本地 harness checkout 的新鲜类型面（tsconfig `paths`），`typecheck:ci` 解析 npm 已发布的 `0.3.0-rc.2` 类型面；两条都要绿。`scripts/verify-headless.mjs` 启动真实 web profile 并打印 `/mcp` 实际输出。发布：`node scripts/release.mjs <x.y.z>` 跑全量门禁、提交并本地打 `v<x.y.z>` 标签（绝不推送）。
+`pnpm run typecheck` 解析本地 harness checkout 的新鲜类型面（tsconfig `paths`），`typecheck:ci` 解析 npm 已发布的 `0.3.0-rc.3` 类型面；两条都要绿。`scripts/verify-headless.mjs` 启动真实 web profile 并打印 `/mcp` 实际输出。发布：`node scripts/release.mjs <x.y.z>` 跑全量门禁、提交并本地打 `v<x.y.z>` 标签（绝不推送）。
 
 配图由 [`scripts/gen-readme-assets.py`](scripts/gen-readme-assets.py) 程序化生成（Python + Pillow 画 hero、手写 SVG 画结构图）：hero 输出 `docs/assets/dsh-mcp-panel-hero-{zh,en}-{light,dark}.webp`，结构图输出 `docs/assets/dsh-mcp-panel-flow-v5-{light,dark}.svg`，可重复执行。hero 自 2026-12-13 起改用真实截图 [`docs/assets/dsh-mcp-panel-hero-real.png`](docs/assets/dsh-mcp-panel-hero-real.png)（DSH Web GUI 0.3.0-rc.1，1440×900）；动图自 2026-12-13 起也改为真实 UI 动图 [`docs/assets/dsh-mcp-panel-demo-real.gif`](docs/assets/dsh-mcp-panel-demo-real.gif)（同一次真实采集，960×540，10 fps，25 帧）。旧双主题 hero webp 与旧示意动图保留为 illustrative mockup。
 

@@ -9,7 +9,7 @@ name: Compat
 #      loaded; a hang (pending service) hits the 120s timeout and fails, which
 #      is exactly how a missing injected service surfaces.
 #      The profile job runs on the host lines we declare support for: the
-#      current 0.3 line (0.3.0-rc.2) and the older 0.2 compatibility lines.
+#      current 0.3 line (0.3.0-rc.3) and the older 0.2 compatibility lines.
 #   3. uninstall: the profile install must be fully reversible.
 # Platform guard: every assertion here is platform-neutral. Platform-specific
 # behavior (Windows/macOS-only rows) is never asserted on this Linux runner.
@@ -54,7 +54,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        dsh: ['0.2.2-rc.5', '0.2.3-alpha.4', '0.3.0-rc.2']
+        dsh: ['0.2.2-rc.5', '0.2.3-alpha.4', '0.3.0-rc.3']
     steps:
       - uses: actions/checkout@v7
 
