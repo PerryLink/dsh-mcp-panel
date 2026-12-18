@@ -6,13 +6,13 @@
 
 # dsh-mcp-panel
 
-वर्तमान संस्करण `0.7.1`।
+वर्तमान संस्करण `0.7.2`।
 
 **एक ही प्लगइन्स पेज से MCP सर्वर देखें, प्रबंधित करें और टूल कॉल आज़माएँ — लाइव स्थिति, आधिकारिक Settings लेखन, OAuth और ईमानदार निदान।**
 
 आधिकारिक DeepSeek Harness MCP क्लाइंट का प्रबंधन कंसोल: **प्लगइन्स → MCP** में लाइव स्थिति देखें, सर्वर प्रबंधित करें, OAuth संभालें और हाथ से YAML लिखने के बजाय टूल कॉल आज़माएँ।
 
-अंतिम सत्यापन: DeepSeek Harness `dsh-v0.3.0-rc.3` (2026-12-17).
+अंतिम सत्यापन: DeepSeek Harness `dsh-v0.3.0-rc.4` (2026-12-18).
 
 [इंस्टॉल](#तीन-चरणों-में-शुरुआत) · [कॉन्फ़िगरेशन](#कॉन्फ़िगरेशन) · [FAQ](#faq) · [简体中文](README.md) · [English](README-en.md) · [Español](README-es.md) · [Português](README-pt.md) · [हिन्दी](README-hi.md)
 
@@ -316,7 +316,7 @@ manager प्रविष्टियाँ आधिकारिक Settings �
 
 | सतह | स्थिति |
 |---|---|
-| Harness | DeepSeek Harness `dsh-v0.3.0-rc.3` (2026-12-17 को सत्यापित): `engines.dsh >=0.2.2-0 <0.4.0-0`; manager पथ यूनिट-टेस्टेड हैं और 0.2 संगतता पथ बने हुए हैं। |
+| Harness | DeepSeek Harness `dsh-v0.3.0-rc.4` (2026-12-18 को सत्यापित): `engines.dsh >=0.2.2-0 <0.4.0-0`; manager पथ यूनिट-टेस्टेड हैं और 0.2 संगतता पथ बने हुए हैं। |
 | Node | `^24.22.3 \|\| >=26.13.1` |
 | प्लेटफ़ॉर्म | Web GUI (दोहरी सतह: host + ब्राउज़र) |
 | मॉडल | कोई भी (पैनल सामग्री मॉडल संदर्भ नहीं है; केवल `/mcp` आउटपुट मॉडल-पठनीय है) |
@@ -347,7 +347,7 @@ DSH_VERIFY_HOME=<seeded-home> DSH_INSTALL_ANCHOR=<harness>/apps/cli/package.json
   DSH_VERIFY_MANAGER_SMOKE=1 node scripts/verify-headless.mjs
 ```
 
-`pnpm run typecheck` tsconfig `paths` के ज़रिए स्थानीय harness checkout के ताज़ा टाइप फ़ेस हल करता है, जबकि `typecheck:ci` npm-प्रकाशित `0.3.0-rc.3` फ़ेस हल करता है; दोनों हरे रहने चाहिए। `scripts/verify-headless.mjs` असली web profile बूट करता है और `/mcp` का सटीक आउटपुट छापता है। रिलीज़: `node scripts/release.mjs <x.y.z>` पूरा गेट चलाता है, कमिट करता है और स्थानीय रूप से `v<x.y.z>` टैग करता है (कभी पुश नहीं)।
+`pnpm run typecheck` tsconfig `paths` के ज़रिए स्थानीय harness checkout के ताज़ा टाइप फ़ेस हल करता है, जबकि `typecheck:ci` npm-प्रकाशित `0.3.0-rc.4` फ़ेस हल करता है; दोनों हरे रहने चाहिए। `scripts/verify-headless.mjs` असली web profile बूट करता है और `/mcp` का सटीक आउटपुट छापता है। रिलीज़: `node scripts/release.mjs <x.y.z>` पूरा गेट चलाता है, कमिट करता है और स्थानीय रूप से `v<x.y.z>` टैग करता है (कभी पुश नहीं)।
 
 README की छवियाँ [`scripts/gen-readme-assets.py`](scripts/gen-readme-assets.py) से प्रोग्रामेटिक रूप से बनती हैं (Pillow hero बनाता है, SVG संरचना हाथ से लिखी जाती है): hero `docs/assets/dsh-mcp-panel-hero-{zh,en}-{light,dark}.webp` लिखता है, संरचना चित्र `docs/assets/dsh-mcp-panel-flow-v5-{light,dark}.svg` लिखता है, और इसे सुरक्षित रूप से दोबारा चलाया जा सकता है। 2026-12-13 से hero वास्तविक स्क्रीनशॉट है, [`docs/assets/dsh-mcp-panel-hero-real.png`](docs/assets/dsh-mcp-panel-hero-real.png) (DSH Web GUI 0.3.0-rc.1, 1440×900); 2026-12-13 से demo एनिमेशन भी वास्तविक UI कैप्चर है, [`docs/assets/dsh-mcp-panel-demo-real.gif`](docs/assets/dsh-mcp-panel-demo-real.gif) (वही कैप्चर, 960×540, 10 fps, 25 फ़्रेम), और पुराने दोहरे-थीम वाले hero webp तथा पिछला सिंथेटिक demo illustrative mockup के रूप में सुरक्षित हैं।
 
