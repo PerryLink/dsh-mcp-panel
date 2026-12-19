@@ -2,7 +2,13 @@
 
 ## [Unreleased]
 
-## [0.7.3] - 2026-12-19
+## [0.7.4] - 2026-12-19
+
+### Fixed
+
+- `PROBE_CLIENT_INFO.version` now follows the package version. The v0.7.3 tag's release gate failed on the stale 0.7.2 constant, so 0.7.3 was never published; 0.7.4 carries the same docs changes with the version tripwire satisfied.
+
+## [0.7.3] - 2026-12-19 (not published)
 
 ### Docs
 
