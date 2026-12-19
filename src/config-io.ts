@@ -153,3 +153,88 @@ export function parseMcpConfigsImport(text: string): McpConfigImportRow[] {
   }
   return out
 }
+
+/** Secret-shaped environment variable names stripped during pre-import dry-run. */
+const SECRET_ENV_KEY_RE = /(?:token|secret|password|passwd|pwd|api[_-]?key|apikey|auth|private[_-]?key|credential|bearer)/iu
+
+/** Environment variable placeholder pattern (`${VAR}` or `$VAR`) that is safe to preserve. */
+const ENV_PLACEHOLDER_RE = /^\$\{?[A-Za-z_][A-Za-z0-9_]*\}?$/u
+
+/** One stripped secret entry reported by {@link dryRunMcpConfigsImport}. */
+export interface StrippedImportSecret {
+  readonly serverName: string
+  readonly field: 'env' | 'headers'
+  readonly key: string
+}
+
+/** Result of a non-mutating pre-import dry-run with plaintext secrets stripped. */
+export interface McpConfigImportDryRun {
+  /** Validated rows with plaintext env/header secrets removed (safe for preview or staging). */
+  readonly rows: McpConfigImportRow[]
+  /** Plaintext secret keys that were stripped so they never enter profile patches verbatim. */
+  readonly strippedSecrets: StrippedImportSecret[]
+  /** Servers using deprecated HTTP+SSE transports that should migrate to Streamable HTTP. */
+  readonly deprecatedTransports: Array<{ readonly serverName: string; readonly transport: string }>
+  /** Reminder that profile writes stay disabled by default (`writeEnabled: false`). */
+  readonly writeEnabledByDefault: false
+}
+
+/**
+ * Dry-run an MCP config import: validate every row, strip plaintext `env`
+ * secrets and `headers` (preserving `${VAR}` placeholders), and flag any
+ * deprecated SSE transport without mutating any profile file.
+ *
+ * @param text - untrusted import JSON text.
+ * @returns sanitized rows and audit findings.
+ */
+export function dryRunMcpConfigsImport(text: string): McpConfigImportDryRun {
+  const parsed = parseMcpConfigsImport(text)
+  const strippedSecrets: StrippedImportSecret[] = []
+  const deprecatedTransports: Array<{ readonly serverName: string; readonly transport: string }> = []
+
+  const rows = parsed.map((row) => {
+    const config = { ...row.config } as McpServerConfigInput & {
+      env?: Record<string, string>
+      headers?: Record<string, string>
+      transport?: string
+    }
+    if (typeof config.transport === 'string') {
+      const normalized = config.transport.trim().toLowerCase()
+      if (normalized === 'sse' || normalized === 'http+sse') {
+        deprecatedTransports.push({ serverName: row.serverName, transport: config.transport })
+      }
+    }
+    if (config.env !== undefined && typeof config.env === 'object' && config.env !== null) {
+      const cleanEnv: Record<string, string> = {}
+      for (const [key, value] of Object.entries(config.env)) {
+        const trimmed = typeof value === 'string' ? value.trim() : ''
+        if (SECRET_ENV_KEY_RE.test(key) && trimmed !== '' && !ENV_PLACEHOLDER_RE.test(trimmed)) {
+          strippedSecrets.push({ serverName: row.serverName, field: 'env', key })
+          continue
+        }
+        cleanEnv[key] = value
+      }
+      config.env = cleanEnv
+    }
+    if (config.headers !== undefined && typeof config.headers === 'object' && config.headers !== null) {
+      const cleanHeaders: Record<string, string> = {}
+      for (const [key, value] of Object.entries(config.headers)) {
+        const trimmed = typeof value === 'string' ? value.trim() : ''
+        if (trimmed !== '' && !ENV_PLACEHOLDER_RE.test(trimmed)) {
+          strippedSecrets.push({ serverName: row.serverName, field: 'headers', key })
+          continue
+        }
+        cleanHeaders[key] = value
+      }
+      config.headers = cleanHeaders
+    }
+    return { ...row, config: config as McpServerConfigInput }
+  })
+
+  return {
+    rows,
+    strippedSecrets,
+    deprecatedTransports,
+    writeEnabledByDefault: false,
+  }
+}

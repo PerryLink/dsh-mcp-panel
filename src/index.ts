@@ -55,7 +55,7 @@ export { groupMcpTools, countServerTools } from './grouping.ts'
 export { aggregateServerView, aggregateSnapshot, configViewOf, deriveTarget, serverNameOf } from './aggregate.ts'
 export { sanitizeError, sanitizeText, sanitizeUrl } from './sanitize.ts'
 export { diagnoseServer, type McpDiagnostic, type McpSuggestionCode, type McpHealthFacts } from './diagnostics.ts'
-export { probeEndpoint, probeJob, mcpProbeTool } from './probe.ts'
+export { probeEndpoint, probeJob, mcpProbeTool, MCP_PROTOCOL_VERSION, DEPRECATED_MCP_TRANSPORTS, isDeprecatedMcpTransport } from './probe.ts'
 export {
   validateServerConfig,
   mergeServerConfig,
@@ -76,8 +76,8 @@ export { createTrialCaller, validateTrialRequest, RESOURCE_TOOL_NAMES, RESOURCE_
 export { MCP_STATUS_EVENT, type McpStatusPayload, type McpStatusQuery, type McpServerStatus } from './upstream.ts'
 export { DEFAULT_CATALOG, CATALOG_SCHEMA, mergeCatalog, catalogToConfigInput, catalogIssues, catalogOverlayIssues } from './catalog.ts'
 export type { CatalogEntry, CatalogIssue } from './catalog.ts'
-export { exportMcpConfigs, parseMcpConfigsImport, MCP_CONFIG_EXPORT_SCHEMA } from './config-io.ts'
-export type { McpConfigExportRow, McpConfigImportRow } from './config-io.ts'
+export { exportMcpConfigs, parseMcpConfigsImport, dryRunMcpConfigsImport, MCP_CONFIG_EXPORT_SCHEMA } from './config-io.ts'
+export type { McpConfigExportRow, McpConfigImportRow, McpConfigImportDryRun, StrippedImportSecret } from './config-io.ts'
 export type * from './wire.ts'
 
 /**

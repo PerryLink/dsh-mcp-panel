@@ -50,8 +50,18 @@ declare module '@deepseek-ai/dsh-jobs' {
   }
 }
 
-/** JSON-RPC MCP initialize request used by the probe (protocol constant). */
-const INITIALIZE_PROTOCOL_VERSION = '2024-11-05'
+/** JSON-RPC MCP initialize protocol version (aligned to MCP 2026-07-28 Streamable HTTP). */
+export const MCP_PROTOCOL_VERSION = '2026-07-28' as const
+const INITIALIZE_PROTOCOL_VERSION = MCP_PROTOCOL_VERSION
+
+/** Deprecated MCP transports superseded by Streamable HTTP. */
+export const DEPRECATED_MCP_TRANSPORTS = ['sse', 'http+sse'] as const
+
+/** Returns true when a configured transport uses the deprecated HTTP+SSE transport. */
+export function isDeprecatedMcpTransport(transport: string): boolean {
+  const normalized = transport.trim().toLowerCase()
+  return normalized === 'sse' || normalized === 'http+sse'
+}
 
 /** MCP clientInfo facts; protocol constants, not configuration. Exported so the
  * version-consistency tripwire (`tests/version.spec.ts`) can assert the
@@ -152,6 +162,7 @@ export async function probeEndpoint(
       headers: {
         'content-type': 'application/json',
         accept: 'application/json, text/event-stream',
+        'MCP-Protocol-Version': INITIALIZE_PROTOCOL_VERSION,
         ...headers,
       },
       body: JSON.stringify({
