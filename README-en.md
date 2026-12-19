@@ -6,7 +6,7 @@
 
 # dsh-mcp-panel
 
-Current version `0.7.2`.
+Current version `0.7.3`.
 
 **Inspect, manage, and trial-call MCP servers from one Plugins page — live status, official Settings writes, OAuth and honest diagnostics.**
 
@@ -304,6 +304,7 @@ It does not replace them. The official manager/client own the bridge, connection
 
 - **Permissions**: the `dshWorkshop` manifest declares `network:outbound` and `native-code:none`.
 - **Data**: snapshots never carry config values. Manager entries write through official Settings and legacy rows write append-only patches (both off by default). Credential values go only to the official credentials service; snapshots, previews, and errors show only reference names or `***`. URL query credentials, userinfo passwords, header values, bearer tokens, and JWTs are redacted before rendering.
+- **Telemetry**: none. The panel adds no analytics, telemetry, advertising or hosted account, and sends no data to PerryLink. The declared `network:outbound` permission covers the official manager/OAuth and configured MCP endpoints the panel operates through; MCP transport traffic itself belongs to the official manager/client.
 
 ## Known limitations
 
@@ -338,6 +339,17 @@ MCP **prompt templates** and **resource subscriptions** remain deferred upstream
 - [DSH Market](https://dsh.market/) (listed)
 - **1024 store channel**: `npm i -g dsh1024` once, then `dsh1024 plugin --profile web add dsh-mcp-panel` (counts toward the [deepseek1024.com](https://deepseek1024.com) install ranking)
 - [Ecosystem knowledge base](https://perrylink.github.io/dsh-plugin-guide/) — measured data, not marketing: plugin development guide · plugin-selection data · maintenance criteria
+
+### Trust Suite
+
+`dsh-mcp-panel` is the MCP visibility/control surface for the PerryLink Trust Suite. It does not itself emit approval or review verdicts; MCP tool calls still pass through the host's approval chain, where the suite's other plugins operate:
+
+- [dsh-permission-rules](https://github.com/PerryLink/dsh-permission-rules) and [dsh-auto-review](https://github.com/PerryLink/dsh-auto-review) decide `ask`/`ai` tool calls, including MCP tool calls, on the host's approval seam. The panel does not wrap the tool registry or override their decisions.
+- [dsh-audit-log](https://github.com/PerryLink/dsh-audit-log) — append-only hash-chained audit log; with `autoIngest` it records `permissionRules/decision` and `autoReview/verdict` events for verification and export.
+- [dsh-review-inbox](https://github.com/PerryLink/dsh-review-inbox) — local human-exception queue for permission-rule asks and auto-review fallbacks.
+- [dsh-review-lenses](https://github.com/PerryLink/dsh-review-lenses) — review-view lenses for changes; complementary, not part of MCP status or tool-call adjudication.
+
+Each package is independently installable and optional; the panel does not import, start or require them. Check each repository for its current install/publication status; this is not a claim of a certified end-to-end test.
 
 ## Development
 

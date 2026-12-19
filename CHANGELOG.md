@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+## [0.7.3] - 2026-12-19
+
+### Docs
+
+- Add an explicit "Telemetry: none" statement to Permissions & data and the Trust Suite closed-loop links (permission-rules, auto-review, audit-log, review-inbox, review-lenses), without claiming the panel emits verdicts.
+- Align `docs/compatibility.md` with the pinned 0.3.0-rc.4 devDependencies and the CI matrix (rc.4 included).
+
 ## [0.7.2] - 2026-12-18
 
 - Compatibility: verify against DeepSeek Harness 0.3.0-rc.4 and refresh the README verification stamps; devDependencies/toolchain pins are aligned to 0.3.0-rc.4 (engines.dsh/peers only append >=0.3.0-0 <0.4.0-0 where the previous range did not already admit it).

@@ -11,7 +11,7 @@ This file keeps no separate version matrix of its own.
   - `>=0.1.2-rc.1 <0.2.0 || >=0.1.5-alpha.1 <0.2.0 || >=0.1.6-0 <0.2.0 || >=0.1.7-0 <0.2.0 || >=0.2.0-0 <0.4.0-0 || >=0.2.1-0 <0.4.0-0 || >=0.2.2-0 <0.4.0-0 || >=0.2.3-0 <0.4.0-0 || >=0.3.0-0 <0.4.0-0` — `@deepseek-ai/dsh-api-remotes`, `@deepseek-ai/dsh-client-connection`, `@deepseek-ai/dsh-client-locale`, `@deepseek-ai/dsh-client-ui-settings`, `@deepseek-ai/dsh-commands`, `@deepseek-ai/dsh-jobs`, `@deepseek-ai/dsh-tools`, `@deepseek-ai/dsh-typert-protocol`, `@deepseek-ai/dsh-subprocess`
   - `>=0.3.0-0 <0.4.0-0` — optional manager-path peers: `@deepseek-ai/dsh-credentials`, `@deepseek-ai/dsh-mcp-manager`, `@deepseek-ai/dsh-settings`
 - Other peers (not DSH releases): `@deepseek-ai/cordis` `^4.0.5-alpha.1 || ^4.2.0-alpha.3`, `@deepseek-ai/cordis-plugin-loader` `^1.0.3 || ~1.2.0-alpha.4`, `@deepseek-ai/schemastery` `^3.18.5-alpha.1 || ^3.20.0-alpha.3`
-- Declared tested host releases in the Workshop manifest: 0.2.2-rc.5, 0.2.3-alpha.4, 0.3.0-alpha.1, 0.3.0-rc.1, 0.3.0-rc.2, and 0.3.0-rc.3.
+- Declared tested host releases in the Workshop manifest: 0.2.2-rc.5, 0.2.3-alpha.4, 0.3.0-alpha.1, 0.3.0-rc.1, 0.3.0-rc.2, 0.3.0-rc.3, and 0.3.0-rc.4.
 
 ## Client / host shape
 
@@ -30,9 +30,9 @@ This file keeps no separate version matrix of its own.
 - `pnpm test` — vitest, including Host manager/Settings fake-world tests and client render/registration tests
 - `pnpm run lint`, `pnpm run build`, `pnpm run verify:self-contained`, `pnpm run verify:artifacts`
 - `pnpm run check:readmes`, `pnpm run check:version`
-- `.github/workflows/compat.yml` installs the packed tarball into a scratch profile and verifies the row mounts on 0.2.2-rc.5, 0.2.3-alpha.4, and 0.3.0-rc.3.
+- `.github/workflows/compat.yml` installs the packed tarball into a scratch profile and verifies the row mounts on 0.2.2-rc.5, 0.2.3-alpha.4, 0.3.0-rc.3, and 0.3.0-rc.4.
 - A packed 0.7.0 tarball was installed into a fresh 0.3.0-rc.2 web profile and smoke-tested: the plugin row mounted, the `mcpPanel/status` Typert descriptor registered, `/mcp` returned the honest empty state, and the manager Settings preview found namespace `mcp-manager` without leaking env values.
-- In this pass the unit tests, `typecheck`, `typecheck:ci`, `lint`, `build`, `verify:self-contained`, and `verify:artifacts` ran against DSH `0.3.0-rc.3` devDependencies (2026-12-17); the historical profile-level smoke above was not rerun on rc.3.
+- The unit tests, `typecheck`, `typecheck:ci`, `lint`, `build`, `verify:self-contained`, and `verify:artifacts` were rerun against DSH `0.3.0-rc.4` devDependencies on 2026-12-19; the historical profile-level smoke above was not rerun on rc.4.
 - No aggregate `pnpm run check` script is declared.
 
 ## Known limitations

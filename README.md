@@ -6,7 +6,7 @@
 
 # dsh-mcp-panel
 
-当前版本 `0.7.2`。
+当前版本 `0.7.3`。
 
 **把 MCP 服务器的增删改和工具试用收进一个设置页——状态诚实、写入可逆。**
 
@@ -304,6 +304,7 @@ manager 条目写入走官方 Settings 的 `config.servers`（不是直接改 YA
 
 - **权限**：`dshWorkshop` manifest 声明 `network:outbound` 与 `native-code:none`。
 - **数据**：面板快照不含配置值；manager 条目通过官方 Settings 写入，旧行只写追加 patch（两者默认关闭）。凭据值只写往官方 credentials 服务，快照/预览/错误只显示引用名或 `***`。URL 查询凭据、userinfo 密码、header 值、Bearer token、JWT 在渲染前一律打码。
+- **遥测**：无。本面板不添加分析、遥测、广告或托管账户，也不向 PerryLink 发送任何数据。声明的 `network:outbound` 权限用于面板经手的官方 manager/OAuth 与已配置 MCP 端点；MCP 传输流量本身属于官方 manager/client。
 
 ## 已知限制
 
@@ -338,6 +339,17 @@ MCP **prompt 模板**与**资源订阅**仍待上游；能力一览中 Prompts �
 - [DSH Market](https://dsh.market/)（已上架）
 - **1024 商店渠道**：先 `npm i -g dsh1024`，再 `dsh1024 plugin --profile web add dsh-mcp-panel`（计入 [deepseek1024.com](https://deepseek1024.com) 安装排行）
 - [生态实测知识库](https://perrylink.github.io/dsh-plugin-guide/)：插件开发指南 · 选型实测数据 · 维护取舍判据
+
+### Trust Suite
+
+`dsh-mcp-panel` 是 PerryLink Trust Suite 的 MCP 可见性/控制面。它自身不产出审批或审查裁决；MCP 工具调用仍经过宿主审批链，由 suite 的其他插件在那里工作：
+
+- [dsh-permission-rules](https://github.com/PerryLink/dsh-permission-rules) 与 [dsh-auto-review](https://github.com/PerryLink/dsh-auto-review)：在宿主审批接缝上裁决 `ask`/`ai` 工具调用（包括 MCP 工具调用）。本面板不包裹工具注册表，也不覆盖它们的决定。
+- [dsh-audit-log](https://github.com/PerryLink/dsh-audit-log)：只追加的哈希链审计日志；开启 `autoIngest` 时记录 `permissionRules/decision` 与 `autoReview/verdict` 事件，供校验与导出。
+- [dsh-review-inbox](https://github.com/PerryLink/dsh-review-inbox)：面向权限规则 ask 与 auto-review fallback 的本地人工例外队列。
+- [dsh-review-lenses](https://github.com/PerryLink/dsh-review-lenses)：面向变更的审查视图滤镜；是补充，不属于 MCP 状态或工具调用裁决。
+
+各包独立安装且均为可选；本面板不导入、不启动也不依赖它们。各仓当前安装/发布状态请以其仓库为准；本节不表示已完成经过认证的端到端测试。
 
 ## 开发
 
