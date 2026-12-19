@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- Add `health-vietnam` zero-auth Streamable HTTP entry to `DEFAULT_CATALOG` (`src/catalog.ts`).
+
 ## [0.7.4] - 2026-12-19
 
 ### Fixed

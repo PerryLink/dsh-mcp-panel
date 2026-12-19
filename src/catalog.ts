@@ -110,6 +110,14 @@ export const DEFAULT_CATALOG: readonly CatalogEntry[] = Object.freeze([
     args: ['-y', '@modelcontextprotocol/server-memory'],
     tags: ['memory', 'official'],
   },
+  {
+    id: 'health-vietnam',
+    name: 'Health Vietnam',
+    description: 'Evidence-based medical guides, knowledge graph, and clinical calculators.',
+    transport: 'streamable-http',
+    url: 'https://healthvietnam.com/mcp',
+    tags: ['health', 'research', 'calculators', 'no-auth'],
+  },
 ])
 
 /**
