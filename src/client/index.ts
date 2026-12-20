@@ -164,14 +164,19 @@ export async function apply(ctx: ClientContext): Promise<void> {
     // snapshot read, so streaming the whole snapshot would duplicate them.
     const watchManager: McpPanelTabInjected['watchManager'] = (onChange) => {
       const remote = scope.remote as typeof scope.remote & {
-        mcpManager?: { watch?: (signal?: AbortSignal) => AsyncIterable<unknown> }
         $stream?: (options: {
           name: string
           open: (signal: AbortSignal) => AsyncIterable<unknown>
           ended: () => Error
         }) => { [Symbol.asyncIterator](): AsyncIterator<{ accept?: () => void }>; dispose?: () => Promise<void> }
       }
-      const manager = remote.mcpManager
+      // Optional capability: read the namespace service through the context
+      // lookup instead of property access, so a host without mcp-manager does
+      // not throw "cannot get property remote.mcpManager without inject" and
+      // the legacy-row view still renders.
+      const manager = scope.get('remote.mcpManager') as {
+        watch?: (signal?: AbortSignal) => AsyncIterable<unknown>
+      } | undefined
       if (manager?.watch === undefined || remote.$stream === undefined) return () => undefined
       const stream = remote.$stream({
         name: 'MCP manager',

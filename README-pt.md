@@ -6,7 +6,7 @@
 
 # dsh-mcp-panel
 
-Versão atual `0.7.5`.
+Versão atual `0.7.6`.
 
 **Inspecione, gerencie e teste servidores MCP em uma única página de Plugins — status ao vivo, gravações via Configurações oficiais, OAuth e diagnósticos honestos.**
 

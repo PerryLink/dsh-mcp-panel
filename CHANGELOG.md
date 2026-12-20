@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.7.6] - 2026-12-20
+
+### Fixed
+
+- **MCP tab no longer crashes on DSH Desktop 0.3.0-rc.4 (#70).** `watchManager` read `remote.mcpManager` through the strict Cordis remote proxy inside a scope that only injected `remote.mcpPanel`, throwing `Cannot get property "remote.mcpManager" without inject` while the tab mounted and leaving the pane blank. The optional manager namespace is now read through `scope.get('remote.mcpManager')`; profiles without `mcp-manager` still render the legacy-row view. A strict-scope regression test covers the optional read path.
+
 ## [0.7.5] - 2026-12-20
 
 - Add v2 modules, tests and main-entry wiring.
@@ -574,9 +580,3 @@ Initial release.
   - `mcp_probe` one-shot Streamable HTTP connectivity probe (background job, panel-only results).
   - Display sanitization (URL query credentials, userinfo passwords, header values, bearer tokens, JWTs, env-var credentials).
   - Consumption of the proposed upstream `mcp/status` seam (typed event + query service, feature-detected; honest `unknown`/`derived` fallback).
-- Hand-written `./typert` host manifest + client Remote contribution sharing one canonical descriptor.
-- 58 unit tests; headless verification script; Apache-2.0; five-language READMEs.
-
-### Verified
-
-- Against a source checkout of deepseek-harness (workspace packages `0.1.0-rc.5`, mainline `7b9644f`): headless `/mcp` end-to-end (13 real tools enumerated), live web profile (gateway RPC, client bundle, boot manifest).
