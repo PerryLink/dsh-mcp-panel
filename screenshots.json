@@ -19,20 +19,5 @@
     "durationSeconds": 7.7,
     "bytes": 248752,
     "sha256": "61ee80a9fbb882dc1569842d7911e24ae169e969eea5217d2bf4ae425b5be173"
-  },
-  {
-    "path": "docs/assets/dsh-mcp-panel-hero-{zh,en}-{light,dark}.webp",
-    "kind": "hero (retained earlier asset)",
-    "alt": "dsh-mcp-panel illustrative dual-theme hero",
-    "caption": "Illustrative mockup: rendered by scripts/gen-readme-assets.py, retained after the real capture became the README hero.",
-    "illustrative": true
-  },
-  {
-    "path": "docs/assets/dsh-mcp-panel-demo.gif",
-    "kind": "demo (retained earlier asset)",
-    "alt": "Animated dsh-mcp-panel terminal session",
-    "caption": "Retained earlier synthetic demo: frames rendered from the real command output, not a screenshot. Superseded by docs/assets/dsh-mcp-panel-demo-real.gif.",
-    "archived": true,
-    "illustrative": true
   }
 ]

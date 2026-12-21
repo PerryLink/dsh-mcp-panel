@@ -1,6 +1,7 @@
 {
   "meta": {
     "title": "MCP Panel",
-    "description": "Manage and trial MCP servers from one Plugins page — live manager status, Settings-backed config edits, OAuth actions and honest diagnostics."
+    "description": "Manage and trial MCP servers from one Plugins page — live manager status, Settings-backed config edits, OAuth actions and honest diagnostics.",
+    "detail": "README-en.md"
   }
 }
