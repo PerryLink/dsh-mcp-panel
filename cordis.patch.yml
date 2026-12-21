@@ -5,7 +5,7 @@
 # its explicit, token-bound, consent-gated, backup-first CRUD actions; writes
 # are OFF by default and verification failure rolls the append back.
 - insert:
-    - id: mcp-panel
+    - id: perrylink-mcp-panel
       name: dsh-mcp-panel
       config:
         # One-shot Streamable HTTP connectivity probe tool (background job;
