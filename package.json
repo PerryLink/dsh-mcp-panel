@@ -1,6 +1,6 @@
 {
   "name": "dsh-mcp-panel",
-  "version": "0.7.7",
+  "version": "0.7.8",
   "description": "MCP management console for DeepSeek Harness: /mcp health diagnostics, native status and config.servers CRUD via Settings, OAuth actions, a tool trial console over the official pipeline, credentials-safe previews, connection history, and live stream.",
   "repository": {
     "type": "git",
