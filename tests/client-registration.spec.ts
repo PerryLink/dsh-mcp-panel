@@ -310,6 +310,36 @@ describe('settings tab slot selection', () => {
     expect(disposeStream).toHaveBeenCalled()
   })
 
+  it('reads the DSH 0.4.0+ colon key remote:mcpManager before falling back to remote.mcpManager', async () => {
+    const { ctx, registered, slots } = makeCtx(async () => ({ ok: true, value: null }))
+    const accept = vi.fn()
+    const watch = vi.fn((_signal?: AbortSignal) => (async function* () {
+      yield { accept }
+    })())
+    const manager = { watch }
+    ;(ctx.get as unknown as ReturnType<typeof vi.fn>).mockImplementation((name: string) => (
+      name === 'remote:mcpManager' ? manager : name === 'slots' ? slots : undefined
+    ))
+    const disposeStream = vi.fn(async () => undefined)
+    const $stream = vi.fn((options: { open: (signal: AbortSignal) => AsyncIterable<unknown> }) => ({
+      async *[Symbol.asyncIterator]() { yield* options.open(new AbortController().signal) },
+      dispose: disposeStream,
+    }))
+    ;(ctx.remote as unknown as Record<string, unknown>)['$stream'] = $stream
+    await apply(ctx)
+    const injected = (registered[0]!.options['inject'] as () => {
+      watchManager: (onChange: () => void) => () => void
+    })()
+    const onChange = vi.fn()
+    const dispose = injected.watchManager(onChange)
+    for (let i = 0; i < 5; i++) await Promise.resolve()
+    expect(watch).toHaveBeenCalledTimes(1)
+    expect(accept).toHaveBeenCalledTimes(1)
+    expect(onChange).toHaveBeenCalledTimes(1)
+    dispose()
+    expect(disposeStream).toHaveBeenCalled()
+  })
+
   it('falls back to the other slot when register refuses the preferred name', async () => {
     const { ctx, registered } = makeCtx(async () => ({ ok: true, value: null }), undefined, {
       declared: ['settings.plugins.tab', 'plugins.tab'],

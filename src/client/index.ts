@@ -173,8 +173,10 @@ export async function apply(ctx: ClientContext): Promise<void> {
       // Optional capability: read the namespace service through the context
       // lookup instead of property access, so a host without mcp-manager does
       // not throw "cannot get property remote.mcpManager without inject" and
-      // the legacy-row view still renders.
-      const manager = scope.get('remote.mcpManager') as {
+      // the legacy-row view still renders. Probe DSH 0.4.0+'s colon key before
+      // falling back to the 0.3.x dot key.
+      const getService = scope.get as unknown as (name: string) => unknown
+      const manager = (getService.call(scope, 'remote:mcpManager') ?? scope.get('remote.mcpManager')) as {
         watch?: (signal?: AbortSignal) => AsyncIterable<unknown>
       } | undefined
       if (manager?.watch === undefined || remote.$stream === undefined) return () => undefined
