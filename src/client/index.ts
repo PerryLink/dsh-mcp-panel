@@ -115,11 +115,11 @@ export async function apply(ctx: ClientContext): Promise<void> {
   ctx.effect(() => ctx.locale.register(NS, { zh, en, ja, es, fr, de, ru, pt }), 'dsh-mcp-panel: dictionaries')
   ctx.effect(() => installPanelStyles(), 'dsh-mcp-panel: stylesheet')
 
-  // $mount registers the 'remote.mcpPanel' namespace service and owns its
+  // $mount registers the 'remote:mcpPanel' namespace service and owns its
   // removal for this fiber's lifetime.
   await ctx.remote.$mount(MCP_PANEL_REMOTE)
 
-  ctx.inject(['remote.mcpPanel'], (scope) => {
+  ctx.inject(['remote:mcpPanel'], (scope) => {
     // The slots service owner moved across harness lines (rc.2's client
     // runtime, then the UI renderer); read it through the local structural
     // contract so both lines compile against the same runtime shape.
@@ -176,7 +176,7 @@ export async function apply(ctx: ClientContext): Promise<void> {
       // the legacy-row view still renders. Probe DSH 0.4.0+'s colon key before
       // falling back to the 0.3.x dot key.
       const getService = scope.get as unknown as (name: string) => unknown
-      const manager = (getService.call(scope, 'remote:mcpManager') ?? scope.get('remote.mcpManager')) as {
+      const manager = (getService.call(scope, 'remote:mcpManager') ?? scope.get('remote:mcpManager')) as {
         watch?: (signal?: AbortSignal) => AsyncIterable<unknown>
       } | undefined
       if (manager?.watch === undefined || remote.$stream === undefined) return () => undefined

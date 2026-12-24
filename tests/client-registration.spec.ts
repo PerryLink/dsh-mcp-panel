@@ -283,11 +283,11 @@ describe('settings tab slot selection', () => {
     })())
     const manager = { watch }
     ;(ctx.get as unknown as ReturnType<typeof vi.fn>).mockImplementation((name: string) => (
-      name === 'remote.mcpManager' ? manager : name === 'slots' ? slots : undefined
+      name === 'remote:mcpManager' ? manager : name === 'slots' ? slots : undefined
     ))
     Object.defineProperty(ctx.remote as object, 'mcpManager', {
       configurable: true,
-      get() { throw new Error('Cannot get property "remote.mcpManager" without inject') },
+      get() { throw new Error('Cannot get property "remote:mcpManager" without inject') },
     })
     const disposeStream = vi.fn(async () => undefined)
     const $stream = vi.fn((options: { open: (signal: AbortSignal) => AsyncIterable<unknown> }) => ({
