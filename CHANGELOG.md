@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.7.9] - 2026-12-24
+
+### Changed
+
+- fix(compat): probe Cordis 0.4.0 colon key remote:mcpManager before legacy dot key
+
 ## [0.7.8] - 2026-12-23
 
 - Maintenance release: sync the latest repository state, metadata and documentation.
