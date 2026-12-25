@@ -175,7 +175,7 @@
     }
   },
   "dependencies": {
-    "zod": "4.6.6"
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@deepseek-ai/cordis": "4.2.2-alpha.3",
@@ -213,10 +213,10 @@
     "@deepseek-ai/dsh-typert-protocol": "0.4.0-alpha.1",
     "@deepseek-ai/schemastery": "3.20.2-alpha.3",
     "@types/node": "^24.0.0",
-    "@types/react": "19.3.0",
-    "@vitest/coverage-v8": "5.0.0",
+    "@types/react": "19.3.4",
+    "@vitest/coverage-v8": "5.1.2",
     "jsdom": "^30.0.1",
-    "oxlint": "1.83.0",
+    "oxlint": "1.99.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "vitest": "^5.0.0",
