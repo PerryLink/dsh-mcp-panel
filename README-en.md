@@ -10,7 +10,7 @@
 *把 MCP 服务器的增删改和工具试用收进一个设置页——状态诚实、写入可逆。*
 
 <!-- automd:compat -->
-DSH `>=0.3.0-rc.4 <0.4.0-0` (verified `v0.3.0-rc.4`) · Node `>=24.9.0 <25` · Apache-2.0 · Community plugin, unaffiliated with DeepSeek · [简体中文](README.md) | English
+DSH `>=0.3.0-rc.4 <0.5.0-0` (verified `v0.3.0-rc.4`) · Node `>=24.9.0 <25` · Apache-2.0 · Community plugin, unaffiliated with DeepSeek · [简体中文](README.md) | English
 <!-- /automd:compat -->
 
 <!-- automd:npm-downloads -->
@@ -144,7 +144,7 @@ All knobs are Schemastery `Config` fields configurable in `cordis.patch.yml`. Th
 
 | Dimension | Status |
 |---|---|
-| **Host** | DeepSeek Harness `>=0.3.0-rc.4 <0.4.0-0` (verified on `v0.3.0-rc.4`; retains 0.2 standalone fallback; see [docs/compatibility.md](docs/compatibility.md)) |
+| **Host** | DeepSeek Harness `>=0.3.0-rc.4 <0.5.0-0` (verified on `v0.3.0-rc.4`; retains 0.2 standalone fallback; see [docs/compatibility.md](docs/compatibility.md)) |
 | **Node.js** | `>=24.9.0 <25` (host runtime line `^24.22.3 \|\| >=26.13.1`) |
 | **Platform** | Web GUI (Host + browser); UI covers 8 host locales, `/mcp` supports 5 output languages |
 | **Models** | Any (panel views never enter model context; only `/mcp` output is model-visible) |

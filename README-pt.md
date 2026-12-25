@@ -10,7 +10,7 @@
 *把 MCP 服务器的增删改和工具试用收进一个设置页——状态诚实、写入可逆。*
 
 <!-- automd:compat -->
-DSH `>=0.3.0-rc.4 <0.4.0-0` (verificado `v0.3.0-rc.4`) · Node `>=24.9.0 <25` · Apache-2.0 · Plugin comunitário, sem afiliação com a DeepSeek · [简体中文](README.md) | [English](README-en.md) | [Español](README-es.md) | Português | [हिन्दी](README-hi.md)
+DSH `>=0.3.0-rc.4 <0.5.0-0` (verificado `v0.3.0-rc.4`) · Node `>=24.9.0 <25` · Apache-2.0 · Plugin comunitário, sem afiliação com a DeepSeek · [简体中文](README.md) | [English](README-en.md) | [Español](README-es.md) | Português | [हिन्दी](README-hi.md)
 <!-- /automd:compat -->
 
 <!-- automd:npm-downloads -->
@@ -144,7 +144,7 @@ Todos os parâmetros são campos `Config` do Schemastery configuráveis em `cord
 
 | Dimensão | Status |
 |---|---|
-| **Host** | DeepSeek Harness `>=0.3.0-rc.4 <0.4.0-0` (verificado em `v0.3.0-rc.4`; mantém fallback autônomo 0.2; veja [docs/compatibility.md](docs/compatibility.md)) |
+| **Host** | DeepSeek Harness `>=0.3.0-rc.4 <0.5.0-0` (verificado em `v0.3.0-rc.4`; mantém fallback autônomo 0.2; veja [docs/compatibility.md](docs/compatibility.md)) |
 | **Node.js** | `>=24.9.0 <25` (linha de runtime do host `^24.22.3 \|\| >=26.13.1`) |
 | **Plataforma** | Web GUI (Host + navegador); UI cobre 8 idiomas de host, `/mcp` suporta 5 idiomas de saída |
 | **Modelos** | Qualquer um (visualizações do painel nunca entram no contexto do modelo; apenas a saída de `/mcp` é visível ao modelo) |

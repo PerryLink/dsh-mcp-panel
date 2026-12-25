@@ -10,7 +10,7 @@
 *把 MCP 服务器的增删改和工具试用收进一个设置页——状态诚实、写入可逆。*
 
 <!-- automd:compat -->
-DSH `>=0.3.0-rc.4 <0.4.0-0` (सत्यापित `v0.3.0-rc.4`) · Node `>=24.9.0 <25` · Apache-2.0 · कम्युनिटी प्लगइन, DeepSeek से संबद्ध नहीं · [简体中文](README.md) | [English](README-en.md) | [Español](README-es.md) | [Português](README-pt.md) | हिन्दी
+DSH `>=0.3.0-rc.4 <0.5.0-0` (सत्यापित `v0.3.0-rc.4`) · Node `>=24.9.0 <25` · Apache-2.0 · कम्युनिटी प्लगइन, DeepSeek से संबद्ध नहीं · [简体中文](README.md) | [English](README-en.md) | [Español](README-es.md) | [Português](README-pt.md) | हिन्दी
 <!-- /automd:compat -->
 
 <!-- automd:npm-downloads -->
@@ -144,7 +144,7 @@ Unknown MCP server "nope" (configured: github)
 
 | आयाम | स्थिति |
 |---|---|
-| **होस्ट** | DeepSeek Harness `>=0.3.0-rc.4 <0.4.0-0` (`v0.3.0-rc.4` पर सत्यापित; 0.2 स्टैंडअलोन फ़ॉलबैक सुरक्षित; देखें [docs/compatibility.md](docs/compatibility.md)) |
+| **होस्ट** | DeepSeek Harness `>=0.3.0-rc.4 <0.5.0-0` (`v0.3.0-rc.4` पर सत्यापित; 0.2 स्टैंडअलोन फ़ॉलबैक सुरक्षित; देखें [docs/compatibility.md](docs/compatibility.md)) |
 | **Node.js** | `>=24.9.0 <25` (होस्ट रनटाइम पंक्ति `^24.22.3 \|\| >=26.13.1`) |
 | **प्लेटफ़ॉर्म** | Web GUI (होस्ट + ब्राउज़र); UI 8 होस्ट लोकेल और `/mcp` 5 आउटपुट भाषाओं का समर्थन करता है |
 | **मॉडल** | कोई भी (पैनल दृश्य कभी मॉडल संदर्भ में नहीं जाते; केवल `/mcp` आउटपुट मॉडल-दृश्यमान है) |
