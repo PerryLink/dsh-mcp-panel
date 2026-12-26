@@ -29,18 +29,20 @@ dsh plugin --profile web add dsh-mcp-panel
 
 ![dsh-mcp-panel 真实 UI 动图：在 DSH Web GUI 的插件 → MCP 面板展开官方 manager 服务器并查看 2 Tools 工具清单](docs/assets/dsh-mcp-panel-demo-real.gif)
 
-> **说明：** 两类配置写入（manager Settings 与旧 client 行 patch）均默认关闭（`writeEnabled: false`）；只读观测、健康诊断与旧片段复制开箱可用。
+> **说明：** 两类配置写入（manager Settings 与旧 client 行 patch）均默认关闭（`writeEnabled: false`、`allowUnattendedWrites: false`）；只读观测、健康诊断与旧片段复制开箱可用。本插件的密钥引用走 DSH 原生 `credentials` 服务（`${credential:REF}`），与 PerryLink 连接器家族的 `dsh-keyseam`（`perrylinkSecret`）相互独立；另请注意本仓为 `PerryLink/dsh-mcp-panel`（非第三方同名包）。
 
 ## 快速上手
 
 ```sh
-# 1. 安装（三选一）
+# 1. 安装（三选一；将 web 替换为 desktop 可装入桌面端）
 dsh plugin --profile web add dsh-mcp-panel
 # 或 git 通道：dsh plugin --profile web add github:PerryLink/dsh-mcp-panel
 # 或 tarball：dsh plugin --profile web add ./dsh-mcp-panel-<version>.tgz
 
-# 2. 验证 profile 行已挂载
+# 2. 验证 profile 行已挂载（macOS / Linux）
 dsh --profile web --dump-config | grep -A3 'id: mcp-panel'
+# Windows (PowerShell)
+dsh --profile web --dump-config | Select-String 'id: mcp-panel' -Context 0,3
 ```
 
 打开 **插件 → MCP** 页面，或直接运行 `/mcp`：
@@ -168,7 +170,6 @@ Unknown MCP server "nope" (configured: github)
 ## 生态与互操作
 
 - 社区分发与文档：[Gitee 镜像](https://gitee.com/perrylink/dsh-mcp-panel) · [dshfind 插件页](https://dshfind.com/plugins/PerryLink/dsh-mcp-panel) · [OpenSSF Scorecard](https://securityscorecards.dev/viewer/?uri=github.com/PerryLink/dsh-mcp-panel) · [DSH Market](https://dsh.market/) · [生态实测知识库](https://perrylink.github.io/dsh-plugin-guide/)
-- 1024 商店渠道：`npm i -g dsh1024 && dsh1024 plugin --profile web add dsh-mcp-panel`
 - PerryLink 全部 99 个插件目录见 [插件家族列表](docs/family.md)。
 - 致谢：[@PerryLink](https://github.com/PerryLink)（创建与维护）、[@xiaoyuyu6420](https://github.com/xiaoyuyu6420)（PR #5 client 构建依赖诊断）、[@feiler0](https://github.com/feiler0)（PR #7/#15 stdio MCP 握手探测）。
 

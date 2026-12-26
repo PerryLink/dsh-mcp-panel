@@ -41,6 +41,8 @@ dsh plugin --profile web add dsh-mcp-panel
 
 # 2. Verificar se a linha do perfil está montada
 dsh --profile web --dump-config | grep -A3 'id: mcp-panel'
+# Windows PowerShell
+dsh --profile web --dump-config | Select-String 'id: mcp-panel'
 ```
 
 Abra **Plugins → MCP** ou execute `/mcp`:
@@ -168,7 +170,6 @@ Todos os parâmetros são campos `Config` do Schemastery configuráveis em `cord
 ## Ecossistema e interoperabilidade
 
 - Distribuição e guias: [Espelho Gitee](https://gitee.com/perrylink/dsh-mcp-panel) · [dshfind](https://dshfind.com/plugins/PerryLink/dsh-mcp-panel) · [OpenSSF Scorecard](https://securityscorecards.dev/viewer/?uri=github.com/PerryLink/dsh-mcp-panel) · [DSH Market](https://dsh.market/) · [Guia de plugins](https://perrylink.github.io/dsh-plugin-guide/)
-- Canal 1024 Store: `npm i -g dsh1024 && dsh1024 plugin --profile web add dsh-mcp-panel`
 - Catálogo completo de todos os 99 plugins PerryLink: [Família de plugins](docs/family.md).
 - Créditos: [@PerryLink](https://github.com/PerryLink) (criador e mantenedor), [@xiaoyuyu6420](https://github.com/xiaoyuyu6420) (PR #5 diagnósticos de build do cliente), [@feiler0](https://github.com/feiler0) (PR #7/#15 sonda MCP stdio).
 

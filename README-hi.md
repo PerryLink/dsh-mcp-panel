@@ -41,6 +41,8 @@ dsh plugin --profile web add dsh-mcp-panel
 
 # 2. सत्यापित करें कि प्रोफ़ाइल पंक्ति माउंट है
 dsh --profile web --dump-config | grep -A3 'id: mcp-panel'
+# Windows PowerShell
+dsh --profile web --dump-config | Select-String 'id: mcp-panel'
 ```
 
 **Plugins → MCP** खोलें, या `/mcp` चलाएं:
@@ -168,7 +170,6 @@ Unknown MCP server "nope" (configured: github)
 ## पारिस्थितिकी तंत्र और अंतर-संचालनीयता
 
 - वितरण और गाइड: [Gitee मिरर](https://gitee.com/perrylink/dsh-mcp-panel) · [dshfind](https://dshfind.com/plugins/PerryLink/dsh-mcp-panel) · [OpenSSF Scorecard](https://securityscorecards.dev/viewer/?uri=github.com/PerryLink/dsh-mcp-panel) · [DSH Market](https://dsh.market/) · [प्लगइन गाइड](https://perrylink.github.io/dsh-plugin-guide/)
-- 1024 स्टोर चैनल: `npm i -g dsh1024 && dsh1024 plugin --profile web add dsh-mcp-panel`
 - सभी 99 PerryLink प्लगइन का पूर्ण कैटलॉग: [प्लगइन परिवार](docs/family.md)।
 - श्रेय: [@PerryLink](https://github.com/PerryLink) (निर्माता और रखरखावकर्ता), [@xiaoyuyu6420](https://github.com/xiaoyuyu6420) (PR #5 क्लाइंट बिल्ड निदान), [@feiler0](https://github.com/feiler0) (PR #7/#15 stdio MCP प्रोब)।
 

@@ -40,8 +40,13 @@ dsh plugin --profile web add dsh-mcp-panel
 # or local tarball: dsh plugin --profile web add ./dsh-mcp-panel-<version>.tgz
 
 # 2. Verify the profile row is mounted
+# macOS / Linux
 dsh --profile web --dump-config | grep -A3 'id: mcp-panel'
+# Windows PowerShell
+dsh --profile web --dump-config | Select-String 'id: mcp-panel' -Context 0,3
 ```
+
+> **Credential boundary**: Official MCP server headers managed by `@deepseek-ai/dsh-mcp-manager` use DSH's native `${credential:REF}` syntax; community bridge plugins in this ecosystem use `dsh-keyseam` (`perrylinkSecret`). Do not mix the two schemes.
 
 Open **Plugins → MCP**, or run `/mcp`:
 
@@ -168,7 +173,6 @@ All knobs are Schemastery `Config` fields configurable in `cordis.patch.yml`. Th
 ## Ecosystem & Interoperability
 
 - Distribution & guides: [Gitee Mirror](https://gitee.com/perrylink/dsh-mcp-panel) · [dshfind](https://dshfind.com/plugins/PerryLink/dsh-mcp-panel) · [OpenSSF Scorecard](https://securityscorecards.dev/viewer/?uri=github.com/PerryLink/dsh-mcp-panel) · [DSH Market](https://dsh.market/) · [Plugin Guide](https://perrylink.github.io/dsh-plugin-guide/)
-- 1024 Store channel: `npm i -g dsh1024 && dsh1024 plugin --profile web add dsh-mcp-panel`
 - Full catalog of all 99 PerryLink plugins: [Plugin Family](docs/family.md).
 - Credits: [@PerryLink](https://github.com/PerryLink) (creator & maintainer), [@xiaoyuyu6420](https://github.com/xiaoyuyu6420) (PR #5 client build diagnostics), [@feiler0](https://github.com/feiler0) (PR #7/#15 stdio MCP probe).
 
