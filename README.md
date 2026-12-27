@@ -10,7 +10,7 @@
 *MCP management console for DeepSeek Harness: live manager status, Settings-backed config.servers CRUD, OAuth actions, health diagnostics, and an isolated tool trial console.*
 
 <!-- automd:compat -->
-DSH `>=0.4.0-alpha.1 <0.5.0-0`（已验证 `v0.4.0-alpha.1`） · Node `>=24.9.0 <25` · Apache-2.0 · 社区插件，与 DeepSeek 官方无关 · 简体中文 | [English](README-en.md)
+DSH `>=0.4.0-rc.1 <0.5.0-0`（已验证 `v0.4.0-rc.1`） · Node `>=24.9.0 <25` · Apache-2.0 · 社区插件，与 DeepSeek 官方无关 · 简体中文 | [English](README-en.md)
 <!-- /automd:compat -->
 
 <!-- automd:npm-downloads -->
@@ -22,6 +22,11 @@ dsh plugin --profile web add dsh-mcp-panel
 ```
 
 ![dsh-mcp-panel 真实截图：DSH Web GUI 的插件 → MCP 页，展示官方 MCP manager 持有的 c2-demo 服务器已连接并列出 2 个工具与只读提示](docs/assets/dsh-mcp-panel-hero-real.png)
+
+
+### 装完后第一句试试
+
+> 使用 dsh-mcp-panel 对当前工作区执行一次快速检查并输出结构化摘要。
 
 ## 简介
 
@@ -146,7 +151,7 @@ Unknown MCP server "nope" (configured: github)
 
 | 维度 | 说明 |
 |---|---|
-| **宿主版本** | DeepSeek Harness `>=0.4.0-alpha.1 <0.5.0-0`（已于 `v0.4.0-alpha.1` 验证，保留 0.2 独立 client 行回退路径；详见 [docs/compatibility.md](docs/compatibility.md)） |
+| **宿主版本** | DeepSeek Harness `>=0.4.0-rc.1 <0.5.0-0`（已于 `v0.4.0-rc.1` 验证，保留 0.2 独立 client 行回退路径；详见 [docs/compatibility.md](docs/compatibility.md)） |
 | **Node.js** | `>=24.9.0 <25`（宿主标准运行线 `^24.22.3 \|\| >=26.13.1`） |
 | **运行平台** | Web GUI（Host + 浏览器双面）；插件页覆盖 8 种宿主语言，`/mcp` 支持 5 种输出语言 |
 | **模型兼容** | 任意模型（面板内容永不进入模型上下文；仅 `/mcp` 输出对模型可见） |

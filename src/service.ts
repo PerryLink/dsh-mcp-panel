@@ -429,10 +429,23 @@ export class McpPanelService extends TypertRemoteService {
   constructor(ctx: Context, private readonly config: McpPanelServiceConfig = DEFAULT_SERVICE_CONFIG) {
     super(ctx, 'mcpPanel')
     if (config.passiveProbeEnabled) {
-      const timer = setInterval(() => { void this.runPassiveProbes() }, config.passiveProbeIntervalMs)
+      const fiber = (ctx as { fiber?: { signal?: AbortSignal; task?: <T>(p: PromiseLike<T>) => PromiseLike<T> } }).fiber
+      let disposed = false
+      const timer = setInterval(() => {
+        if (disposed || fiber?.signal?.aborted) return
+        const probeTask = this.runPassiveProbes()
+        if (typeof fiber?.task === 'function') {
+          fiber.task(probeTask)
+        } else {
+          void probeTask
+        }
+      }, config.passiveProbeIntervalMs)
       // An armed probe timer must never hold the process open on its own.
       timer.unref?.()
-      ctx.effect(() => () => { clearInterval(timer) }, 'dsh-mcp-panel: passive probe loop')
+      ctx.effect(() => () => {
+        disposed = true
+        clearInterval(timer)
+      }, 'dsh-mcp-panel: passive probe loop')
     }
   }
 
