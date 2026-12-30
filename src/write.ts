@@ -99,7 +99,7 @@ export async function appendPatchFragment(
     }
   }
 
-  await writeFile(filePath, FRESH_FILE_HEADER, 'utf8')
+  await writeFile(filePath, FRESH_FILE_HEADER, { encoding: 'utf8', mode: 0o600 })
   const backupPath = nextBackupPath(filePath)
   // Keep a real backup of the pre-append scaffold: a restore handle must never
   // point at a file that does not exist.
@@ -183,7 +183,7 @@ async function appendFragment(filePath: string, fragment: string): Promise<numbe
   const base = stripEmptyRootList(content)
   const normalized = base.endsWith('\n') ? base : `${base}\n`
   const block = normalized.endsWith('\n\n') || normalized === '' ? `${fragment}\n` : `\n${fragment}\n`
-  await writeFile(filePath, `${normalized}${block}`, 'utf8')
+  await writeFile(filePath, `${normalized}${block}`, { encoding: 'utf8', mode: 0o600 })
   // Readback: the appended block must survive exactly as written — a partial
   // write would otherwise surface as a "written" success (issue #27 hardening).
   const after = await readFile(filePath, 'utf8')

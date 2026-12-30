@@ -112,14 +112,19 @@ const TAB_SLOT_LEGACY = 'plugins.tab'
  * @param ctx - client root context.
  */
 export async function apply(ctx: ClientContext): Promise<void> {
+  const parentFiber = (ctx as unknown as { fiber?: { isDisposed?: boolean; signal?: AbortSignal } }).fiber
+  if (parentFiber?.isDisposed || parentFiber?.signal?.aborted) return
   ctx.effect(() => ctx.locale.register(NS, { zh, en, ja, es, fr, de, ru, pt }), 'dsh-mcp-panel: dictionaries')
   ctx.effect(() => installPanelStyles(), 'dsh-mcp-panel: stylesheet')
 
   // $mount registers the 'remote:mcpPanel' namespace service and owns its
   // removal for this fiber's lifetime.
   await ctx.remote.$mount(MCP_PANEL_REMOTE)
+  if (parentFiber?.isDisposed || parentFiber?.signal?.aborted) return
 
   ctx.inject(['remote:mcpPanel'], (scope) => {
+    const scopeFiber = (scope as unknown as { fiber?: { isDisposed?: boolean; signal?: AbortSignal } }).fiber
+    if (parentFiber?.isDisposed || parentFiber?.signal?.aborted || scopeFiber?.isDisposed || scopeFiber?.signal?.aborted) return
     // The slots service owner moved across harness lines (rc.2's client
     // runtime, then the UI renderer); read it through the local structural
     // contract so both lines compile against the same runtime shape.

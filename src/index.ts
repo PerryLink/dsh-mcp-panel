@@ -89,6 +89,8 @@ export type * from './wire.ts'
  * @param config - raw loader config; defaults applied through {@link resolveConfig}.
  */
 export async function apply(ctx: Context, config: Config): Promise<void> {
+  const fiber = ctx.fiber as { isDisposed?: boolean; isLive?: boolean; uid?: number | null; signal?: AbortSignal } | undefined
+  if (fiber?.isDisposed || (typeof fiber?.isLive === 'boolean' ? !fiber.isLive : fiber?.uid === null) || fiber?.signal?.aborted) return
   const resolved = resolveConfig(config)
 
   // Service Provider — mounts McpPanelService and registers the /mcp command and the probe tool through their registries.
@@ -115,8 +117,7 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
   // fiber was disposed while it resolved, stop here — a listener or tool
   // registration now would either throw INACTIVE_EFFECT or leak into a dead
   // fiber (a remount runs this whole path again).
-  const fiber = ctx.fiber as { isLive?: boolean; uid?: number | null; signal?: AbortSignal }
-  if ((typeof fiber.isLive === 'boolean' ? !fiber.isLive : fiber.uid === null) || fiber.signal?.aborted) return
+  if (fiber?.isDisposed || (typeof fiber?.isLive === 'boolean' ? !fiber.isLive : fiber?.uid === null) || fiber?.signal?.aborted) return
   const service = ctx.get('mcpPanel') as McpPanelService
 
   // Consumer — consumes the shipped mcp/status seam (live events + one-shot query seed) and feeds observations to the panel service.
@@ -134,11 +135,15 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
 
   // The /mcp command: only where a human-command registry is composed.
   ctx.inject(['commands'], (scope) => {
+    const scopeFiber = (scope as unknown as { fiber?: { isDisposed?: boolean; signal?: AbortSignal } }).fiber
+    if (fiber?.isDisposed || fiber?.signal?.aborted || scopeFiber?.isDisposed || scopeFiber?.signal?.aborted) return
     scope.effect(() => scope.commands.register(mcpCommand(service, resolved.outputLanguage)), 'dsh-mcp-panel: /mcp command')
   })
 
   // The jobs controller serves the panel probe action AND the optional tool.
   ctx.inject(['jobs'], (scope) => {
+    const scopeFiber = (scope as unknown as { fiber?: { isDisposed?: boolean; signal?: AbortSignal } }).fiber
+    if (fiber?.isDisposed || fiber?.signal?.aborted || scopeFiber?.isDisposed || scopeFiber?.signal?.aborted) return
     scope.effect(() => scope.jobs.attachController('dsh-mcp-panel'), 'dsh-mcp-panel: jobs controller')
     if (resolved.probeEnabled) {
       scope.effect(() => scope.tools.register(mcpProbeTool(service, scope.jobs, resolved.probeTimeoutMs)), 'dsh-mcp-panel: probe tool')

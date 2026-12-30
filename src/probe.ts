@@ -23,7 +23,7 @@
 function killProcessTree(child: ReturnType<typeof spawn> | undefined): void {
   try {
     if (process.platform === 'win32' && child?.pid !== undefined) {
-      execFile('taskkill', ['/pid', String(child.pid), '/T', '/F'], { windowsHide: true }, () => {})
+      execFile('taskkill', ['/pid', String(child.pid), '/T', '/F'], { windowsHide: true, timeout: 10_000 }, () => {})
       return
     }
     child?.kill()
@@ -237,6 +237,7 @@ export function probeStdio(
     timer = setTimeout(() => {
       if (!settled) finish({ status: 'failed', detail: `timeout after ${timeoutMs}ms or cancelled` })
     }, timeoutMs)
+    timer.unref?.()
     try {
       child = spawn(target.command, [...target.args], {
         stdio: ['pipe', 'pipe', 'pipe'],
@@ -342,6 +343,7 @@ export function mcpProbeTool(service: McpPanelService, jobs: JobRegistry, timeou
         description: 'serverName of a configured MCP server (see /mcp for the list); streamable-http and stdio transports are both supported.',
       },
     },
+    isConcurrencySafe: () => true,
     output: {
       schema: {
         type: 'object',

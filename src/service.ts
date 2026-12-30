@@ -429,10 +429,10 @@ export class McpPanelService extends TypertRemoteService {
   constructor(ctx: Context, private readonly config: McpPanelServiceConfig = DEFAULT_SERVICE_CONFIG) {
     super(ctx, 'mcpPanel')
     if (config.passiveProbeEnabled) {
-      const fiber = (ctx as { fiber?: { signal?: AbortSignal; task?: <T>(p: PromiseLike<T>) => PromiseLike<T> } }).fiber
+      const fiber = (ctx as { fiber?: { isDisposed?: boolean; signal?: AbortSignal; task?: <T>(p: PromiseLike<T>) => PromiseLike<T> } }).fiber
       let disposed = false
       const timer = setInterval(() => {
-        if (disposed || fiber?.signal?.aborted) return
+        if (disposed || fiber?.isDisposed || fiber?.signal?.aborted) return
         const probeTask = this.runPassiveProbes()
         if (typeof fiber?.task === 'function') {
           fiber.task(probeTask)
