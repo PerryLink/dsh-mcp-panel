@@ -78,6 +78,8 @@ export { DEFAULT_CATALOG, CATALOG_SCHEMA, mergeCatalog, catalogToConfigInput, ca
 export type { CatalogEntry, CatalogIssue } from './catalog.ts'
 export { exportMcpConfigs, parseMcpConfigsImport, dryRunMcpConfigsImport, MCP_CONFIG_EXPORT_SCHEMA } from './config-io.ts'
 export type { McpConfigExportRow, McpConfigImportRow, McpConfigImportDryRun, StrippedImportSecret } from './config-io.ts'
+export { detectMcpAppsTools, summarizeServerMcpApps, isValidUiResourceUri } from './mcp-apps.ts'
+export type { McpToolUiCandidate, McpAppToolDescriptor, ServerMcpAppsSummary } from './mcp-apps.ts'
 export type * from './wire.ts'
 
 /**

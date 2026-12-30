@@ -10,7 +10,7 @@
 *把 MCP 服务器的增删改和工具试用收进一个设置页——状态诚实、写入可逆。*
 
 <!-- automd:compat -->
-DSH `>=0.4.0-rc.1 <0.5.0-0` (सत्यापित `v0.4.0-rc.1`) · Node `>=24.9.0 <25 || >=26.13.1` · Apache-2.0 · कम्युनिटी प्लगइन, DeepSeek से संबद्ध नहीं · [简体中文](README.md) | [English](README-en.md) | [Español](README-es.md) | [Português](README-pt.md) | हिन्दी
+DSH `>=0.4.0-rc.1 <0.5.0-0` (सत्यापित `v0.4.0-rc.1`) · Node `^24.22.3 || >=26.13.1` · Apache-2.0 · कम्युनिटी प्लगइन, DeepSeek से संबद्ध नहीं · [简体中文](README.md) | [English](README-en.md) | [Español](README-es.md) | [Português](README-pt.md) | हिन्दी
 <!-- /automd:compat -->
 
 <!-- automd:npm-downloads -->
@@ -25,7 +25,7 @@ dsh plugin --profile web add dsh-mcp-panel
 
 ## अवलोकन
 
-आधिकारिक `@deepseek-ai/dsh-mcp-manager` (0.3 मानक प्रोफ़ाइल) और `@deepseek-ai/dsh-mcp-client` (स्टैंडअलोन पंक्तियाँ) ही एकमात्र MCP ब्रिज परत बने रहते हैं। `dsh-mcp-panel` इनके ऊपर ऑपरेटर कंसोल और `/mcp` कमांड सतह के रूप में काम करता है: यह `ctx.mcpManager` और `mcp-manager/status` से लाइव स्थिति पढ़ता है, आधिकारिक Settings के माध्यम से `config.servers` संपादित करता है, OAuth क्रियाएँ चलाता है, रीड-ओनली Resources ब्राउज़ करता है और आधिकारिक `ctx.tools.execute()` पाइपलाइन के माध्यम से टूल का परीक्षण करता है।
+आधिकारिक `@deepseek-ai/dsh-mcp-manager` (0.3 मानक प्रोफ़ाइल) और `@deepseek-ai/dsh-mcp-client` (स्टैंडअलोन पंक्तियाँ) ही एकमात्र MCP ब्रिज परत बने रहते हैं। `dsh-mcp-panel` इनके ऊपर ऑपरेटर कंसोल और `/mcp` कमांड सतह के रूप में काम करता है: यह `ctx.mcpManager` और `mcp-manager/status` से लाइव स्थिति पढ़ता है, आधिकारिक Settings के माध्यम से `config.servers` संपादित करता है, OAuth क्रियाएँ चलाता है, रीड-ओनली Resources ब्राउज़ करता है और आधिकारिक `ctx.tools.execute()` पाइपलाइन के माध्यम से टूल का परीक्षण करता है; `0.8.0` से यह MCP Apps (`SEP-1865` / `ui://`) क्षमताओं का भी पता लगाता है।
 
 ![Real UI animation of dsh-mcp-panel in DSH Web GUI expanding the manager-owned server card and displaying its 2 tools](docs/assets/dsh-mcp-panel-demo-real.gif)
 

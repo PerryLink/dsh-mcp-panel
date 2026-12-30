@@ -30,7 +30,7 @@ dsh plugin --profile web add dsh-mcp-panel
 
 ## 简介
 
-官方 `@deepseek-ai/dsh-mcp-manager`（0.3 标准 profile）与 `@deepseek-ai/dsh-mcp-client`（旧独立行）是唯一的 MCP 桥接层。`dsh-mcp-panel` 构建在其上，提供面向人眼的控制台与 `/mcp` 诊断命令：优先从 `ctx.mcpManager` 读取实时连接状态与 `mcp-manager/status` 流，支持经官方 **Settings** 编辑 `config.servers`、发起 OAuth 授权/退出、浏览只读 Resources，以及通过官方 `ctx.tools.execute()` 管线试用工具。
+官方 `@deepseek-ai/dsh-mcp-manager`（0.3 标准 profile）与 `@deepseek-ai/dsh-mcp-client`（旧独立行）是唯一的 MCP 桥接层。`dsh-mcp-panel` 构建在其上，提供面向人眼的控制台与 `/mcp` 诊断命令：优先从 `ctx.mcpManager` 读取实时连接状态与 `mcp-manager/status` 流，支持经官方 **Settings** 编辑 `config.servers`、发起 OAuth 授权/退出、浏览只读 Resources，以及通过官方 `ctx.tools.execute()` 管线试用工具；自 `0.8.0` 起新增 MCP Apps（`SEP-1865` / `ui://`）能力探测。
 
 ![dsh-mcp-panel 真实 UI 动图：在 DSH Web GUI 的插件 → MCP 面板展开官方 manager 服务器并查看 2 Tools 工具清单](docs/assets/dsh-mcp-panel-demo-real.gif)
 

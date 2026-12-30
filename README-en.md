@@ -10,7 +10,7 @@
 *把 MCP 服务器的增删改和工具试用收进一个设置页——状态诚实、写入可逆。*
 
 <!-- automd:compat -->
-DSH `>=0.4.0-rc.1 <0.5.0-0` (verified `v0.4.0-rc.1`) · Node `>=24.9.0 <25 || >=26.13.1` · Apache-2.0 · Community plugin, unaffiliated with DeepSeek · [简体中文](README.md) | English
+DSH `>=0.4.0-rc.1 <0.5.0-0` (verified `v0.4.0-rc.1`) · Node `^24.22.3 || >=26.13.1` · Apache-2.0 · Community plugin, unaffiliated with DeepSeek · [简体中文](README.md) | English
 <!-- /automd:compat -->
 
 <!-- automd:npm-downloads -->
@@ -25,7 +25,7 @@ dsh plugin --profile web add dsh-mcp-panel
 
 ## Overview
 
-The official `@deepseek-ai/dsh-mcp-manager` (0.3 standard profiles) and `@deepseek-ai/dsh-mcp-client` (standalone rows) remain the sole MCP bridge layer. `dsh-mcp-panel` sits cleanly on top as an operator console and `/mcp` command surface: it reads live state from `ctx.mcpManager` and `mcp-manager/status`, edits `config.servers` through official Settings, triggers OAuth actions, browses read-only Resources, and trials tools through the official `ctx.tools.execute()` pipeline.
+The official `@deepseek-ai/dsh-mcp-manager` (0.3 standard profiles) and `@deepseek-ai/dsh-mcp-client` (standalone rows) remain the sole MCP bridge layer. `dsh-mcp-panel` sits cleanly on top as an operator console and `/mcp` command surface: it reads live state from `ctx.mcpManager` and `mcp-manager/status`, edits `config.servers` through official Settings, triggers OAuth actions, browses read-only Resources, and trials tools through the official `ctx.tools.execute()` pipeline; since `0.8.0`, it also detects MCP Apps (`SEP-1865` / `ui://`) capabilities.
 
 ![Real UI animation of dsh-mcp-panel in DSH Web GUI expanding the manager-owned server card and displaying its 2 tools](docs/assets/dsh-mcp-panel-demo-real.gif)
 

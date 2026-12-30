@@ -10,7 +10,7 @@
 *把 MCP 服务器的增删改和工具试用收进一个设置页——状态诚实、写入可逆。*
 
 <!-- automd:compat -->
-DSH `>=0.4.0-rc.1 <0.5.0-0` (verificado `v0.4.0-rc.1`) · Node `>=24.9.0 <25 || >=26.13.1` · Apache-2.0 · Plugin comunitario, sin afiliación con DeepSeek · [简体中文](README.md) | [English](README-en.md) | Español | [Português](README-pt.md) | [हिन्दी](README-hi.md)
+DSH `>=0.4.0-rc.1 <0.5.0-0` (verificado `v0.4.0-rc.1`) · Node `^24.22.3 || >=26.13.1` · Apache-2.0 · Plugin comunitario, sin afiliación con DeepSeek · [简体中文](README.md) | [English](README-en.md) | Español | [Português](README-pt.md) | [हिन्दी](README-hi.md)
 <!-- /automd:compat -->
 
 <!-- automd:npm-downloads -->
@@ -25,7 +25,7 @@ dsh plugin --profile web add dsh-mcp-panel
 
 ## Descripción general
 
-Los paquetes oficiales `@deepseek-ai/dsh-mcp-manager` (perfiles estándar 0.3) y `@deepseek-ai/dsh-mcp-client` (filas independientes) siguen siendo la única capa puente de MCP. `dsh-mcp-panel` se sitúa limpiamente encima como consola de operador y superficie de comandos `/mcp`: lee estado en vivo de `ctx.mcpManager` y `mcp-manager/status`, edita `config.servers` a través de Settings oficial, activa flujos OAuth, navega Resources de solo lectura y prueba herramientas mediante el pipeline oficial `ctx.tools.execute()`.
+Los paquetes oficiales `@deepseek-ai/dsh-mcp-manager` (perfiles estándar 0.3) y `@deepseek-ai/dsh-mcp-client` (filas independientes) siguen siendo la única capa puente de MCP. `dsh-mcp-panel` se sitúa limpiamente encima como consola de operador y superficie de comandos `/mcp`: lee estado en vivo de `ctx.mcpManager` y `mcp-manager/status`, edita `config.servers` a través de Settings oficial, activa flujos OAuth, navega Resources de solo lectura y prueba herramientas mediante el pipeline oficial `ctx.tools.execute()`; desde `0.8.0`, también detecta capacidades MCP Apps (`SEP-1865` / `ui://`).
 
 ![Real UI animation of dsh-mcp-panel in DSH Web GUI expanding the manager-owned server card and displaying its 2 tools](docs/assets/dsh-mcp-panel-demo-real.gif)
 

@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-31
+
+- Feature: add MCP Apps (`SEP-1865` / `ui://`) capability detection (`src/mcp-apps.ts`) to surface interactive UI-capable MCP servers alongside live status and tool trials.
+
 ## [0.7.11] - 2026-12-27
 
 - Compatibility: support DeepSeek Harness `0.4.0-rc.1` and Node `>=24.9.0 <25 || >=26.13.1`.

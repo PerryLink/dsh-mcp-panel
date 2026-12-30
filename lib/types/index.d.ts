@@ -51,6 +51,8 @@ export { DEFAULT_CATALOG, CATALOG_SCHEMA, mergeCatalog, catalogToConfigInput, ca
 export type { CatalogEntry, CatalogIssue } from './catalog.js';
 export { exportMcpConfigs, parseMcpConfigsImport, dryRunMcpConfigsImport, MCP_CONFIG_EXPORT_SCHEMA } from './config-io.js';
 export type { McpConfigExportRow, McpConfigImportRow, McpConfigImportDryRun, StrippedImportSecret } from './config-io.js';
+export { detectMcpAppsTools, summarizeServerMcpApps, isValidUiResourceUri } from './mcp-apps.js';
+export type { McpToolUiCandidate, McpAppToolDescriptor, ServerMcpAppsSummary } from './mcp-apps.js';
 export type * from './wire.js';
 /**
  * Mount the console: the snapshot/action service, the upstream status seam
