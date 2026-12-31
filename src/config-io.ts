@@ -66,6 +66,26 @@ export function exportMcpConfigs(servers: ReadonlyArray<{
   source?: 'loader' | 'manager'
   serverName?: string
 }>): string {
+  const SECRET_VALUE_RE =
+    /(?:\bsk-(?:live-|proj-|ant-)?[A-Za-z0-9_-]{12,}\b|\bgh[pousr]_[A-Za-z0-9_]{10,}\b|\bAKIA[0-9A-Z]{16}\b|\bxox[baprs]-[A-Za-z0-9-]{10,}\b|^[a-z][a-z0-9+.-]*:\/\/[^/\s:@]+:[^/\s@]+@)/i
+  const SECRET_FLAG_RE = /^--?(?:token|api[-_]?key|key|secret|password|passwd|pwd|auth|bearer|credential|client[-_]?secret)$/i
+  const SECRET_ARG_KV_RE = /^(--?[a-z0-9_-]*(?:token|key|secret|password|passwd|auth|bearer|credential)[a-z0-9_-]*=)(.+)$/i
+
+  const sanitizeArgValue = (arg: string): string => {
+    if (ENV_PLACEHOLDER_RE.test(arg.trim())) return arg
+    const kv = SECRET_ARG_KV_RE.exec(arg)
+    if (kv?.[1] && kv[2]) {
+      return ENV_PLACEHOLDER_RE.test(kv[2].trim()) ? arg : `${kv[1]}${REDACTED}`
+    }
+    if (/^[a-z][a-z0-9+.-]*:\/\/[^/\s:@]+:[^/\s@]+@/i.test(arg)) {
+      return sanitizeUrl(arg)
+    }
+    if (SECRET_VALUE_RE.test(arg)) {
+      return REDACTED
+    }
+    return arg
+  }
+
   const sanitizeExportConfig = (raw: Record<string, unknown>): Record<string, unknown> => {
     const out: Record<string, unknown> = { ...raw }
     if (typeof out['url'] === 'string' && out['url'].trim() !== '') {
@@ -81,11 +101,34 @@ export function exportMcpConfigs(servers: ReadonlyArray<{
     if (out['env'] !== undefined && typeof out['env'] === 'object' && out['env'] !== null && !Array.isArray(out['env'])) {
       const cleanEnv: Record<string, unknown> = {}
       for (const [k, v] of Object.entries(out['env'] as Record<string, unknown>)) {
-        cleanEnv[k] = typeof v === 'string' && SECRET_ENV_KEY_RE.test(k) && v.trim() !== '' && !ENV_PLACEHOLDER_RE.test(v.trim())
-          ? REDACTED
-          : v
+        const isSecretVal = typeof v === 'string' && v.trim() !== '' && !ENV_PLACEHOLDER_RE.test(v.trim())
+          && (SECRET_ENV_KEY_RE.test(k) || SECRET_VALUE_RE.test(v))
+        cleanEnv[k] = isSecretVal ? REDACTED : v
       }
       out['env'] = cleanEnv
+    }
+    if (Array.isArray(out['args'])) {
+      const cleanArgs: unknown[] = []
+      let redactNext = false
+      for (const item of out['args']) {
+        if (typeof item !== 'string') {
+          cleanArgs.push(item)
+          redactNext = false
+          continue
+        }
+        if (redactNext) {
+          cleanArgs.push(ENV_PLACEHOLDER_RE.test(item.trim()) ? item : REDACTED)
+          redactNext = false
+          continue
+        }
+        if (SECRET_FLAG_RE.test(item)) {
+          cleanArgs.push(item)
+          redactNext = true
+          continue
+        }
+        cleanArgs.push(sanitizeArgValue(item))
+      }
+      out['args'] = cleanArgs
     }
     return out
   }
