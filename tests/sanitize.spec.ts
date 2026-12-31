@@ -14,8 +14,9 @@ describe('sanitizeUrl', () => {
     expect(sanitizeUrl('https://example.com/mcp?token=abc&x=1')).toBe('https://example.com/mcp?token=***&x=1')
   })
 
-  it('redacts the userinfo password but keeps the username', () => {
-    expect(sanitizeUrl('https://user:pass@example.com/mcp')).toBe('https://user:***@example.com/mcp')
+  it('strips userinfo credentials (username and password) from URLs', () => {
+    expect(sanitizeUrl('https://user:pass@example.com/mcp')).toBe('https://example.com/mcp')
+    expect(sanitizeUrl('https://ghp_E2EFAKE1234567890@mcp.example.test/mcp')).toBe('https://mcp.example.test/mcp')
   })
 
   it('redacts encoded credential keys (URLSearchParams decodes them first)', () => {
@@ -34,7 +35,7 @@ describe('sanitizeUrl', () => {
   it('handles unparseable inputs with the pattern fallback without throwing', () => {
     const fallback = sanitizeUrl('://bad url?token=SECRET')
     expect(fallback).not.toContain('SECRET')
-    expect(sanitizeUrl('http://user:secret@host/path?key=value&ok=1')).toBe('http://user:***@host/path?key=***&ok=1')
+    expect(sanitizeUrl('http://user:secret@host/path?key=value&ok=1')).toBe('http://host/path?key=***&ok=1')
   })
 
   it('redacts credential pairs in URL fragments', () => {

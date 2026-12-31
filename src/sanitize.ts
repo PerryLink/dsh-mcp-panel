@@ -41,11 +41,14 @@ const ENV_VAR_CREDENTIAL = /\b[A-Za-z0-9_]*(?:TOKEN|API[_-]?KEY|SECRET|PASSWORD|
 /** Bearer tokens, including the `Bearer ` keyword and the token itself. */
 const BEARER = /(bearer)\s+[A-Za-z0-9._~+/=-]+/giu
 
+/** Bare bearer-shaped tokens without a leading `Bearer ` keyword. */
+const BARE_BEARER = /\b[A-Za-z0-9_-]*bearer-[A-Za-z0-9._~+/-]{6,}/giu
+
 /** Basic auth tokens, including the `Basic ` keyword and base64 payload. */
 const BASIC = /(basic)\s+[A-Za-z0-9+/=]{8,}/giu
 
 /** Well-known secret token prefixes (OpenAI/DeepSeek, GitHub, Slack, AWS). */
-const SECRET_TOKEN = /\b(?:sk-[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9]{16,}|xox[baprs]-[A-Za-z0-9-]{10,}|AKIA[0-9A-Z]{16})\b/gu
+const SECRET_TOKEN = /\b(?:sk-[A-Za-z0-9_-]{12,}|gh[pousr]_[A-Za-z0-9_]{12,}|xox[baprs]-[A-Za-z0-9-]{10,}|AKIA[0-9A-Z]{16})\b/gu
 
 /** Quoted JSON-ish `"token": "value"` pairs in arbitrary text. */
 const QUOTED_CREDENTIAL = new RegExp(`(["'](?:access[_-]?token|api[_-]?key|client[_-]?secret|secret|token)["']\\s*[:=]\\s*["'])[^"']*(["'])`, 'giu')
@@ -74,11 +77,10 @@ export function sanitizeUrl(url: string): string {
       .replace(FRAGMENT_CREDENTIAL, `$1${REDACTED}`)
       .replace(SECRET_TOKEN, REDACTED)
   }
-  if (parsed.password !== '') parsed.password = REDACTED
-  if (parsed.username !== '' && SECRET_TOKEN.test(parsed.username)) {
-    parsed.username = REDACTED
+  if (parsed.username !== '' || parsed.password !== '') {
+    parsed.username = ''
+    parsed.password = ''
   }
-  SECRET_TOKEN.lastIndex = 0
   for (const key of parsed.searchParams.keys()) {
     if (CREDENTIAL_KEY.test(key)) parsed.searchParams.set(key, REDACTED)
   }
@@ -97,6 +99,7 @@ export function sanitizeUrl(url: string): string {
 export function sanitizeText(text: string): string {
   return text
     .replace(BEARER, `$1 ${REDACTED}`)
+    .replace(BARE_BEARER, REDACTED)
     .replace(BASIC, `$1 ${REDACTED}`)
     .replace(USERINFO, '$1***@')
     .replace(HEADER_CREDENTIAL_QUOTED, `$1${REDACTED}$2`)

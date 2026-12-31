@@ -590,13 +590,34 @@ function preservedValues(input: McpServerConfigInput, view: McpServerConfigView,
  * @returns the display-safe operation (same kind and ids).
  */
 export function redactPatchOp(op: ResolvedPatchOp): ResolvedPatchOp {
+  if (op.kind === 'add') {
+    const rowConfig = { ...op.rowConfig }
+    if (typeof rowConfig['url'] === 'string' && rowConfig['url'].trim() !== '') {
+      rowConfig['url'] = sanitizeUrl(rowConfig['url'])
+    }
+    if (typeof rowConfig['headers'] === 'object' && rowConfig['headers'] !== null && !Array.isArray(rowConfig['headers'])) {
+      rowConfig['headers'] = redactStringMap(rowConfig['headers'], Object.keys(rowConfig['headers'] as Record<string, unknown>))
+    }
+    if (typeof rowConfig['env'] === 'object' && rowConfig['env'] !== null && !Array.isArray(rowConfig['env'])) {
+      const secretEnvKeys = Object.keys(rowConfig['env'] as Record<string, unknown>).filter((k) =>
+        /(?:token|secret|key|password|passwd|auth)/iu.test(k),
+      )
+      if (secretEnvKeys.length > 0) {
+        rowConfig['env'] = redactStringMap(rowConfig['env'], secretEnvKeys)
+      }
+    }
+    return { ...op, rowConfig }
+  }
   if (op.kind !== 'edit') return op
   const { envKeys, headerKeys, url } = op.preserved
-  if (envKeys.length === 0 && headerKeys.length === 0 && !url) return op
   const rowConfig = { ...op.rowConfig }
-  if (url && typeof rowConfig['url'] === 'string') rowConfig['url'] = sanitizeUrl(rowConfig['url'])
-  rowConfig['env'] = redactStringMap(rowConfig['env'], envKeys)
-  rowConfig['headers'] = redactStringMap(rowConfig['headers'], headerKeys)
+  if (typeof rowConfig['url'] === 'string' && rowConfig['url'].trim() !== '') {
+    rowConfig['url'] = sanitizeUrl(rowConfig['url'])
+  } else if (url && typeof rowConfig['url'] === 'string') {
+    rowConfig['url'] = sanitizeUrl(rowConfig['url'])
+  }
+  if (envKeys.length > 0) rowConfig['env'] = redactStringMap(rowConfig['env'], envKeys)
+  if (headerKeys.length > 0) rowConfig['headers'] = redactStringMap(rowConfig['headers'], headerKeys)
   return { ...op, rowConfig }
 }
 

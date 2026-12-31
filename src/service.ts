@@ -1253,7 +1253,7 @@ export class McpPanelService extends TypertRemoteService {
     return rows.map(({ entryId, config }) => {
       const resolution = this.resolveOp(JSON.stringify({ kind: 'add', config }))
       if (!resolution.ok) throw this.issueError(resolution)
-      return { entryId, fragment: renderPatchFragment(resolution.op) }
+      return { entryId, fragment: renderPatchFragment(redactPatchOp(resolution.op)) }
     })
   }
 

@@ -10,6 +10,7 @@
  */
 
 import { defaultEntryId, validateServerConfig, type McpServerConfigInput } from './patch.ts'
+import { REDACTED, sanitizeUrl } from './sanitize.ts'
 
 /** Discriminator of the MCP config export document (version 1). */
 export const MCP_CONFIG_EXPORT_SCHEMA = 'dsh-mcp-panel/mcp-config@v1' as const
@@ -65,6 +66,29 @@ export function exportMcpConfigs(servers: ReadonlyArray<{
   source?: 'loader' | 'manager'
   serverName?: string
 }>): string {
+  const sanitizeExportConfig = (raw: Record<string, unknown>): Record<string, unknown> => {
+    const out: Record<string, unknown> = { ...raw }
+    if (typeof out['url'] === 'string' && out['url'].trim() !== '') {
+      out['url'] = sanitizeUrl(out['url'])
+    }
+    if (out['headers'] !== undefined && typeof out['headers'] === 'object' && out['headers'] !== null && !Array.isArray(out['headers'])) {
+      const cleanHeaders: Record<string, unknown> = {}
+      for (const [k, v] of Object.entries(out['headers'] as Record<string, unknown>)) {
+        cleanHeaders[k] = typeof v === 'string' && ENV_PLACEHOLDER_RE.test(v.trim()) ? v : REDACTED
+      }
+      out['headers'] = cleanHeaders
+    }
+    if (out['env'] !== undefined && typeof out['env'] === 'object' && out['env'] !== null && !Array.isArray(out['env'])) {
+      const cleanEnv: Record<string, unknown> = {}
+      for (const [k, v] of Object.entries(out['env'] as Record<string, unknown>)) {
+        cleanEnv[k] = typeof v === 'string' && SECRET_ENV_KEY_RE.test(k) && v.trim() !== '' && !ENV_PLACEHOLDER_RE.test(v.trim())
+          ? REDACTED
+          : v
+      }
+      out['env'] = cleanEnv
+    }
+    return out
+  }
   const rows: McpConfigExportRow[] = servers.map(({ entryId, config, source, serverName }) => {
     if (!isPlainJson(config) || typeof config !== 'object' || config === null || Array.isArray(config)) {
       return {
@@ -79,7 +103,7 @@ export function exportMcpConfigs(servers: ReadonlyArray<{
       ...source === 'manager'
         ? { source, ...(serverName === undefined ? {} : { serverName }) }
         : { entryId },
-      config: config as Record<string, unknown>,
+      config: sanitizeExportConfig(config as Record<string, unknown>),
     }
   })
   return `${JSON.stringify({ schema: MCP_CONFIG_EXPORT_SCHEMA, servers: rows }, null, 2)}\n`
@@ -197,6 +221,9 @@ export function dryRunMcpConfigsImport(text: string): McpConfigImportDryRun {
       env?: Record<string, string>
       headers?: Record<string, string>
       transport?: string
+    }
+    if (typeof config.url === 'string' && config.url.trim() !== '') {
+      config.url = sanitizeUrl(config.url)
     }
     if (typeof config.transport === 'string') {
       const normalized = config.transport.trim().toLowerCase()
