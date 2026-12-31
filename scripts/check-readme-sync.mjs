@@ -1,13 +1,26 @@
-// Bilingual README sync gate (zh + en): both READMEs must carry the same number
-// of `## ` sections, state the install command, and contain every
-// configuration-table key.
+// Multi-language README sync gate (11 languages): all READMEs must share the
+// same number of `## ` sections, link every sibling language, state the
+// canonical install command, and document every configuration key.
 import { readFileSync, existsSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
-const FILES = ['README.md', 'README-en.md', 'README-es.md', 'README-pt.md', 'README-hi.md']
+const FILES = [
+  'README.md',
+  'README-en.md',
+  'README-zh-TW.md',
+  'README-ja.md',
+  'README-ko.md',
+  'README-hi.md',
+  'README-es.md',
+  'README-pt.md',
+  'README-fr.md',
+  'README-de.md',
+  'README-ru.md',
+]
 const INSTALL_COMMAND = 'dsh plugin --profile web add dsh-mcp-panel'
+const CONFIG_HEADING_RE = /^##\s+(Configuration|配置|設定|配置說明|設定と構成|설정|कॉन्फ़िगरेशन|Configuración|Configuração|Konfiguration|Конфигурация)(?=\s|$)/iu
 
 const failures = []
 const read = (file) => {
@@ -21,21 +34,23 @@ const read = (file) => {
 
 const sectionCount = (text) => (text.match(/^## /gmu) ?? []).length
 
-// Configuration-table keys: every backtick-quoted token in the first cell of
-// each row under the "## Configuration" / "## 配置" section (until the next
-// `## ` heading).
 const configKeysOf = (text) => {
   const lines = text.split(/\r?\n/u)
-  const start = lines.findIndex(line => /^##\s+(Configuration|配置)\s*$/u.test(line))
+  const start = lines.findIndex(line => CONFIG_HEADING_RE.test(line))
   if (start === -1) return []
   const end = lines.findIndex((line, index) => index > start && /^##\s+/u.test(line))
   const section = lines.slice(start, end === -1 ? undefined : end)
   const keys = []
+  let headerSeen = false
   for (const line of section) {
     if (!line.startsWith('|')) continue
     const cells = line.split('|').map(cell => cell.trim())
     const key = cells[1]
-    if (key === undefined || key === '' || key === 'Key' || key === '键' || /^-+$/u.test(key)) continue
+    if (key === undefined || key === '' || /^:?-+:?$/u.test(key)) continue
+    if (!headerSeen) {
+      headerSeen = true
+      continue
+    }
     const tokens = [...key.matchAll(/`([^`]+)`/gu)].map(match => match[1])
     if (tokens.length > 0) keys.push(...tokens)
     else keys.push(key)
@@ -45,9 +60,10 @@ const configKeysOf = (text) => {
 
 const contents = FILES.map(read)
 const source = contents[0]
-if (source === undefined) process.exit(1)
+if (source === undefined || source === '') process.exit(1)
 const expectedSections = sectionCount(source)
 const expectedKeys = configKeysOf(source)
+if (expectedKeys.length === 0) failures.push('README.md: could not parse any configuration keys')
 
 for (let index = 0; index < FILES.length; index++) {
   const file = FILES[index]
@@ -58,6 +74,12 @@ for (let index = 0; index < FILES.length; index++) {
   }
   if (!text.includes(INSTALL_COMMAND)) {
     failures.push(`${file}: missing the install command`)
+  }
+  for (const sibling of FILES) {
+    if (sibling === file) continue
+    if (!text.includes(`(${sibling})`)) {
+      failures.push(`${file}: missing language switcher link to ${sibling}`)
+    }
   }
   for (const key of expectedKeys) {
     if (!text.includes(`\`${key}\``)) failures.push(`${file}: missing the config key \`${key}\``)
