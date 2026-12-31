@@ -41,6 +41,12 @@ const ENV_VAR_CREDENTIAL = /\b[A-Za-z0-9_]*(?:TOKEN|API[_-]?KEY|SECRET|PASSWORD|
 /** Bearer tokens, including the `Bearer ` keyword and the token itself. */
 const BEARER = /(bearer)\s+[A-Za-z0-9._~+/=-]+/giu
 
+/** Basic auth tokens, including the `Basic ` keyword and base64 payload. */
+const BASIC = /(basic)\s+[A-Za-z0-9+/=]{8,}/giu
+
+/** Well-known secret token prefixes (OpenAI/DeepSeek, GitHub, Slack, AWS). */
+const SECRET_TOKEN = /\b(?:sk-[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9]{16,}|xox[baprs]-[A-Za-z0-9-]{10,}|AKIA[0-9A-Z]{16})\b/gu
+
 /** Quoted JSON-ish `"token": "value"` pairs in arbitrary text. */
 const QUOTED_CREDENTIAL = new RegExp(`(["'](?:access[_-]?token|api[_-]?key|client[_-]?secret|secret|token)["']\\s*[:=]\\s*["'])[^"']*(["'])`, 'giu')
 
@@ -48,11 +54,11 @@ const QUOTED_CREDENTIAL = new RegExp(`(["'](?:access[_-]?token|api[_-]?key|clien
 const JWT = /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{5,}\b/gu
 
 /**
- * Redact a URL for display: userinfo password, credential query values, and
- * credential fragment pairs. Query keys are read through `URLSearchParams`,
- * so percent-encoded key names are decoded before matching. Unparseable
- * inputs fall back to pattern redaction (whole userinfo, credential query
- * pairs, credential fragment pairs) instead of throwing.
+ * Redact a URL for display: userinfo password (and token-shaped usernames),
+ * credential query values, and credential fragment pairs. Query keys are read
+ * through `URLSearchParams`, so percent-encoded key names are decoded before
+ * matching. Unparseable inputs fall back to pattern redaction (whole userinfo,
+ * credential query pairs, credential fragment pairs) instead of throwing.
  *
  * @param url - candidate URL text.
  * @returns display-safe URL text.
@@ -66,8 +72,13 @@ export function sanitizeUrl(url: string): string {
       .replace(USERINFO, '$1***@')
       .replace(QUERY_CREDENTIAL, `$1${REDACTED}`)
       .replace(FRAGMENT_CREDENTIAL, `$1${REDACTED}`)
+      .replace(SECRET_TOKEN, REDACTED)
   }
   if (parsed.password !== '') parsed.password = REDACTED
+  if (parsed.username !== '' && SECRET_TOKEN.test(parsed.username)) {
+    parsed.username = REDACTED
+  }
+  SECRET_TOKEN.lastIndex = 0
   for (const key of parsed.searchParams.keys()) {
     if (CREDENTIAL_KEY.test(key)) parsed.searchParams.set(key, REDACTED)
   }
@@ -76,8 +87,9 @@ export function sanitizeUrl(url: string): string {
 }
 
 /**
- * Redact credential-shaped fragments from free text: header lines, bearer
- * tokens, raw JWTs, embedded query pairs, and quoted token values.
+ * Redact credential-shaped fragments from free text: header lines, bearer/basic
+ * tokens, URL userinfo, known secret tokens, raw JWTs, embedded query pairs,
+ * and quoted token values.
  *
  * @param text - candidate display text.
  * @returns display-safe text.
@@ -85,6 +97,8 @@ export function sanitizeUrl(url: string): string {
 export function sanitizeText(text: string): string {
   return text
     .replace(BEARER, `$1 ${REDACTED}`)
+    .replace(BASIC, `$1 ${REDACTED}`)
+    .replace(USERINFO, '$1***@')
     .replace(HEADER_CREDENTIAL_QUOTED, `$1${REDACTED}$2`)
     .replace(HEADER_CREDENTIAL_BARE, `$1${REDACTED}`)
     .replace(ENV_VAR_CREDENTIAL, value => {
@@ -94,6 +108,7 @@ export function sanitizeText(text: string): string {
     .replace(QUOTED_CREDENTIAL, `$1${REDACTED}$2`)
     .replace(QUERY_CREDENTIAL, `$1${REDACTED}`)
     .replace(FRAGMENT_CREDENTIAL, `$1${REDACTED}`)
+    .replace(SECRET_TOKEN, REDACTED)
     .replace(JWT, REDACTED)
 }
 

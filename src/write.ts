@@ -12,13 +12,29 @@
  * @module dsh-mcp-panel/write
  */
 
-import { readdir, copyFile, readFile, writeFile, unlink } from 'node:fs/promises'
-import { join } from 'node:path'
+import { readdir, copyFile, readFile, rename, writeFile, unlink } from 'node:fs/promises'
+import { join, resolve } from 'node:path'
 /** Backup filename suffix: `<file>.bak-<epoch-ms>`. */
 const BACKUP_SUFFIX = '.bak-'
 
 /** Last backup stamp allocated by this process (no same-millisecond collisions). */
 let lastBackupStamp = 0
+
+/** Per-file async serialization queue to prevent concurrent patch writes clobbering each other. */
+const fileLocks = new Map<string, Promise<unknown>>()
+
+function withFileLock<T>(filePath: string, task: () => Promise<T>): Promise<T> {
+  const key = resolve(filePath)
+  const prev = fileLocks.get(key) ?? Promise.resolve()
+  const next = prev.catch(() => undefined).then(task)
+  fileLocks.set(key, next)
+  // Cleanup must not create a second, unobserved rejected promise when the
+  // task fails: `.finally()` re-rejects, so the derived promise is caught here.
+  void next.finally(() => {
+    if (fileLocks.get(key) === next) fileLocks.delete(key)
+  }).catch(() => undefined)
+  return next
+}
 
 /** Fresh-file header when the patch layer does not exist yet. */
 const FRESH_FILE_HEADER = `# dsh-mcp-panel managed patch layer (created by the MCP console).
@@ -77,16 +93,33 @@ export async function appendPatchFragment(
   backupCount: number,
   hooks?: PatchAppendHooks,
 ): Promise<PatchAppendResult> {
-  let existing = true
-  try {
-    await readFile(filePath, 'utf8')
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException | null)?.code !== 'ENOENT') throw error
-    existing = false
-  }
+  return withFileLock(filePath, async () => {
+    let existing = true
+    try {
+      await readFile(filePath, 'utf8')
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException | null)?.code !== 'ENOENT') throw error
+      existing = false
+    }
 
-  if (existing) {
+    if (existing) {
+      const backupPath = nextBackupPath(filePath)
+      await copyFile(filePath, backupPath)
+      await hooks?.beforeAppend?.({ backupPath })
+      const bytes = await appendFragment(filePath, fragment)
+      await pruneBackups(filePath, backupCount)
+      return {
+        backupPath,
+        bytes,
+        createdFile: false,
+        restore: () => restoreFromBackup(filePath, backupPath),
+      }
+    }
+
+    await writeFile(filePath, FRESH_FILE_HEADER, { encoding: 'utf8', mode: 0o600 })
     const backupPath = nextBackupPath(filePath)
+    // Keep a real backup of the pre-append scaffold: a restore handle must never
+    // point at a file that does not exist.
     await copyFile(filePath, backupPath)
     await hooks?.beforeAppend?.({ backupPath })
     const bytes = await appendFragment(filePath, fragment)
@@ -94,25 +127,10 @@ export async function appendPatchFragment(
     return {
       backupPath,
       bytes,
-      createdFile: false,
-      restore: () => restoreFromBackup(filePath, backupPath),
+      createdFile: true,
+      restore: () => removeCreatedFile(filePath, backupPath),
     }
-  }
-
-  await writeFile(filePath, FRESH_FILE_HEADER, { encoding: 'utf8', mode: 0o600 })
-  const backupPath = nextBackupPath(filePath)
-  // Keep a real backup of the pre-append scaffold: a restore handle must never
-  // point at a file that does not exist.
-  await copyFile(filePath, backupPath)
-  await hooks?.beforeAppend?.({ backupPath })
-  const bytes = await appendFragment(filePath, fragment)
-  await pruneBackups(filePath, backupCount)
-  return {
-    backupPath,
-    bytes,
-    createdFile: true,
-    restore: () => removeCreatedFile(filePath, backupPath),
-  }
+  })
 }
 
 /** Allocate a strictly increasing timestamped backup path for one patch layer. */
@@ -177,13 +195,20 @@ function stripEmptyRootList(content: string): string {
   return lines.filter(line => line.trim() !== '[]').join('\n')
 }
 
-/** Append one fragment with surrounding newlines, normalizing a trailing newline first. */
+/** Append one fragment atomically via temp file + rename, normalizing a trailing newline first. */
 async function appendFragment(filePath: string, fragment: string): Promise<number> {
   const content = await readFile(filePath, 'utf8')
   const base = stripEmptyRootList(content)
   const normalized = base.endsWith('\n') ? base : `${base}\n`
   const block = normalized.endsWith('\n\n') || normalized === '' ? `${fragment}\n` : `\n${fragment}\n`
-  await writeFile(filePath, `${normalized}${block}`, { encoding: 'utf8', mode: 0o600 })
+  const tmpPath = `${filePath}.tmp-${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2, 8)}`
+  try {
+    await writeFile(tmpPath, `${normalized}${block}`, { encoding: 'utf8', mode: 0o600 })
+    await rename(tmpPath, filePath)
+  } catch (err) {
+    await unlink(tmpPath).catch(() => undefined)
+    throw err
+  }
   // Readback: the appended block must survive exactly as written — a partial
   // write would otherwise surface as a "written" success (issue #27 hardening).
   const after = await readFile(filePath, 'utf8')

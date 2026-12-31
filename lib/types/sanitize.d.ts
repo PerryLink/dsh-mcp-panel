@@ -13,19 +13,20 @@
 /** Replacement for every redacted credential value. */
 export declare const REDACTED = "***";
 /**
- * Redact a URL for display: userinfo password, credential query values, and
- * credential fragment pairs. Query keys are read through `URLSearchParams`,
- * so percent-encoded key names are decoded before matching. Unparseable
- * inputs fall back to pattern redaction (whole userinfo, credential query
- * pairs, credential fragment pairs) instead of throwing.
+ * Redact a URL for display: userinfo password (and token-shaped usernames),
+ * credential query values, and credential fragment pairs. Query keys are read
+ * through `URLSearchParams`, so percent-encoded key names are decoded before
+ * matching. Unparseable inputs fall back to pattern redaction (whole userinfo,
+ * credential query pairs, credential fragment pairs) instead of throwing.
  *
  * @param url - candidate URL text.
  * @returns display-safe URL text.
  */
 export declare function sanitizeUrl(url: string): string;
 /**
- * Redact credential-shaped fragments from free text: header lines, bearer
- * tokens, raw JWTs, embedded query pairs, and quoted token values.
+ * Redact credential-shaped fragments from free text: header lines, bearer/basic
+ * tokens, URL userinfo, known secret tokens, raw JWTs, embedded query pairs,
+ * and quoted token values.
  *
  * @param text - candidate display text.
  * @returns display-safe text.
