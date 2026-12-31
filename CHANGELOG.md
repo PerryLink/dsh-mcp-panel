@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Security
+
+- Redact sensitive CLI arguments (`--token`, `--api-key`, `--password`, `KEY=VALUE`, credential URLs, and key prefixes) and secret-like environment values when exporting MCP configurations.
+
+### Changed
+
+- Standardize 11-language READMEs with version-sync lines and upgrade the README sync gate to 11 languages.
+
 ## [0.8.0] - 2026-12-31
 
 - Feature: add MCP Apps (`SEP-1865` / `ui://`) capability detection (`src/mcp-apps.ts`) to surface interactive UI-capable MCP servers alongside live status and tool trials.
