@@ -10,6 +10,24 @@
 
 </div>
 
+<p align="center">
+  <img src="docs/assets/dsh-mcp-panel-shot01-live-health.png" alt="Реальный скриншот Plugins MCP со статусом серверов и списком инструментов" width="100%">
+  <br><sub>Реальный DSH Web UI: живой статус серверов <strong>Plugins → MCP</strong>, список инструментов и очищенная цель</sub>
+</p>
+
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/assets/dsh-mcp-panel-shot02-isolated-trial.png" alt="Изолированный стенд проверки инструментов MCP" width="100%">
+      <br><sub>Изолированный стенд: JSON-запрос и очищенный ответ без загрязнения контекста чата</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/assets/dsh-mcp-panel-shot03-settings-crud.png" alt="Диалог редактирования сервера со ссылкой на секрет" width="100%">
+      <br><sub>Редактирование сервера при <code>writeEnabled: true</code> со ссылкой <code>${credential:MCP_TOKEN}</code></sub>
+    </td>
+  </tr>
+</table>
+
 ## Проблема и назначение
 
 Ручное редактирование `cordis.yml` для нескольких MCP-серверов чревато ошибками и утечкой секретов, не даёт живой диагностики и засоряет контекст модели при проверке инструментов. `dsh-mcp-panel` работает поверх официального `@deepseek-ai/dsh-mcp-manager` (с резервом на `@deepseek-ai/dsh-mcp-client`) и объединяет живой мониторинг, CRUD через Settings, OAuth, просмотр Resources только для чтения и изолированное тестирование инструментов в Web UI и команде `/mcp` при отключённой по умолчанию записи.

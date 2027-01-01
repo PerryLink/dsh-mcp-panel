@@ -10,6 +10,24 @@
 
 </div>
 
+<p align="center">
+  <img src="docs/assets/dsh-mcp-panel-shot01-live-health.png" alt="dsh-mcp-panel Plugins MCP 실시간 연결 상태 및 도구 목록" width="100%">
+  <br><sub>실제 DSH Web UI: <strong>Plugins → MCP</strong> 실시간 서버 상태, 도구 목록 및 마스킹된 대상 표시</sub>
+</p>
+
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/assets/dsh-mcp-panel-shot02-isolated-trial.png" alt="dsh-mcp-panel 격리 도구 시험대 요청 및 응답" width="100%">
+      <br><sub>격리 도구 시험대: 대화 컨텍스트 오염 없이 JSON 요청과 마스킹된 응답 확인</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/assets/dsh-mcp-panel-shot03-settings-crud.png" alt="dsh-mcp-panel 서버 편집 모달과 자격 증명 참조" width="100%">
+      <br><sub><code>writeEnabled: true</code> 환경의 서버 편집 모달과 <code>${credential:MCP_TOKEN}</code> 참조</sub>
+    </td>
+  </tr>
+</table>
+
 ## 배경과 포지셔닝
 
 여러 MCP 서버를 `cordis.yml`에서 직접 수동 편집하면 들여쓰기나 자격 증명 오류가 잦고 실시간 상태 진단이 어려우며, 도구를 시험할 때마다 모델 컨텍스트가 오염됩니다. `dsh-mcp-panel`은 공식 `@deepseek-ai/dsh-mcp-manager`(및 구형 `@deepseek-ai/dsh-mcp-client` 폴백) 위에서 실시간 상태 진단, Settings 기반 서버 CRUD, OAuth 인증, 읽기 전용 Resources 탐색 및 격리 도구 체험을 하나의 Web UI와 `/mcp` 명령으로 통합합니다.

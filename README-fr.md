@@ -10,6 +10,24 @@ Version actuelle `v0.8.1` · `DSH >=0.3.0-rc.4 <0.5.0-0` · `Node ^24.22.3 || >=
 
 </div>
 
+<p align="center">
+  <img src="docs/assets/dsh-mcp-panel-shot01-live-health.png" alt="Capture réelle de Plugins MCP avec statut en direct et inventaire d'outils" width="100%">
+  <br><sub>Capture réelle de DSH Web UI : statut en direct <strong>Plugins → MCP</strong>, inventaire d'outils et cible anonymisée</sub>
+</p>
+
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/assets/dsh-mcp-panel-shot02-isolated-trial.png" alt="Banc d'essai isolé d'outils MCP" width="100%">
+      <br><sub>Banc d'essai isolé : requête JSON et réponse nettoyée sans polluer le contexte de conversation</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/assets/dsh-mcp-panel-shot03-settings-crud.png" alt="Fenêtre d'édition de serveur avec référence de secret" width="100%">
+      <br><sub>Édition de serveur sous <code>writeEnabled: true</code> avec référence <code>${credential:MCP_TOKEN}</code></sub>
+    </td>
+  </tr>
+</table>
+
 ## Problème et positionnement
 
 Modifier manuellement `cordis.yml` pour gérer plusieurs serveurs MCP expose à des erreurs de syntaxe et de secrets, n'offre aucun diagnostic en direct et pollue le contexte du modèle lors des tests d'outils. `dsh-mcp-panel` s'appuie sur `@deepseek-ai/dsh-mcp-manager` (avec repli sur `@deepseek-ai/dsh-mcp-client`) pour regrouper diagnostic en direct, CRUD via Settings, OAuth, exploration en lecture seule des Resources et essais d'outils isolés dans l'interface Web et la commande `/mcp`, avec écriture désactivée par défaut.

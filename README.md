@@ -10,6 +10,24 @@
 
 </div>
 
+<p align="center">
+  <img src="docs/assets/dsh-mcp-panel-shot01-live-health.png" alt="dsh-mcp-panel 插件 → MCP 实时连接状态与工具清单实拍" width="100%">
+  <br><sub>真实 DSH Web UI 截屏：<strong>插件 → MCP</strong> 面板实时连接状态、工具清单与脱敏目标展示</sub>
+</p>
+
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/assets/dsh-mcp-panel-shot02-isolated-trial.png" alt="dsh-mcp-panel 隔离工具试用台请求与脱敏响应同屏" width="100%">
+      <br><sub>隔离工具试用台：请求 JSON 与脱敏响应同屏展示，不污染对话上下文</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/assets/dsh-mcp-panel-shot03-settings-crud.png" alt="dsh-mcp-panel 服务器编辑弹窗与凭据引用" width="100%">
+      <br><sub><code>writeEnabled: true</code> 下服务器编辑弹窗与 <code>${credential:MCP_TOKEN}</code> 凭据引用</sub>
+    </td>
+  </tr>
+</table>
+
 <!-- automd:compat -->
 > 兼容性：DSH `>=0.4.0-rc.1 <0.5.0-0`（已对齐 `0.4.1-alpha.1` PTC 默认模式） · Node `^24.22.3 || >=26.13.1` · `Apache-2.0` · 社区插件，与 DeepSeek 官方无关
 <!-- /automd:compat -->

@@ -243,7 +243,7 @@
     "check:version": "node scripts/check-version-sync.mjs",
     "check:published": "node scripts/check-published.mjs",
     "check": "pnpm run lint && pnpm run check:version && pnpm run typecheck && pnpm test && pnpm run check:readmes",
-    "prepare": "node scripts/prepare.mjs",
+    "prepack": "node scripts/prepare.mjs",
     "verify:self-contained": "node scripts/verify-self-contained.mjs",
     "verify:artifacts": "node scripts/verify-artifacts.mjs"
   },

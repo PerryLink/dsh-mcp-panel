@@ -10,6 +10,24 @@ Aktuelle Version `v0.8.1` · `DSH >=0.3.0-rc.4 <0.5.0-0` · `Node ^24.22.3 || >=
 
 </div>
 
+<p align="center">
+  <img src="docs/assets/dsh-mcp-panel-shot01-live-health.png" alt="Echte Aufnahme von Plugins MCP mit Live-Status und Tool-Inventar" width="100%">
+  <br><sub>Echte DSH Web UI: <strong>Plugins → MCP</strong> Live-Serverstatus, Tool-Inventar und bereinigtes Ziel</sub>
+</p>
+
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/assets/dsh-mcp-panel-shot02-isolated-trial.png" alt="Isolierte MCP-Tool-Testbank mit JSON-Anfrage und Antwort" width="100%">
+      <br><sub>Isolierte Testbank: JSON-Anfrage und bereinigte Antwort ohne Belastung des Chat-Kontexts</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/assets/dsh-mcp-panel-shot03-settings-crud.png" alt="Server-Bearbeitungsdialog mit Credential-Referenz" width="100%">
+      <br><sub>Server-Dialog unter <code>writeEnabled: true</code> mit <code>${credential:MCP_TOKEN}</code>-Referenz</sub>
+    </td>
+  </tr>
+</table>
+
 ## Problem und Positionierung
 
 Das manuelle Bearbeiten von `cordis.yml` für mehrere MCP-Server ist fehleranfällig, bietet keine Live-Diagnose und verschmutzt beim Testen von Tools den Modellkontext. `dsh-mcp-panel` baut auf dem offiziellen `@deepseek-ai/dsh-mcp-manager` (mit Fallback auf `@deepseek-ai/dsh-mcp-client`) auf und vereint Live-Status, Settings-gestütztes CRUD, OAuth, schreibgeschütztes Resources-Browsing und isolierte Tool-Tests in Web UI und `/mcp` – bei standardmäßig deaktiviertem Schreibzugriff.

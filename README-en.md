@@ -10,6 +10,24 @@ Current version `v0.8.1` · `DSH >=0.3.0-rc.4 <0.5.0-0` · `Node ^24.22.3 || >=2
 
 </div>
 
+<p align="center">
+  <img src="docs/assets/dsh-mcp-panel-shot01-live-health.png" alt="dsh-mcp-panel Plugins MCP live status and tool inventory real capture" width="100%">
+  <br><sub>Real DSH Web UI capture: <strong>Plugins → MCP</strong> live server status, tool inventory, and sanitized target view</sub>
+</p>
+
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/assets/dsh-mcp-panel-shot02-isolated-trial.png" alt="dsh-mcp-panel isolated tool trial bench request and response" width="100%">
+      <br><sub>Isolated tool trial bench: JSON parameters and sanitized output without polluting chat context</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/assets/dsh-mcp-panel-shot03-settings-crud.png" alt="dsh-mcp-panel server edit modal with credential reference" width="100%">
+      <br><sub>Server edit modal under <code>writeEnabled: true</code> with <code>${credential:MCP_TOKEN}</code> reference</sub>
+    </td>
+  </tr>
+</table>
+
 <!-- automd:compat -->
 > Compatibility: DSH `>=0.4.0-rc.1 <0.5.0-0` (aligned with `0.4.1-alpha.1` default PTC mode) · Node `^24.22.3 || >=26.13.1` · `Apache-2.0` · Community plugin, unaffiliated with DeepSeek
 <!-- /automd:compat -->

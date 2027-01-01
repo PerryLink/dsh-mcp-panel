@@ -10,6 +10,24 @@
 
 </div>
 
+<p align="center">
+  <img src="docs/assets/dsh-mcp-panel-shot01-live-health.png" alt="dsh-mcp-panel 外掛 → MCP 即時連線狀態與工具清單實拍" width="100%">
+  <br><sub>真實 DSH Web UI 截圖：<strong>外掛 → MCP</strong> 面板即時連線狀態、工具清單與脫敏目標展示</sub>
+</p>
+
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/assets/dsh-mcp-panel-shot02-isolated-trial.png" alt="dsh-mcp-panel 隔離工具試用台請求與脫敏回應同屏" width="100%">
+      <br><sub>隔離工具試用台：請求 JSON 與脫敏回應同屏展示，不污染對話上下文</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/assets/dsh-mcp-panel-shot03-settings-crud.png" alt="dsh-mcp-panel 伺服器編輯彈窗與憑證引用" width="100%">
+      <br><sub><code>writeEnabled: true</code> 下伺服器編輯彈窗與 <code>${credential:MCP_TOKEN}</code> 憑證引用</sub>
+    </td>
+  </tr>
+</table>
+
 ## 痛點與定位
 
 直接手改 `cordis.yml` 維護多個 MCP 伺服器不僅容易寫錯縮排與金鑰，也缺乏即時連線狀態與健康診斷，每次測試工具又容易污染模型上下文。`dsh-mcp-panel` 建立在官方 `@deepseek-ai/dsh-mcp-manager`（與舊獨立 `@deepseek-ai/dsh-mcp-client` 行）之上，將伺服器增刪改、OAuth 授權、唯讀 Resources 瀏覽與工具試用整合至統一的 Web UI 與 `/mcp` 命令面，並維持狀態誠實、寫入預設關閉且可逆。

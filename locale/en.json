@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "MCP Panel",
-    "description": "Manage and trial MCP servers from one Plugins page — live manager status, Settings-backed config edits, OAuth actions and honest diagnostics.",
-    "detail": "README-en.md"
+    "description": "Visual MCP console for DeepSeek Harness: live status, Settings-backed server CRUD, OAuth actions, honest diagnostics, and isolated tool trials (read-only by default).",
+    "detail": "docs/MARKET-en.md"
   }
 }

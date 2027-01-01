@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "MCP 面板",
-    "description": "官方 DeepSeek Harness MCP client 的管理控制台：在 插件 → MCP 里查看实时状态、通过官方 Settings 增删改服务器、管理 OAuth、看健康诊断并试用工具调用。",
-    "detail": "README.md"
+    "description": "面向 DeepSeek Harness 的 MCP 可视化控制台：实时连接观测、Settings 驱动的服务器 CRUD、OAuth 授权与隔离工具试用台，默认只读。",
+    "detail": "docs/MARKET-zh.md"
   }
 }

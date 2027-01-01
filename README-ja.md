@@ -10,6 +10,24 @@
 
 </div>
 
+<p align="center">
+  <img src="docs/assets/dsh-mcp-panel-shot01-live-health.png" alt="dsh-mcp-panel Plugins MCP ライブ接続状態とツール一覧" width="100%">
+  <br><sub>実機 DSH Web UI：<strong>Plugins → MCP</strong> のライブ接続状態・ツール一覧・マスク済みターゲット表示</sub>
+</p>
+
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/assets/dsh-mcp-panel-shot02-isolated-trial.png" alt="dsh-mcp-panel 隔離ツール試用ベンチのリクエストとレスポンス" width="100%">
+      <br><sub>隔離ツール試用ベンチ：会話コンテキストを汚さず JSON 引数とマスク済み応答を確認</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/assets/dsh-mcp-panel-shot03-settings-crud.png" alt="dsh-mcp-panel サーバー編集モーダルと資格情報参照" width="100%">
+      <br><sub><code>writeEnabled: true</code> 下のサーバー編集モーダルと <code>${credential:MCP_TOKEN}</code> 参照</sub>
+    </td>
+  </tr>
+</table>
+
 ## 課題と位置づけ
 
 複数の MCP サーバーを `cordis.yml` で手編集すると設定ミスや秘密鍵の扱い漏れが起きやすく、接続診断やツール試用でもモデルコンテキストを汚しがちです。`dsh-mcp-panel` は公式 `@deepseek-ai/dsh-mcp-manager`（および旧独立 `@deepseek-ai/dsh-mcp-client` 行）の上に構築され、サーバー CRUD、OAuth 認証、読み取り専用 Resources 閲覧、隔離ツール試用を Web UI と `/mcp` コマンドに統合します。書き込みはデフォルトで無効かつロールバック可能です。

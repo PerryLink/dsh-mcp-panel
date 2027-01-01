@@ -10,6 +10,24 @@
 
 </div>
 
+<p align="center">
+  <img src="docs/assets/dsh-mcp-panel-shot01-live-health.png" alt="dsh-mcp-panel Plugins MCP लाइव स्थिति और टूल सूची" width="100%">
+  <br><sub>वास्तविक DSH Web UI: <strong>Plugins → MCP</strong> लाइव सर्वर स्थिति, टूल सूची और सैनिटाइज़्ड लक्ष्य</sub>
+</p>
+
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/assets/dsh-mcp-panel-shot02-isolated-trial.png" alt="dsh-mcp-panel आइसोलेटेड टूल ट्रायल बेंच" width="100%">
+      <br><sub>आइसोलेटेड टूल ट्रायल बेंच: चैट संदर्भ को प्रभावित किए बिना JSON अनुरोध और सैनिटाइज़्ड उत्तर</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/assets/dsh-mcp-panel-shot03-settings-crud.png" alt="dsh-mcp-panel सर्वर संपादन मोडल और क्रेडेंशियल संदर्भ" width="100%">
+      <br><sub><code>writeEnabled: true</code> के तहत सर्वर संपादन मोडल व <code>${credential:MCP_TOKEN}</code> संदर्भ</sub>
+    </td>
+  </tr>
+</table>
+
 ## समस्या और उद्देश्य
 
 कई MCP सर्वरों के लिए `cordis.yml` को मैन्युअल रूप से संपादित करना त्रुटि-प्रवण है, लाइव स्वास्थ्य निदान नहीं देता, और किसी टूल का परीक्षण करने पर मॉडल संदर्भ प्रदूषित हो जाता है। `dsh-mcp-panel` आधिकारिक `@deepseek-ai/dsh-mcp-manager` (और पुराने `@deepseek-ai/dsh-mcp-client` फ़ॉलबैक) के ऊपर एकीकृत Web UI तथा `/mcp` कमांड प्रदान करता है, जहाँ लेखन डिफ़ॉल्ट रूप से बंद और प्रतिवर्ती रहता है।

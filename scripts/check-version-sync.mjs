@@ -52,8 +52,6 @@ if (!Array.isArray(dshVersions)) {
 const dshEngine = pkg.engines?.dsh
 if (typeof dshEngine !== 'string' || dshEngine.trim() === '') {
   failures.push('engines.dsh is missing')
-} else if (false) {
-  failures.push(`engines.dsh must be a single range, got "${dshEngine}"`)
 }
 
 const nodeEngine = pkg.engines?.node
